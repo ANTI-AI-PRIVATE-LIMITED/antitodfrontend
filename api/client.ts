@@ -319,8 +319,14 @@ export const handleApiError = (error: unknown): string => {
         );
       }
 
-      // 409 Conflict (Duplicate resource)
+      // 409 Conflict (Duplicate resource / existing account)
       if (status === 409) {
+        if (data?.code === "EMAIL_ALREADY_EXISTS") {
+          return (
+            data?.message ||
+            "An account with this email already exists. Please sign in instead."
+          );
+        }
         return data?.message || "A resource with this identifier already exists. Please choose another ID.";
       }
 

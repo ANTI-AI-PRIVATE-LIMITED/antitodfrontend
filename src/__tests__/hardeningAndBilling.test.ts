@@ -1012,3 +1012,41 @@ describe('Task 106: Dynamic CSP Build-Time Origin Injection from VITE_BACKEND_UR
     expect(viteConfigContent).not.toMatch(/connectOrigins\s*=\s*\[[^\]]*'https:'/);
   });
 });
+
+describe('Signup Duplicate Email Conflict Handling', () => {
+  it('handleApiError surfaces 409 EMAIL_ALREADY_EXISTS messages clearly', () => {
+    const withServerMsg = handleApiError({
+      response: {
+        status: 409,
+        data: {
+          code: 'EMAIL_ALREADY_EXISTS',
+          message: 'An account with this email already exists. Please sign in instead.',
+        },
+      },
+    });
+    expect(withServerMsg).toBe('An account with this email already exists. Please sign in instead.');
+
+    const fallbackMsg = handleApiError({
+      response: {
+        status: 409,
+        data: { code: 'EMAIL_ALREADY_EXISTS' },
+      },
+    });
+    expect(fallbackMsg).toContain('already exists');
+  });
+
+  it('verifies SignupView surfaces existing-account conflicts with sign-in and pending resend actions', async () => {
+    const fs = await import('fs');
+    const path = await import('path');
+    const signupSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'components/views/SignupView.tsx'),
+      'utf-8'
+    );
+
+    expect(signupSrc).toContain('EMAIL_ALREADY_EXISTS');
+    expect(signupSrc).toContain('isExistingAccountConflict');
+    expect(signupSrc).toContain('isPendingVerificationConflict');
+    expect(signupSrc).toContain('Sign in instead');
+    expect(signupSrc).toContain('Resend verification email');
+  });
+});

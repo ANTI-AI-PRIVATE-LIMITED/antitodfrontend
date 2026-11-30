@@ -30,6 +30,8 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isExistingAccountConflict, setIsExistingAccountConflict] = useState(false);
+  const [isPendingVerificationConflict, setIsPendingVerificationConflict] = useState(false);
 
   // Unverified confirmation state after signup
   const [isSuccessUnverified, setIsSuccessUnverified] = useState(false);
@@ -81,6 +83,9 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
     }
 
     setError(null);
+    setIsExistingAccountConflict(false);
+    setIsPendingVerificationConflict(false);
+    setResendStatus(null);
     setIsLoading(true);
 
     try {
@@ -94,6 +99,12 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
       // Show the unverified email state on successful registration
       setIsSuccessUnverified(true);
     } catch (err) {
+      const response = (err as { response?: { status?: number; data?: { code?: string; pendingVerification?: boolean } } })
+        ?.response;
+      const isConflict =
+        response?.status === 409 || response?.data?.code === 'EMAIL_ALREADY_EXISTS';
+      setIsExistingAccountConflict(isConflict);
+      setIsPendingVerificationConflict(Boolean(isConflict && response?.data?.pendingVerification));
       const errorMessage = handleApiError(err);
       setError(errorMessage);
     } finally {
@@ -219,9 +230,42 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
               </div>
 
               {error && (
-                <div className="p-3 bg-red-900/20 border border-red-500/50 rounded-lg flex items-start gap-2.5 animate-shake font-mono text-xs text-red-200">
+                <div
+                  role="alert"
+                  className="p-3 bg-red-900/20 border border-red-500/50 rounded-lg flex items-start gap-2.5 animate-shake font-mono text-xs text-red-200"
+                >
                   <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-                  <span>{error}</span>
+                  <div className="space-y-2 flex-1">
+                    <p>{error}</p>
+                    {isExistingAccountConflict && (
+                      <div className="flex flex-wrap items-center gap-3 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={goToLogin}
+                          className="text-red-300 hover:text-white font-bold underline cursor-pointer"
+                        >
+                          Sign in instead →
+                        </button>
+                        {isPendingVerificationConflict && (
+                          <button
+                            type="button"
+                            onClick={handleResendVerification}
+                            disabled={isResending || resendCooldown > 0}
+                            className="text-amber-300 hover:text-amber-200 font-bold underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {isResending
+                              ? 'Sending link...'
+                              : resendCooldown > 0
+                              ? `Resend in ${resendCooldown}s`
+                              : 'Resend verification email'}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {isPendingVerificationConflict && resendStatus && (
+                      <p className="text-[11px] text-amber-200/90">{resendStatus}</p>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -255,7 +299,15 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
                     type="email"
                     required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (isExistingAccountConflict) {
+                        setError(null);
+                        setIsExistingAccountConflict(false);
+                        setIsPendingVerificationConflict(false);
+                        setResendStatus(null);
+                      }
+                    }}
                     placeholder="admin@company.com"
                     disabled={isLoading}
                     className="w-full bg-neutral-950/80 border border-neutral-700/80 hover:border-neutral-600 focus:border-accent focus:ring-1 focus:ring-accent/30 rounded-lg pl-10 pr-4 py-2.5 text-white placeholder-neutral-500 font-mono text-xs focus:outline-none transition-all disabled:opacity-50"

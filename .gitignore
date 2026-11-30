@@ -36,4 +36,6 @@ bun.lockb
 razorpay*_api_keys*.csv
 *razorpay*keys*.csv
 *.patch
+*.pem
+Antitode.pem
 

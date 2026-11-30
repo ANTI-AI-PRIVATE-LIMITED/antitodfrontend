@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
     Server, Cpu, HardDrive, Box, Play, Square, RotateCcw, Trash2, Terminal,
     Plus, RefreshCw, ChevronRight, Copy, Check, AlertTriangle, Wifi, WifiOff,
@@ -107,6 +108,67 @@ const CopyButton: React.FC<{ text: string; className?: string }> = ({ text, clas
     );
 };
 
+// ── Modal Shell & Close Controls ───────────────────────────────────────────
+
+const ModalCloseButton: React.FC<{ onClose: () => void; label?: string }> = ({
+    onClose,
+    label = 'Close modal',
+}) => (
+    <button
+        type="button"
+        onClick={onClose}
+        aria-label={label}
+        title="Close"
+        className="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#1A1A1A] border border-[#333] text-neutral-200 hover:text-white hover:bg-[#242424] hover:border-neutral-500 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+    >
+        <X size={16} />
+    </button>
+);
+
+const InfraModalBackdrop: React.FC<{
+    onClose: () => void;
+    closeOnBackdrop?: boolean;
+    children: React.ReactNode;
+}> = ({ onClose, closeOnBackdrop = true, children }) => {
+    const startedOnBackdropRef = useRef(false);
+
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                e.stopPropagation();
+                onClose();
+            }
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [onClose]);
+
+    const backdrop = (
+        <div
+            role="dialog"
+            aria-modal="true"
+            onMouseDown={e => {
+                startedOnBackdropRef.current = e.target === e.currentTarget;
+            }}
+            onClick={e => {
+                const clickedBackdrop = startedOnBackdropRef.current && e.target === e.currentTarget;
+                startedOnBackdropRef.current = false;
+                if (closeOnBackdrop && clickedBackdrop) {
+                    onClose();
+                }
+            }}
+            className="fixed inset-0 z-[520] flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto"
+        >
+            {children}
+        </div>
+    );
+
+    if (typeof document !== 'undefined' && document.body) {
+        return createPortal(backdrop, document.body);
+    }
+    return backdrop;
+};
+
 // ── ConfirmDialog ──────────────────────────────────────────────────────────
 
 interface ConfirmDialogProps {
@@ -118,16 +180,19 @@ interface ConfirmDialogProps {
     onCancel: () => void;
 }
 const ConfirmDialog: React.FC<ConfirmDialogProps> = ({ title, message, confirmLabel = 'Confirm', danger = false, onConfirm, onCancel }) => (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111]/70 backdrop-blur-sm">
-        <div className="bg-[#111] border border-[#333] rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl">
-            <h3 className="text-lg font-bold text-white font-cyber mb-2">{title}</h3>
-            <p className="text-sm text-neutral-300 mb-6">{message}</p>
-            <div className="flex justify-end gap-3">
-                <button onClick={onCancel} className="px-4 py-2 rounded-lg bg-[#151515] hover:bg-[#1C1C1C] text-neutral-300 text-sm font-mono transition-colors">Cancel</button>
-                <button onClick={onConfirm} className={`px-4 py-2 rounded-lg text-white text-sm font-mono font-bold transition-colors ${danger ? 'bg-red-600 hover:bg-red-500' : 'bg-red-500/20 hover:bg-red-500/30 text-red-500 border border-red-500/30'}`}>{confirmLabel}</button>
+    <InfraModalBackdrop onClose={onCancel}>
+        <div className="bg-[#111] border border-[#333] rounded-xl p-5 sm:p-6 max-w-md w-full max-h-[90vh] max-h-[90dvh] flex flex-col overflow-hidden my-auto shadow-2xl">
+            <div className="flex items-start justify-between gap-3 mb-2 shrink-0">
+                <h3 className="text-lg font-bold text-white font-cyber min-w-0">{title}</h3>
+                <ModalCloseButton onClose={onCancel} label="Close confirmation" />
+            </div>
+            <p className="text-sm text-neutral-300 mb-6 overflow-y-auto">{message}</p>
+            <div className="flex justify-end gap-3 shrink-0">
+                <button type="button" onClick={onCancel} className="px-4 py-2 rounded-lg bg-[#151515] hover:bg-[#1C1C1C] text-neutral-300 text-sm font-mono transition-colors">Cancel</button>
+                <button type="button" onClick={onConfirm} className={`px-4 py-2 rounded-lg text-white text-sm font-mono font-bold transition-colors ${danger ? 'bg-red-600 hover:bg-red-500' : 'bg-red-500/20 hover:bg-red-500/30 text-red-500 border border-red-500/30'}`}>{confirmLabel}</button>
             </div>
         </div>
-    </div>
+    </InfraModalBackdrop>
 );
 
 // ── InstallCommandModal ────────────────────────────────────────────────────
@@ -153,16 +218,16 @@ const InstallCommandModal: React.FC<{
     const current = showFull && fullScript ? fullScript.script : result.installCommand;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111]/70 backdrop-blur-sm p-4">
-            <div className="bg-[#111] border border-[#333] rounded-xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[90vh]">
-                <div className="flex items-center justify-between p-5 border-b border-[#222]">
-                    <div>
+        <InfraModalBackdrop onClose={onClose}>
+            <div className="bg-[#111] border border-[#333] rounded-xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[90vh] max-h-[90dvh] overflow-hidden my-auto">
+                <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b border-[#222] shrink-0">
+                    <div className="min-w-0">
                         <h3 className="text-lg font-bold text-white font-cyber">Agent Registered</h3>
                         <p className="text-xs text-[#AAA] mt-1">Run this command on the target server to connect the agent.</p>
                     </div>
-                    <button onClick={onClose} className="p-2 rounded hover:bg-[#151515] text-[#AAA] hover:text-white"><X size={18}/></button>
+                    <ModalCloseButton onClose={onClose} label="Close install instructions" />
                 </div>
-                <div className="p-5 overflow-y-auto custom-scrollbar space-y-4">
+                <div className="p-4 sm:p-5 flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-4">
                     {/* Instructions */}
                     <ol className="space-y-1">
                         {result.instructions.map((step, i) => (
@@ -183,11 +248,11 @@ const InstallCommandModal: React.FC<{
                     </div>
                     <p className="text-xs text-[#888]">The agent will appear as <strong className="text-white">PENDING → ONLINE</strong> within 60 seconds after running the command.</p>
                 </div>
-                <div className="p-4 border-t border-[#222] flex justify-end">
-                    <button onClick={onClose} className="px-4 py-2 bg-accent/10 hover:bg-accent/20 border border-accent/30 text-accent text-sm font-mono rounded-lg transition-colors">Done</button>
+                <div className="p-4 border-t border-[#222] shrink-0 flex justify-end">
+                    <button type="button" onClick={onClose} className="px-4 py-2 bg-accent/10 hover:bg-accent/20 border border-accent/30 text-accent text-sm font-mono rounded-lg transition-colors">Done</button>
                 </div>
             </div>
-        </div>
+        </InfraModalBackdrop>
     );
 };
 
@@ -217,28 +282,28 @@ const ContainerLogsModal: React.FC<{
     useEffect(() => { load(); }, []);
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111]/70 backdrop-blur-sm p-4">
-            <div className="bg-[#111] border border-[#333] rounded-xl w-full max-w-4xl shadow-2xl flex flex-col" style={{ height: '80vh' }}>
-                <div className="flex items-center justify-between p-4 border-b border-[#222] shrink-0">
-                    <div className="flex items-center gap-3">
-                        <Terminal size={18} className="text-accent" />
-                        <span className="font-mono text-white font-bold">{container.name}</span>
-                        <span className="text-[#888] text-xs font-mono">{container.image}</span>
+        <InfraModalBackdrop onClose={onClose}>
+            <div className="bg-[#111] border border-[#333] rounded-xl w-full max-w-4xl shadow-2xl flex flex-col max-h-[90vh] max-h-[90dvh] overflow-hidden my-auto" style={{ height: '80vh' }}>
+                <div className="flex items-center justify-between gap-3 p-4 border-b border-[#222] shrink-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <Terminal size={18} className="text-accent shrink-0" />
+                        <span className="font-mono text-white font-bold truncate">{container.name}</span>
+                        <span className="text-[#888] text-xs font-mono truncate hidden sm:inline">{container.image}</span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                         <select value={tail} onChange={e => { const v = Number(e.target.value); setTail(v); load(v); }} className="bg-[#151515] border border-[#333] text-neutral-300 text-xs rounded px-2 py-1 font-mono">
                             {[50, 100, 200, 500, 1000].map(n => <option key={n} value={n}>Tail {n}</option>)}
                         </select>
                         <button onClick={() => load()} disabled={loading} className="p-1.5 rounded hover:bg-[#151515] text-[#AAA] hover:text-white"><RefreshCw size={15} className={loading ? 'animate-spin' : ''}/></button>
-                        <button onClick={onClose} className="p-1.5 rounded hover:bg-[#151515] text-[#AAA] hover:text-white"><X size={16}/></button>
+                        <ModalCloseButton onClose={onClose} label="Close container logs" />
                     </div>
                 </div>
-                <div className="flex-1 overflow-y-auto custom-scrollbar p-4 bg-[#111]/80 font-mono text-xs text-white leading-relaxed whitespace-pre-wrap">
+                <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4 bg-[#111]/80 font-mono text-xs text-white leading-relaxed whitespace-pre-wrap">
                     {loading ? <span className="text-[#888] animate-pulse">Loading logs...</span> : logs || <span className="text-neutral-600">No log output.</span>}
                     <div ref={endRef} />
                 </div>
             </div>
-        </div>
+        </InfraModalBackdrop>
     );
 };
 
@@ -293,16 +358,16 @@ const DeployModal: React.FC<{
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111]/70 backdrop-blur-sm p-4">
-            <div className="bg-[#111] border border-[#333] rounded-xl w-full max-w-xl shadow-2xl flex flex-col max-h-[90vh]">
-                <div className="flex items-center justify-between p-5 border-b border-[#222] shrink-0">
-                    <div>
+        <InfraModalBackdrop onClose={onClose}>
+            <div className="bg-[#111] border border-[#333] rounded-xl w-full max-w-xl shadow-2xl flex flex-col max-h-[90vh] max-h-[90dvh] overflow-hidden my-auto">
+                <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b border-[#222] shrink-0">
+                    <div className="min-w-0">
                         <h3 className="text-lg font-bold text-white font-cyber">Deploy Stack</h3>
                         <p className="text-xs text-[#AAA] mt-1">Deploy a template as a Docker Stack to this agent.</p>
                     </div>
-                    <button onClick={onClose} className="p-2 rounded hover:bg-[#151515] text-[#AAA] hover:text-white"><X size={18}/></button>
+                    <ModalCloseButton onClose={onClose} label="Close deploy stack modal" />
                 </div>
-                <div className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-4">
+                <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4 sm:p-5 space-y-4">
                     {/* Template picker */}
                     <div>
                         <label className="text-xs text-[#AAA] font-mono block mb-1">Template *</label>
@@ -365,12 +430,12 @@ const DeployModal: React.FC<{
                 </div>
                 <div className="p-4 border-t border-[#222] shrink-0 flex justify-end gap-3">
                     <button onClick={onClose} className="px-4 py-2 rounded-lg bg-[#151515] hover:bg-[#1C1C1C] text-neutral-300 text-sm font-mono">Cancel</button>
-                    <button onClick={submit} disabled={loading || !selectedId} className="px-4 py-2 rounded-lg bg-accent/10 hover:bg-accent/20 border border-accent/30 text-accent text-sm font-mono font-bold disabled:opacity-50 flex items-center gap-2">
+                    <button type="button" onClick={submit} disabled={loading || !selectedId} className="px-4 py-2 rounded-lg bg-accent/10 hover:bg-accent/20 border border-accent/30 text-accent text-sm font-mono font-bold disabled:opacity-50 flex items-center gap-2">
                         {loading && <Loader2 size={14} className="animate-spin"/>}Deploy
                     </button>
                 </div>
             </div>
-        </div>
+        </InfraModalBackdrop>
     );
 };
 
@@ -414,13 +479,13 @@ const TemplateFormModal: React.FC<{
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111]/70 backdrop-blur-sm p-4">
-            <div className="bg-[#111] border border-[#333] rounded-xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[90vh]">
-                <div className="flex items-center justify-between p-5 border-b border-[#222] shrink-0">
-                    <h3 className="text-lg font-bold text-white font-cyber">{template ? 'Edit Template' : 'New Template'}</h3>
-                    <button onClick={onClose} className="p-2 rounded hover:bg-[#151515] text-[#AAA] hover:text-white"><X size={18}/></button>
+        <InfraModalBackdrop onClose={onClose}>
+            <div className="bg-[#111] border border-[#333] rounded-xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[90vh] max-h-[90dvh] overflow-hidden my-auto">
+                <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b border-[#222] shrink-0">
+                    <h3 className="text-lg font-bold text-white font-cyber min-w-0">{template ? 'Edit Template' : 'New Template'}</h3>
+                    <ModalCloseButton onClose={onClose} label="Close template modal" />
                 </div>
-                <div className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-4">
+                <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4 sm:p-5 space-y-4">
                     <div className="grid grid-cols-2 gap-4">
                         <div className="col-span-2">
                             <label className="text-xs text-[#AAA] font-mono block mb-1">Name *</label>
@@ -473,12 +538,12 @@ const TemplateFormModal: React.FC<{
                 </div>
                 <div className="p-4 border-t border-[#222] shrink-0 flex justify-end gap-3">
                     <button onClick={onClose} className="px-4 py-2 rounded-lg bg-[#151515] hover:bg-[#1C1C1C] text-neutral-300 text-sm font-mono">Cancel</button>
-                    <button onClick={submit} disabled={loading} className="px-4 py-2 rounded-lg bg-accent/10 hover:bg-accent/20 border border-accent/30 text-accent text-sm font-mono font-bold disabled:opacity-50 flex items-center gap-2">
+                    <button type="button" onClick={submit} disabled={loading} className="px-4 py-2 rounded-lg bg-accent/10 hover:bg-accent/20 border border-accent/30 text-accent text-sm font-mono font-bold disabled:opacity-50 flex items-center gap-2">
                         {loading && <Loader2 size={14} className="animate-spin"/>}{template ? 'Save Changes' : 'Create Template'}
                     </button>
                 </div>
             </div>
-        </div>
+        </InfraModalBackdrop>
     );
 };
 
@@ -569,16 +634,16 @@ const RegisterServerModal: React.FC<{
     ];
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111]/70 backdrop-blur-sm p-4">
-            <div className="bg-[#111] border border-[#333] rounded-xl w-full max-w-lg shadow-2xl flex flex-col">
-                <div className="flex items-center justify-between p-5 border-b border-[#222]">
-                    <div>
+        <InfraModalBackdrop onClose={onClose}>
+            <div className="bg-[#111] border border-[#333] rounded-xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh] max-h-[90dvh] overflow-hidden my-auto">
+                <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b border-[#222] shrink-0">
+                    <div className="min-w-0">
                         <h3 className="text-lg font-bold text-white font-cyber">Register Server</h3>
                         <p className="text-xs text-[#AAA] mt-1">Add a new honeypot server to the fleet.</p>
                     </div>
-                    <button onClick={onClose} className="p-2 rounded hover:bg-[#151515] text-[#AAA] hover:text-white"><X size={18}/></button>
+                    <ModalCloseButton onClose={onClose} label="Close register server modal" />
                 </div>
-                <div className="p-5 space-y-3">
+                <div className="p-4 sm:p-5 flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-3">
                     {fields.map(f => {
                         const fieldErr = f.key === 'PublicIp' || f.key === 'PrivateIp' ? fieldErrors[f.key] : undefined;
                         return (
@@ -626,14 +691,14 @@ const RegisterServerModal: React.FC<{
                         </div>
                     )}
                 </div>
-                <div className="p-4 border-t border-[#222] flex justify-end gap-3">
-                    <button onClick={onClose} className="px-4 py-2 rounded-lg bg-[#151515] hover:bg-[#1C1C1C] text-neutral-300 text-sm font-mono">Cancel</button>
-                    <button onClick={submit} disabled={loading} className="px-4 py-2 rounded-lg bg-accent/10 hover:bg-accent/20 border border-accent/30 text-accent text-sm font-mono font-bold disabled:opacity-50 flex items-center gap-2">
+                <div className="p-4 border-t border-[#222] shrink-0 flex justify-end gap-3">
+                    <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg bg-[#151515] hover:bg-[#1C1C1C] text-neutral-300 text-sm font-mono">Cancel</button>
+                    <button type="button" onClick={submit} disabled={loading} className="px-4 py-2 rounded-lg bg-accent/10 hover:bg-accent/20 border border-accent/30 text-accent text-sm font-mono font-bold disabled:opacity-50 flex items-center gap-2">
                         {loading && <Loader2 size={14} className="animate-spin"/>}Register Server
                     </button>
                 </div>
             </div>
-        </div>
+        </InfraModalBackdrop>
     );
 };
 
@@ -660,19 +725,21 @@ const ShipperTokenModal: React.FC<{
 }> = ({ result, onClose }) => {
     const [revealed, setRevealed] = useState(false);
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111]/70 backdrop-blur-sm p-4">
-            <div className="bg-[#111] border border-neutral-500/40 rounded-xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[90vh]">
-                <div className="flex items-center gap-3 p-5 border-b border-[#222] shrink-0">
-                    <div className="p-2 bg-neutral-500/10 rounded-lg border border-neutral-500/30">
-                        <KeyRound size={18} className="text-white"/>
+        <InfraModalBackdrop onClose={onClose} closeOnBackdrop={false}>
+            <div className="bg-[#111] border border-neutral-500/40 rounded-xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[90vh] max-h-[90dvh] overflow-hidden my-auto">
+                <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b border-[#222] shrink-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="p-2 bg-neutral-500/10 rounded-lg border border-neutral-500/30 shrink-0">
+                            <KeyRound size={18} className="text-white"/>
+                        </div>
+                        <div className="min-w-0">
+                            <h3 className="text-lg font-bold text-white font-cyber">Shipper Registered</h3>
+                            <p className="text-xs text-white font-mono mt-0.5">⚠ Copy this token now — it will never be shown again.</p>
+                        </div>
                     </div>
-                    <div>
-                        <h3 className="text-lg font-bold text-white font-cyber">Shipper Registered</h3>
-                        <p className="text-xs text-white font-mono mt-0.5">⚠ Copy this token now — it will never be shown again.</p>
-                    </div>
-                    <button onClick={onClose} className="ml-auto p-2 rounded hover:bg-[#151515] text-[#AAA] hover:text-white"><X size={18}/></button>
+                    <ModalCloseButton onClose={onClose} label="Close shipper token modal" />
                 </div>
-                <div className="p-5 space-y-4 overflow-y-auto custom-scrollbar">
+                <div className="p-4 sm:p-5 flex-1 min-h-0 space-y-4 overflow-y-auto custom-scrollbar">
                     {/* IDs */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
                         <div><span className="text-[#888]">Shipper ID: </span><span className="text-neutral-200">{result.shipper.ShipperId}</span></div>
@@ -751,10 +818,10 @@ const ShipperTokenModal: React.FC<{
                     ) : null}
                 </div>
                 <div className="p-4 border-t border-[#222] shrink-0 flex justify-end">
-                    <button onClick={onClose} className="px-4 py-2 rounded-lg bg-neutral-500/10 hover:bg-neutral-500/20 border border-neutral-500/30 text-white text-sm font-mono font-bold">I've Saved the Token</button>
+                    <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg bg-neutral-500/10 hover:bg-neutral-500/20 border border-neutral-500/30 text-white text-sm font-mono font-bold">I've Saved the Token</button>
                 </div>
             </div>
-        </div>
+        </InfraModalBackdrop>
     );
 };
 
@@ -791,16 +858,16 @@ const RegisterShipperModal: React.FC<{
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111]/70 backdrop-blur-sm p-4">
-            <div className="bg-[#111] border border-[#333] rounded-xl w-full max-w-md shadow-2xl">
-                <div className="flex items-center justify-between p-5 border-b border-[#222]">
-                    <div>
+        <InfraModalBackdrop onClose={onClose}>
+            <div className="bg-[#111] border border-[#333] rounded-xl w-full max-w-md shadow-2xl flex flex-col max-h-[90vh] max-h-[90dvh] overflow-hidden my-auto">
+                <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b border-[#222] shrink-0">
+                    <div className="min-w-0">
                         <h3 className="text-lg font-bold text-white font-cyber">Register Log Shipper</h3>
                         <p className="text-xs text-[#AAA] mt-1">Bind a log shipper to <code className="text-accent">{serverId}</code>.</p>
                     </div>
-                    <button onClick={onClose} className="p-2 rounded hover:bg-[#151515] text-[#AAA] hover:text-white"><X size={18}/></button>
+                    <ModalCloseButton onClose={onClose} label="Close register shipper modal" />
                 </div>
-                <div className="p-5 space-y-3">
+                <div className="p-4 sm:p-5 flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-3">
                     <div>
                         <label className="text-xs text-[#AAA] font-mono block mb-1">Allowed IP <span className="text-red-400">*</span></label>
                         <input
@@ -818,14 +885,14 @@ const RegisterShipperModal: React.FC<{
                         </div>
                     )}
                 </div>
-                <div className="p-4 border-t border-[#222] flex justify-end gap-3">
-                    <button onClick={onClose} className="px-4 py-2 rounded-lg bg-[#151515] hover:bg-[#1C1C1C] text-neutral-300 text-sm font-mono">Cancel</button>
-                    <button onClick={submit} disabled={loading} className="px-4 py-2 rounded-lg bg-neutral-500/10 hover:bg-neutral-500/20 border border-neutral-500/30 text-white text-sm font-mono font-bold disabled:opacity-50 flex items-center gap-2">
+                <div className="p-4 border-t border-[#222] shrink-0 flex justify-end gap-3">
+                    <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg bg-[#151515] hover:bg-[#1C1C1C] text-neutral-300 text-sm font-mono">Cancel</button>
+                    <button type="button" onClick={submit} disabled={loading} className="px-4 py-2 rounded-lg bg-neutral-500/10 hover:bg-neutral-500/20 border border-neutral-500/30 text-white text-sm font-mono font-bold disabled:opacity-50 flex items-center gap-2">
                         {loading && <Loader2 size={14} className="animate-spin"/>}Register Shipper
                     </button>
                 </div>
             </div>
-        </div>
+        </InfraModalBackdrop>
     );
 };
 

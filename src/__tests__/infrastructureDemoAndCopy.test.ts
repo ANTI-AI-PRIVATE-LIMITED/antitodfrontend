@@ -33,4 +33,16 @@ describe('BUG-011 & BUG-012: Infrastructure Placeholders & Public Demo Read-Only
     expect(demoSrc).not.toContain('deqoy');
     expect(demoSrc).toContain('203.0.113.');
   });
+
+  test('Infrastructure modals clamp to small screens with sticky high-contrast close button and click-outside dismissal', () => {
+    const viewSrc = readFile('components/views/InfrastructureView.tsx');
+    expect(viewSrc).toContain('InfraModalBackdrop');
+    expect(viewSrc).toContain('ModalCloseButton');
+    expect(viewSrc).toContain('createPortal');
+    expect(viewSrc).toContain('startedOnBackdropRef');
+    expect(viewSrc).toContain('z-[520]');
+    expect(viewSrc).toContain('max-h-[90dvh]');
+    expect(viewSrc).toContain('Close register server modal');
+    expect(viewSrc).toContain('flex-1 min-h-0 overflow-y-auto');
+  });
 });

@@ -3,6 +3,7 @@
 import { OtxAnalysis, OtxPulse } from '../types';
 import { fetchJsonWithCors } from './http';
 import { WhoisResult } from './netTools';
+import { isPublicDemo } from '../src/utils/demoMode';
 
 const BASE_URL = 'https://otx.alienvault.com/api/v1/indicators';
 
@@ -42,6 +43,7 @@ const normalizeTag = (tag: string): string => {
 };
 
 export const fetchOtxIndicator = async (value: string): Promise<OtxAnalysis | null> => {
+    if (isPublicDemo()) return null;
     const type = getOtxType(value);
     if (!type) return null;
 

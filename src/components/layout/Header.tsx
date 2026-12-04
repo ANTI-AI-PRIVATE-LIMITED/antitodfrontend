@@ -498,7 +498,7 @@ export default function Header({
             onClick={() => setShowUserMenu((prev) => !prev)}
           >
             <span className="at-header-user-avatar">
-              {admin?.AdminEmail ? admin.AdminEmail.charAt(0).toUpperCase() : 'A'}
+              {(admin?.DisplayName?.trim() || admin?.AdminEmail || 'A').charAt(0).toUpperCase()}
             </span>
           </button>
 
@@ -506,11 +506,11 @@ export default function Header({
             <div className="absolute right-0 top-full mt-2 w-64 bg-[#0e1117] border border-neutral-800 rounded-xl shadow-2xl p-3 z-50 animate-slide-in-up font-mono text-xs space-y-3">
               <div className="flex items-center gap-3 pb-3 border-b border-neutral-800">
                 <div className="w-9 h-9 rounded-full bg-accent/15 border border-accent/40 flex items-center justify-center text-accent font-bold text-sm">
-                  {admin?.AdminEmail ? admin.AdminEmail.charAt(0).toUpperCase() : 'A'}
+                  {(admin?.DisplayName?.trim() || admin?.AdminEmail || 'A').charAt(0).toUpperCase()}
                 </div>
                 <div className="overflow-hidden">
                   <div className="text-white font-bold truncate text-xs">
-                    {admin?.AdminEmail || 'Security Admin'}
+                    {admin?.DisplayName?.trim() || admin?.AdminEmail || 'Security Admin'}
                   </div>
                   <div className="text-[10px] text-neutral-400 flex items-center gap-1.5 pt-0.5">
                     <span className="truncate">ID: {admin?.AdminID || 'ADM-01'}</span>

@@ -7,7 +7,7 @@ import React, {
   useState,
 } from "react";
 import { AUTH_CONFIG } from "../config/config";
-import { authService, type AuthGroup } from "../api/services/authService";
+import { authService, type AdminAccountSummary, type AuthGroup } from "../api/services/authService";
 import {
   isPublicDemo,
   exitDemoMode,
@@ -20,6 +20,7 @@ import { clearAllUserBrowserData } from "../src/utils/userStorage";
 type AdminIdentity = {
   AdminID: string;
   AdminEmail: string;
+  DisplayName?: string | null;
   CustomerID?: string | null;
   isDemo?: boolean;
 };
@@ -32,6 +33,7 @@ type AuthContextType = {
   permissions: string[];
   groups: AuthGroup[];
   admin: AdminIdentity | null;
+  account: AdminAccountSummary | null;
   permissionsLoaded: boolean;
   can: (permissionId: string) => boolean;
   canAny: (permissionIds: string[]) => boolean;
@@ -41,6 +43,7 @@ type AuthContextType = {
       permissions?: string[];
       groups?: AuthGroup[];
       admin?: AdminIdentity;
+      account?: AdminAccountSummary | null;
       expiresAt?: string;
     }
   ) => void;
@@ -56,6 +59,7 @@ const AuthContext = createContext<AuthContextType>({
   permissions: [],
   groups: [],
   admin: null,
+  account: null,
   permissionsLoaded: false,
   can: () => false,
   canAny: () => false,
@@ -83,12 +87,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [permissions, setPermissions] = useState<string[]>([]);
   const [groups, setGroups] = useState<AuthGroup[]>([]);
   const [admin, setAdmin] = useState<AdminIdentity | null>(null);
+  const [account, setAccount] = useState<AdminAccountSummary | null>(null);
   const [permissionsLoaded, setPermissionsLoaded] = useState(false);
 
   const clearMeta = useCallback(() => {
     setPermissions([]);
     setGroups([]);
     setAdmin(null);
+    setAccount(null);
     setPermissionsLoaded(false);
   }, []);
 
@@ -112,6 +118,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
     if (t === DEMO_GUEST_TOKEN || isPublicDemo()) {
       setAdmin(DEMO_ADMIN_PROFILE);
+      setAccount({
+        CustomerID: 'demo-sandbox',
+        Name: 'ANTITODE Demo Sandbox',
+        Plan: 'pro',
+        PlanStatus: 'active',
+      });
       localStorage.setItem('xyberah_active_admin_id', DEMO_ADMIN_PROFILE.AdminID);
       localStorage.setItem('xyberah_current_admin', JSON.stringify(DEMO_ADMIN_PROFILE));
       setGroups([{ GroupId: 'demo', GroupName: 'Demo Visitors (Read Only)', Name: 'Demo Visitors (Read Only)' }]);
@@ -122,6 +134,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     try {
       const me = await authService.me();
       setAdmin(me.admin);
+      setAccount(me.account ?? null);
       if (me.admin?.AdminID) {
         localStorage.setItem('xyberah_active_admin_id', me.admin.AdminID);
         localStorage.setItem('xyberah_current_admin', JSON.stringify(me.admin));
@@ -204,6 +217,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         permissions?: string[];
         groups?: AuthGroup[];
         admin?: AdminIdentity;
+        account?: AdminAccountSummary | null;
         expiresAt?: string;
       }
     ) => {
@@ -223,6 +237,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           localStorage.setItem('xyberah_active_admin_id', meta.admin.AdminID);
           localStorage.setItem('xyberah_current_admin', JSON.stringify(meta.admin));
         }
+      }
+      if (meta?.account !== undefined) {
+        setAccount(meta.account ?? null);
       }
       if (meta?.permissions) setPermissionsLoaded(true);
       window.dispatchEvent(new Event("auth-changed"));
@@ -270,6 +287,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       permissions,
       groups,
       admin,
+      account,
       permissionsLoaded,
       can,
       canAny,
@@ -283,6 +301,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       permissions,
       groups,
       admin,
+      account,
       permissionsLoaded,
       can,
       canAny,

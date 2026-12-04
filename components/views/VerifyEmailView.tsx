@@ -15,7 +15,10 @@ import { handleApiError } from '../../api/client';
 // Verification tokens are single-use. React StrictMode (dev) runs effects twice, which would
 // send the token twice: the first call consumes it and the second reports "expired". Share one
 // request per token so every effect run sees the same result.
-const verificationRequests = new Map<string, Promise<unknown>>();
+const verificationRequests = new Map<
+  string,
+  Promise<{ message: string; AdminEmail?: string; alreadyVerified?: boolean }>
+>();
 const verifyOnce = (token: string) => {
   let req = verificationRequests.get(token);
   if (!req) {
@@ -25,12 +28,24 @@ const verifyOnce = (token: string) => {
   return req;
 };
 
+const tokenDigestKey = (token: string): string => {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < token.length; i++) {
+    const ch = token.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ (ch + i), 0x85ebca6b) >>> 0;
+  }
+  return `at_verify_${h1.toString(16)}_${h2.toString(16)}_${token.length}`;
+};
+
 interface VerifyEmailViewProps {
   onNavigateToLogin?: () => void;
 }
 
 export const VerifyEmailView: React.FC<VerifyEmailViewProps> = ({ onNavigateToLogin }) => {
-  const [status, setStatus] = useState<'verifying' | 'success' | 'error' | 'no-token'>('verifying');
+  const [status, setStatus] = useState<'verifying' | 'success' | 'already-verified' | 'error' | 'no-token'>('verifying');
+  const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [resendEmail, setResendEmail] = useState('');
   const [isResending, setIsResending] = useState(false);
@@ -60,17 +75,45 @@ export const VerifyEmailView: React.FC<VerifyEmailViewProps> = ({ onNavigateToLo
 
     let isMounted = true;
 
+    const storageKey = tokenDigestKey(token);
+
     const performVerification = async () => {
       try {
-        await verifyOnce(token);
+        const res = await verifyOnce(token);
+        if (res?.AdminEmail) {
+          setVerifiedEmail(res.AdminEmail);
+        }
+        try {
+          sessionStorage.setItem(
+            storageKey,
+            JSON.stringify({ verified: true, email: res?.AdminEmail ?? null })
+          );
+        } catch {
+          /* ignore storage quota failures */
+        }
         if (isMounted) {
-          setStatus('success');
+          setStatus(res?.alreadyVerified ? 'already-verified' : 'success');
         }
       } catch (err: any) {
+        if (err?.response?.status === 429) {
+          try {
+            const cachedRaw = sessionStorage.getItem(storageKey);
+            if (cachedRaw) {
+              const cached = JSON.parse(cachedRaw) as { verified?: boolean; email?: string | null };
+              if (cached?.verified && isMounted) {
+                if (cached.email) setVerifiedEmail(cached.email);
+                setStatus('already-verified');
+                return;
+              }
+            }
+          } catch {
+            /* ignore parse errors */
+          }
+        }
         if (isMounted) {
           setStatus('error');
           const msg = handleApiError(err);
-          setErrorMessage(msg || 'Verification token is invalid or has expired.');
+          setErrorMessage(msg || 'This confirmation link is invalid or has expired. Request a new one.');
         }
       }
     };
@@ -154,7 +197,7 @@ export const VerifyEmailView: React.FC<VerifyEmailViewProps> = ({ onNavigateToLo
             </div>
           )}
 
-          {status === 'success' && (
+          {(status === 'success' || status === 'already-verified') && (
             <div className="text-center space-y-6 animate-fade-in">
               <div className="w-16 h-16 mx-auto bg-emerald-500/10 border border-emerald-500/30 rounded-2xl flex items-center justify-center text-emerald-400 shadow-lg shadow-emerald-500/10">
                 <CheckCircle2 className="w-8 h-8" />
@@ -162,13 +205,17 @@ export const VerifyEmailView: React.FC<VerifyEmailViewProps> = ({ onNavigateToLo
 
               <div className="space-y-2">
                 <h2 className="text-xl font-bold text-white font-cyber tracking-wide">
-                  Email Verified Successfully!
+                  {status === 'already-verified' ? 'Email Already Verified' : 'Email Verified Successfully!'}
                 </h2>
                 <p className="text-xs text-neutral-400">
-                  Your email address has been verified and your account is now active.
+                  {status === 'already-verified'
+                    ? 'Your email address has already been verified and your account is active.'
+                    : 'Your email address has been verified and your account is now active.'}
                 </p>
                 <div className="p-3 bg-emerald-950/20 border border-emerald-500/20 rounded-lg text-emerald-300 text-xs mt-3">
-                  You can now log in with your credentials to access your honeypot deployments.
+                  {verifiedEmail
+                    ? `Account (${verifiedEmail}) is ready — sign in with your credentials to access your honeypot deployments.`
+                    : 'You can now log in with your credentials to access your honeypot deployments.'}
                 </div>
               </div>
 
@@ -193,7 +240,7 @@ export const VerifyEmailView: React.FC<VerifyEmailViewProps> = ({ onNavigateToLo
                 </div>
 
                 <h2 className="text-xl font-bold text-white font-cyber tracking-wide">
-                  {status === 'no-token' ? 'Missing Verification Token' : 'Verification Link Expired'}
+                  {status === 'no-token' ? 'Missing Verification Token' : 'Verification Link Invalid or Expired'}
                 </h2>
 
                 <p className="text-xs text-neutral-400">

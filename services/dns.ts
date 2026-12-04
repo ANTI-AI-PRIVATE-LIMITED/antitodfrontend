@@ -4,6 +4,7 @@ import { API_ENDPOINTS } from '../config/config';
 import api from '../api/client';
 import { Buffer } from 'buffer';
 import { toProxyUrl } from './proxy';
+import { isPublicDemo } from '../src/utils/demoMode';
 
 // --- DGA ANALYSIS DATA ---
 
@@ -177,7 +178,7 @@ export const fetchShodanInternetDb = async (ip: string): Promise<ShodanData | un
 
 export const enrichIP = async (ip: string): Promise<IpDataResponse | null> => {
   try {
-    if (isPrivateIP(ip)) {
+    if (isPrivateIP(ip) || isPublicDemo()) {
         return null;
     }
 

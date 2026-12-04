@@ -69,18 +69,22 @@ export interface LogEventV2 {
     password?: string;
     command?: string;
     threat_score?: number;
+    risk_level?: string;
     is_suspicious?: boolean;
 }
 
 export interface GetLogEventsV2Params {
     limit?: number;
     offset?: number;
+    server_id?: string;
     honeypot?: string;
     event_type?: string;
     src_ip?: string;
+    risk_level?: 'critical' | 'high' | 'medium' | 'low';
     start_time?: string;
     end_time?: string;
     search?: string;
+    q?: string;
 }
 
 export interface GetLogEventsV2Response {

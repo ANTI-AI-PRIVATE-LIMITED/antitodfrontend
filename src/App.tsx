@@ -311,6 +311,10 @@ export const App: React.FC = () => {
     };
 
     const processEnrichmentQueue = async () => {
+        if (isPublicDemo()) {
+            enrichmentQueue.current = [];
+            return;
+        }
         if (isProcessingQueue.current) {
             return;
         }
@@ -447,6 +451,10 @@ export const App: React.FC = () => {
     };
 
     const processOtxQueue = async () => {
+        if (isPublicDemo()) {
+            otxQueue.current = [];
+            return;
+        }
         if (isProcessingOtx.current) {
             return;
         }
@@ -490,6 +498,9 @@ export const App: React.FC = () => {
     };
 
     const enrichData = (hosts: AnalyzedHost[]) => {
+        if (isPublicDemo()) {
+            return;
+        }
         for (const host of hosts) {
             if (!host.enrichmentData) {
                 enrichmentQueue.current.push(host);
@@ -1593,6 +1604,13 @@ const THEME_PALETTES: Record<
     };
 
     const handleEnrichHost = (host: AnalyzedHost) => {
+        if (isPublicDemo()) {
+            addToast(
+                'OTX enrichment is disabled in read-only public demo mode',
+                'info',
+            );
+            return;
+        }
         if (
             host.otxData ||
             otxQueue.current.some(

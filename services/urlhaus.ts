@@ -1,65 +1,74 @@
-
 import { UrlHausEntry } from '../types';
-import { fetchJsonWithCors } from './http';
+import { fetchWithCors } from './http';
 
-const URLHAUS_API_ONLINE = 'https://urlhaus.abuse.ch/downloads/json_online/';
-const URLHAUS_API_RECENT = 'https://urlhaus.abuse.ch/downloads/json_recent/';
+export const URLHAUS_MIRROR_TARGETS = [
+    'https://raw.githubusercontent.com/curbengh/malware-filter/gh-pages/urlhaus-filter-online.txt',
+    'https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-online.txt',
+];
+
+const MAX_BROWSER_ENTRIES = 2000;
+
+export const parseUrlHausMirror = (text: string, limit = MAX_BROWSER_ENTRIES): UrlHausEntry[] => {
+    const entries: UrlHausEntry[] = [];
+    const seen = new Set<string>();
+    const lines = text.split('\n');
+    let updatedAt = new Date().toISOString();
+
+    for (let i = 0; i < Math.min(lines.length, 15); i++) {
+        const match = lines[i].match(/^!\s*Updated:\s*(.+)$/i);
+        if (match) {
+            updatedAt = match[1].trim();
+            break;
+        }
+    }
+
+    for (const rawLine of lines) {
+        if (entries.length >= limit) break;
+        const trimmed = rawLine.trim();
+        if (!trimmed || trimmed.startsWith('!') || trimmed.startsWith('#')) continue;
+
+        let clean = trimmed.startsWith('||') ? trimmed.slice(2) : trimmed;
+        clean = clean.replace(/\^(?:\$[a-z0-9,=_-]+)?$/i, '').trim();
+        if (!clean || /https?:\/[^/]/i.test(clean)) continue;
+
+        const urlValue = clean.includes('/')
+            ? (/^https?:\/\//i.test(clean) ? clean : `http://${clean}`)
+            : `http://${clean}/`;
+
+        if (seen.has(urlValue)) continue;
+        seen.add(urlValue);
+
+        entries.push({
+            id: `uh-${entries.length + 1}`,
+            dateadded: updatedAt,
+            url: urlValue,
+            url_status: 'online',
+            last_online: updatedAt,
+            threat: 'malware_download',
+            tags: ['urlhaus', 'online'],
+            urlhaus_link: 'https://urlhaus.abuse.ch/',
+            reporter: 'urlhaus-mirror',
+        });
+    }
+
+    return entries;
+};
 
 export const fetchUrlHaus = async (): Promise<UrlHausEntry[]> => {
-    const targets = [URLHAUS_API_ONLINE, URLHAUS_API_RECENT];
-
-    for (const apiTarget of targets) {
+    for (const mirrorUrl of URLHAUS_MIRROR_TARGETS) {
         try {
-            const json = await fetchJsonWithCors<any>(apiTarget);
-            const entries: UrlHausEntry[] = [];
-
-            // Format: { "query_status": "ok", "urls": [ ... ] }
-            if (json.urls && Array.isArray(json.urls)) {
-                json.urls.forEach((record: any) => {
-                    entries.push({
-                        id: record.id,
-                        dateadded: record.dateadded,
-                        url: record.url,
-                        url_status: record.url_status,
-                        last_online: record.last_online,
-                        threat: record.threat,
-                        tags: record.tags,
-                        urlhaus_link: record.urlhaus_link,
-                        reporter: record.reporter
-                    });
-                });
-            } 
-            // Fallback Format: Dictionary
-            else if (typeof json === 'object') {
-                Object.keys(json).forEach(id => {
-                    const records = json[id];
-                    if (Array.isArray(records)) {
-                        records.forEach((record: any) => {
-                            entries.push({
-                                id: id,
-                                dateadded: record.dateadded,
-                                url: record.url,
-                                url_status: record.url_status,
-                                last_online: record.last_online,
-                                threat: record.threat,
-                                tags: record.tags,
-                                urlhaus_link: record.urlhaus_link,
-                                reporter: record.reporter
-                            });
-                        });
-                    }
-                });
-            }
-
+            const raw = await fetchWithCors(mirrorUrl, {
+                validate: (text) => text.trim().length > 0 && !text.trim().startsWith('<'),
+            });
+            const entries = parseUrlHausMirror(raw);
             if (entries.length > 0) {
                 return entries;
             }
-        } catch (e) {
-            // Try next target
+        } catch {
+            // Try next mirror
         }
     }
-    
-    console.error("Failed to fetch URLhaus data.");
+
+    console.warn('Failed to fetch URLhaus mirror feed.');
     return [];
 };
-

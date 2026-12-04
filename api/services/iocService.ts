@@ -89,6 +89,7 @@ export const sourceLabels: Record<string, string> = {
     malwarebazaar: 'MalwareBazaar',
     spamhaus: 'Spamhaus',
     alienvault_otx: 'AlienVault OTX',
+    xyberah: 'ANTITODE Honeypots',
 };
 
 // ============================================

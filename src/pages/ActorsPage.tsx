@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 
+import { useExportFormats } from '../utils/useExportFormats';
 import { dataProvider } from '../services/dataProvider';
 import {
   extractTargetSectors,
@@ -114,6 +115,7 @@ export interface ActorProfile {
 }
 
 export default function ActorsPage() {
+  const { canExport, lockedTitle } = useExportFormats();
   const [MOCK_ACTORS, set_MOCK_ACTORS] = React.useState<ActorProfile[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [expandedTtpId, setExpandedTtpId] = React.useState<string | null>(null);
@@ -495,7 +497,8 @@ export default function ActorsPage() {
               type="button"
               className="at-btn at-btn-secondary at-btn-sm"
               onClick={handleExportJson}
-              title={`Export ${filtered.length} visible actor profiles as JSON`}
+              title={canExport('json') ? `Export ${filtered.length} visible actor profiles as JSON` : lockedTitle}
+              disabled={!canExport('json')}
             >
               <Download size={13} />
               Export JSON
@@ -1448,6 +1451,8 @@ export default function ActorsPage() {
                     selectedActor,
                   )
                 }
+                disabled={!canExport('json')}
+                title={canExport('json') ? undefined : lockedTitle}
               >
                 <ArrowUpRight size={12} />
                 Export Dossier

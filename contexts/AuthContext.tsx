@@ -68,8 +68,32 @@ const AuthContext = createContext<AuthContextType>({
   refreshPermissions: async () => {},
 });
 
+function safeGetStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSetStorage(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* ignore restricted browser storage */
+  }
+}
+
+function safeRemoveStorage(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* ignore restricted browser storage */
+  }
+}
+
 function readStoredExpiryMs(): number | null {
-  const raw = localStorage.getItem(AUTH_CONFIG.TOKEN_EXPIRES_KEY);
+  const raw = safeGetStorage(AUTH_CONFIG.TOKEN_EXPIRES_KEY);
   if (!raw) return null;
   const ms = new Date(raw).getTime();
   return Number.isFinite(ms) ? ms : null;
@@ -107,7 +131,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, [clearMeta]);
 
   const refreshPermissions = useCallback(async () => {
-    const t = localStorage.getItem(AUTH_CONFIG.TOKEN_KEY);
+    const t = safeGetStorage(AUTH_CONFIG.TOKEN_KEY);
     if (!t) {
       clearMeta();
       return;
@@ -124,8 +148,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         Plan: 'pro',
         PlanStatus: 'active',
       });
-      localStorage.setItem('xyberah_active_admin_id', DEMO_ADMIN_PROFILE.AdminID);
-      localStorage.setItem('xyberah_current_admin', JSON.stringify(DEMO_ADMIN_PROFILE));
+      safeSetStorage('xyberah_active_admin_id', DEMO_ADMIN_PROFILE.AdminID);
+      safeSetStorage('xyberah_current_admin', JSON.stringify(DEMO_ADMIN_PROFILE));
       setGroups([{ GroupId: 'demo', GroupName: 'Demo Visitors (Read Only)', Name: 'Demo Visitors (Read Only)' }]);
       setPermissions(DEMO_READONLY_PERMISSIONS);
       setPermissionsLoaded(true);
@@ -136,8 +160,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setAdmin(me.admin);
       setAccount(me.account ?? null);
       if (me.admin?.AdminID) {
-        localStorage.setItem('xyberah_active_admin_id', me.admin.AdminID);
-        localStorage.setItem('xyberah_current_admin', JSON.stringify(me.admin));
+        safeSetStorage('xyberah_active_admin_id', me.admin.AdminID);
+        safeSetStorage('xyberah_current_admin', JSON.stringify(me.admin));
       }
       setGroups(me.groups || []);
       setPermissions(me.permissions || []);
@@ -152,7 +176,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, [clearMeta, removeToken]);
 
   useEffect(() => {
-    const stored = localStorage.getItem(AUTH_CONFIG.TOKEN_KEY);
+    const stored = safeGetStorage(AUTH_CONFIG.TOKEN_KEY);
     if (stored) {
       if (isStoredSessionExpired()) {
         removeToken();
@@ -197,7 +221,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
 
     const onAuthChange = () => {
-      const t = localStorage.getItem(AUTH_CONFIG.TOKEN_KEY);
+      const t = safeGetStorage(AUTH_CONFIG.TOKEN_KEY);
       setToken(t);
     };
 
@@ -221,11 +245,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         expiresAt?: string;
       }
     ) => {
-      localStorage.setItem(AUTH_CONFIG.TOKEN_KEY, userToken);
+      safeSetStorage(AUTH_CONFIG.TOKEN_KEY, userToken);
       if (meta?.expiresAt) {
-        localStorage.setItem(AUTH_CONFIG.TOKEN_EXPIRES_KEY, meta.expiresAt);
+        safeSetStorage(AUTH_CONFIG.TOKEN_EXPIRES_KEY, meta.expiresAt);
       } else {
-        localStorage.removeItem(AUTH_CONFIG.TOKEN_EXPIRES_KEY);
+        safeRemoveStorage(AUTH_CONFIG.TOKEN_EXPIRES_KEY);
       }
       setToken(userToken);
       setInitialized(true);
@@ -234,8 +258,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (meta?.admin) {
         setAdmin(meta.admin);
         if (meta.admin.AdminID) {
-          localStorage.setItem('xyberah_active_admin_id', meta.admin.AdminID);
-          localStorage.setItem('xyberah_current_admin', JSON.stringify(meta.admin));
+          safeSetStorage('xyberah_active_admin_id', meta.admin.AdminID);
+          safeSetStorage('xyberah_current_admin', JSON.stringify(meta.admin));
         }
       }
       if (meta?.account !== undefined) {

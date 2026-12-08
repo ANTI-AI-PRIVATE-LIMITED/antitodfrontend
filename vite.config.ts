@@ -156,15 +156,45 @@ export default defineConfig(({ mode }) => {
       sourcemap: false, // Disabling sourcemaps significantly reduces memory usage during build
       rollupOptions: {
         output: {
-          manualChunks: {
-            vendor: ['react', 'react-dom'],
-            tfjs: ['@tensorflow/tfjs', '@tensorflow-models/mobilenet'],
-            lucide: ['lucide-react'],
-            charts: ['recharts', 'd3'],
-            globe: ['react-globe.gl', 'three']
-          }
-        }
-      }
+          manualChunks(id) {
+            const normalized = id.replace(/\\/g, '/');
+            if (!normalized.includes('/node_modules/')) return undefined;
+            if (
+              normalized.includes('/node_modules/react/') ||
+              normalized.includes('/node_modules/react-dom/') ||
+              normalized.includes('/node_modules/scheduler/') ||
+              normalized.includes('/node_modules/vite-plugin-node-polyfills/') ||
+              normalized.includes('/node_modules/buffer/') ||
+              normalized.includes('/node_modules/process/')
+            ) {
+              return 'vendor';
+            }
+            if (normalized.includes('/node_modules/lucide-react/')) {
+              return 'lucide';
+            }
+            if (
+              normalized.includes('/node_modules/recharts/') ||
+              normalized.includes('/node_modules/victory-vendor/') ||
+              /\/node_modules\/d3(?:-[^/]+)?\//.test(normalized)
+            ) {
+              return 'charts';
+            }
+            if (
+              normalized.includes('/node_modules/react-globe.gl/') ||
+              normalized.includes('/node_modules/globe.gl/') ||
+              normalized.includes('/node_modules/three/') ||
+              normalized.includes('/node_modules/three-globe/') ||
+              normalized.includes('/node_modules/three-render-objects/')
+            ) {
+              return 'globe';
+            }
+            if (normalized.includes('/node_modules/@tensorflow/')) {
+              return 'tfjs';
+            }
+            return undefined;
+          },
+        },
+      },
     }
   };
 });

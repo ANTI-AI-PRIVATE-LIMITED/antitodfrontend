@@ -1,12 +1,59 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { App } from './App';
 import { LoginView } from '../components/views/LoginView';
-import { SignupView } from '../components/views/SignupView';
-import { VerifyEmailView } from '../components/views/VerifyEmailView';
-import { ResetPasswordView } from '../components/views/ResetPasswordView';
 import { routeForView } from './data/routes';
 import { LegalView, LEGAL_PAGES } from '../components/views/LegalView';
+
+const lazyWithRetry = <T extends ComponentType<any>>(
+  loader: () => Promise<{ default: T }>,
+) =>
+  lazy(() =>
+    loader().catch(
+      () =>
+        new Promise<{ default: T }>((resolve, reject) => {
+          setTimeout(() => {
+            loader().then(resolve, reject);
+          }, 800);
+        }),
+    ),
+  );
+
+const App = lazyWithRetry(() =>
+  import('./App').then((m) => ({ default: m.App })),
+);
+const SignupView = lazyWithRetry(() =>
+  import('../components/views/SignupView').then((m) => ({
+    default: m.SignupView,
+  })),
+);
+const VerifyEmailView = lazyWithRetry(() =>
+  import('../components/views/VerifyEmailView').then((m) => ({
+    default: m.VerifyEmailView,
+  })),
+);
+const ResetPasswordView = lazyWithRetry(() =>
+  import('../components/views/ResetPasswordView').then((m) => ({
+    default: m.ResetPasswordView,
+  })),
+);
+
+const BootScreen = ({ status }: { status: string }) => (
+  <div className="at-boot-screen" role="status" aria-live="polite">
+    <div className="at-boot-mark">A</div>
+
+    <div className="at-boot-title">
+      ANTITODE
+    </div>
+
+    <div className="at-boot-status">
+      {status}
+    </div>
+
+    <div className="at-boot-bar">
+      <span />
+    </div>
+  </div>
+);
 
 const PUBLIC_LOGGED_OUT_PATHS = ['/login', '/signup', '/verify-email', '/reset-password', ...Object.keys(LEGAL_PAGES)];
 
@@ -60,23 +107,7 @@ export default function AppRouter() {
   }, [initialized, isAuthenticated]);
 
   if (!initialized) {
-    return (
-      <div className="at-boot-screen">
-        <div className="at-boot-mark">A</div>
-
-        <div className="at-boot-title">
-          ANTITODE
-        </div>
-
-        <div className="at-boot-status">
-          Initializing secure session
-        </div>
-
-        <div className="at-boot-bar">
-          <span />
-        </div>
-      </div>
-    );
+    return <BootScreen status="Initializing secure session" />;
   }
 
   // BUG-025: policy pages work for everyone, logged in or not
@@ -93,36 +124,22 @@ export default function AppRouter() {
   }
 
   if (!isAuthenticated) {
-    if (currentPath === '/signup') {
-      return (
-        <SignupView
-          onNavigateToLogin={() => {
-            window.history.pushState({ view: 'login' }, '', '/login');
-            setCurrentPath('/login');
-          }}
-        />
-      );
-    }
+    const goLogin = () => {
+      window.history.pushState({ view: 'login' }, '', '/login');
+      setCurrentPath('/login');
+    };
 
-    if (currentPath === '/verify-email') {
+    if (currentPath === '/signup' || currentPath === '/verify-email' || currentPath === '/reset-password') {
       return (
-        <VerifyEmailView
-          onNavigateToLogin={() => {
-            window.history.pushState({ view: 'login' }, '', '/login');
-            setCurrentPath('/login');
-          }}
-        />
-      );
-    }
-
-    if (currentPath === '/reset-password') {
-      return (
-        <ResetPasswordView
-          onNavigateToLogin={() => {
-            window.history.pushState({ view: 'login' }, '', '/login');
-            setCurrentPath('/login');
-          }}
-        />
+        <Suspense fallback={<BootScreen status="Loading page" />}>
+          {currentPath === '/signup' ? (
+            <SignupView onNavigateToLogin={goLogin} />
+          ) : currentPath === '/verify-email' ? (
+            <VerifyEmailView onNavigateToLogin={goLogin} />
+          ) : (
+            <ResetPasswordView onNavigateToLogin={goLogin} />
+          )}
+        </Suspense>
       );
     }
 
@@ -136,5 +153,9 @@ export default function AppRouter() {
     );
   }
 
-  return <App />;
-}
+  return (
+    <Suspense fallback={<BootScreen status="Loading workspace" />}>
+      <App />
+    </Suspense>
+  );
+}

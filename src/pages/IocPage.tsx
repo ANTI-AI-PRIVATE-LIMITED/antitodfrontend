@@ -28,6 +28,7 @@ import {
   X,
 } from 'lucide-react';
 
+import { useExportFormats } from '../utils/useExportFormats';
 import { dataProvider } from '../services/dataProvider';
 import { useAppData } from '../contexts/AppDataContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -422,6 +423,7 @@ function parseAdvancedQuery(
 /* -------------------------------------------------------------------------- */
 
 export default function IocPage() {
+  const { canExport, lockedTitle } = useExportFormats();
   const { onNavigate } = useAppData();
   const { permissions } = useAuth();
   const canExportIoc = permissions.includes('ioc.feed.export');
@@ -1085,9 +1087,8 @@ export default function IocPage() {
               type="button"
               className="at-btn at-btn-secondary at-btn-sm"
               onClick={exportStix}
-              disabled={
-                filtered.length === 0
-              }
+              disabled={!canExport('stix') || filtered.length === 0}
+              title={canExport('stix') ? undefined : lockedTitle}
             >
               <Download size={13} />
               STIX 2.1
@@ -2015,6 +2016,8 @@ export default function IocPage() {
                   onClick={
                     exportSelectedIoc
                   }
+                  disabled={!canExport('json')}
+                  title={canExport('json') ? undefined : lockedTitle}
                 >
                   <Download size={12} />
                   Export IOC

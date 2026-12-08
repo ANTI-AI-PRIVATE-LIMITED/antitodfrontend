@@ -6,6 +6,7 @@ import {
   useCallback,
   type KeyboardEvent,
 } from 'react';
+import { useExportFormats } from '../utils/useExportFormats';
 import { isPublicDemo } from '../utils/demoMode';
 
 import {
@@ -266,6 +267,7 @@ function normalizeEvent(e: LogEventV2): LogEventV2 {
 export default function HoneypotLogsPage({
   onNavigate,
 }: HoneypotLogsProps) {
+  const { canExport, lockedTitle } = useExportFormats();
   const [events, setEvents] = useState<LogEventV2[]>([]);
   const [isLoadingEvents, setIsLoadingEvents] = useState<boolean>(false);
   const [total, setTotal] = useState<number>(0);
@@ -604,12 +606,11 @@ export default function HoneypotLogsPage({
             <button
               type="button"
               className="at-btn at-btn-secondary at-btn-sm"
-              disabled={
-                filtered.length === 0
-              }
+              disabled={!canExport('json') || filtered.length === 0}
               onClick={() =>
                 exportEventsToJson(filtered)
               }
+              title={canExport('json') ? undefined : lockedTitle}
             >
               <Download size={13} />
               Export JSON

@@ -428,10 +428,13 @@ export const IntegrationsView: React.FC = () => {
     }
   };
 
+  const [feedError, setFeedError] = useState<string | null>(null);
+
   // Load Feed Preview
   const loadFeedPreview = async () => {
     setFeedDrawerOpen(true);
     setFeedLoading(true);
+    setFeedError(null);
     if (isPublicDemo()) {
       const contentType =
         feedFormat === 'stix'
@@ -456,6 +459,9 @@ export const IntegrationsView: React.FC = () => {
       }
     } catch (err: any) {
       console.error('Failed to load feed preview', err);
+      setFeedData(null);
+      setSoarAlerts([]);
+      setFeedError(err?.response?.data?.message || 'Failed to load the feed preview.');
     } finally {
       setFeedLoading(false);
     }
@@ -1365,6 +1371,10 @@ export const IntegrationsView: React.FC = () => {
                 <Loader2 size={24} className="animate-spin text-indigo-400" />
                 <p className="text-xs">Generating feed payload...</p>
               </div>
+            ) : feedError ? (
+              <p role="alert" className="py-16 text-center text-xs text-amber-300">
+                {feedError}
+              </p>
             ) : activeFeedTab === 'feed' ? (
               <div className="mt-4 space-y-4">
                 <div className="flex items-center justify-between text-xs text-neutral-400">

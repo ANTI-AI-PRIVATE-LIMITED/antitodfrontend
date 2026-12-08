@@ -5,6 +5,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 
+import { useExportFormats } from '../utils/useExportFormats';
 import type { CveEntry } from '../../types';
 
 import {
@@ -255,6 +256,7 @@ function parseAdvancedQuery(
 /* -------------------------------------------------------------------------- */
 
 export default function CvePage() {
+  const { canExport, lockedTitle } = useExportFormats();
   const [MOCK_CVES, set_MOCK_CVES] = React.useState<any[]>([]);
     React.useEffect(() => {
         dataProvider.getCves().then(set_MOCK_CVES);
@@ -714,7 +716,8 @@ export default function CvePage() {
               type="button"
               className="at-btn at-btn-secondary at-btn-sm"
               onClick={handleExport}
-              title={`Export ${filtered.length} visible CVEs as JSON`}
+              title={canExport('json') ? `Export ${filtered.length} visible CVEs as JSON` : lockedTitle}
+              disabled={!canExport('json')}
             >
               <Download size={13} />
               Export JSON

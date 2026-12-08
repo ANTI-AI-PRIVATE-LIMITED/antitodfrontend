@@ -32,7 +32,7 @@ import {
   DEMO_BILLING_USAGE,
   DEMO_SUBSCRIPTION,
 } from '../../src/data/demo/governanceAndBilling';
-import { PLAN_TIERS, formatInr, planPriceInr } from '../../src/data/planTiering';
+import { PLAN_TIERS, FREE_PLAN_DAYS, formatInr, planPriceInr } from '../../src/data/planTiering';
 import { salesMailto } from '../../src/data/salesContact';
 
 export const BillingView: React.FC = () => {
@@ -343,7 +343,7 @@ export const BillingView: React.FC = () => {
           </div>
           <div className="text-xl text-white font-bold tracking-tight capitalize">
             {plan?.label || currentId}{' '}
-            <span className="text-xs text-neutral-400 font-mono font-normal">({plan?.status ?? 'active'})</span>
+            <span className="text-xs text-neutral-400 font-mono font-normal">({plan?.id === 'free' ? (plan.active ? 'active' : 'ended') : plan?.status ?? 'active'})</span>
           </div>
           <div className="text-xs text-neutral-400 mt-3 font-mono flex items-center gap-1.5">
             <div className={`w-2 h-2 rounded-full ${plan?.active ? 'bg-emerald-500' : 'bg-red-500'}`} />
@@ -418,7 +418,7 @@ export const BillingView: React.FC = () => {
                     ) : (
                       <>
                         <span className="text-2xl font-bold font-mono text-white">{formatInr(planPriceInr(p)!)}</span>
-                        <span className="text-xs font-mono text-neutral-400">/ month</span>
+                        <span className="text-xs font-mono text-neutral-400">{p.id === 'free' ? `for ${FREE_PLAN_DAYS} days` : '/ month'}</span>
                       </>
                     )}
                   </div>
@@ -464,7 +464,9 @@ export const BillingView: React.FC = () => {
                 </div>
 
                 {/* Action Buttons (Restricted by RBAC) */}
-                {canManageBilling ? (
+                {p.id === 'free' ? (
+                  <span className="text-xs text-neutral-500 font-mono py-2">Choose a paid plan to upgrade</span>
+                ) : canManageBilling ? (
                   <div className="flex flex-wrap gap-2.5">
                     {!subscription?.razorpaySubscriptionId ||
                     subscription.planStatus === 'cancelled' ||

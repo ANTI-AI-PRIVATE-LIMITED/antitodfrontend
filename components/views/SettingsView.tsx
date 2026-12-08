@@ -351,7 +351,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
                       ) : (
                         <>
                           {formatInr(planPriceInr(p)!)}
-                          <span className="text-xs text-neutral-500">/mo</span>
+                          <span className="text-xs text-neutral-500">{p.id === 'free' ? '' : '/mo'}</span>
                         </>
                       )}
                     </div>

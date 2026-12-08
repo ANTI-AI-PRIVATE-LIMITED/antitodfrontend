@@ -74,7 +74,11 @@ export const LegalView: React.FC<{ path: string; onBack: () => void }> = ({ path
   }, [page]);
 
   return (
-    <main className="min-h-screen bg-neutral-950 text-neutral-300 px-4 py-10">
+    <main
+      aria-label={page.title}
+      tabIndex={0}
+      className="fixed inset-0 overflow-y-auto bg-neutral-950 text-neutral-300 px-4 py-10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+    >
       <div className="max-w-3xl mx-auto">
         <button type="button" onClick={onBack} className="text-sm text-neutral-400 hover:text-white mb-6">
           &larr; Back

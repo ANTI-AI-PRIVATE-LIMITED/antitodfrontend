@@ -379,11 +379,11 @@ export default function Header({
                                 : 'bg-red-950 text-red-400 border border-red-500/30'
                             }`}
                           >
-                            {usage.plan.status}
+                            {usage.plan.id === 'free' ? (usage.plan.active ? 'active' : 'ended') : usage.plan.status}
                           </span>
                         </span>
                       </div>
-                      {typeof usage.plan.daysLeft === 'number' && (
+                      {usage.plan.id !== 'free' && typeof usage.plan.daysLeft === 'number' && (
                         <span className="text-[11px] text-neutral-400">
                           {usage.plan.daysLeft}d left
                         </span>
@@ -462,7 +462,9 @@ export default function Header({
                       }}
                       className="w-full py-2.5 px-3 rounded-lg bg-accent hover:bg-accent-hover text-white font-bold text-center border border-accent transition-all shadow-md shadow-accent/25 hover:shadow-accent/40 cursor-pointer"
                     >
-                      {usage.plan.id === 'basic'
+                      {usage.plan.id === 'free'
+                        ? 'Upgrade Plan'
+                        : usage.plan.id === 'basic'
                         ? `Upgrade to Pro (${formatInr(planPriceInr({ id: 'pro', priceInrPerMonth: usage.upgrade?.priceInrPerMonth }) ?? PLAN_TIERS.pro.priceMonthly)}/mo)`
                         : 'Manage Subscription'}
                     </button>

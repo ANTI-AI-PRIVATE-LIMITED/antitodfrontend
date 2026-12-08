@@ -45,7 +45,7 @@ export const PlanNoticeModal: React.FC = () => {
       const usage = await billingService.getUsage();
       if (!usage.platform && usage.plan?.id) {
         const pid = usage.plan.id.toLowerCase();
-        if (pid === 'basic' || pid === 'pro' || pid === 'enterprise') {
+        if (pid === 'free' || pid === 'basic' || pid === 'pro' || pid === 'enterprise') {
           setCurrentPlan(pid as PlanTier);
         }
       }
@@ -121,13 +121,13 @@ export const PlanNoticeModal: React.FC = () => {
 
   const plan = PLAN_TIERS[currentPlan] || PLAN_TIERS.basic;
 
-  const handleUpgradeToPro = async () => {
+  const handleUpgrade = async (target: 'basic' | 'pro') => {
     if (isDemo) return;
     setErrorMessage(null);
     setIsSubscribing(true);
 
     try {
-      const res = await billingService.subscribe('pro');
+      const res = await billingService.subscribe(target);
       if (res?.shortUrl) {
         window.location.href = res.shortUrl;
         return;
@@ -229,8 +229,8 @@ export const PlanNoticeModal: React.FC = () => {
           </div>
         )}
 
-        <div className="at-plan-cards-grid grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-          {(['basic', 'pro', 'enterprise'] as PlanTier[]).map((tierKey) => {
+        <div className={`at-plan-cards-grid grid grid-cols-1 ${currentPlan === 'free' ? 'lg:grid-cols-4 md:grid-cols-2' : 'md:grid-cols-3'} gap-4 mb-4`}>
+          {((currentPlan === 'free' ? ['free', 'basic', 'pro', 'enterprise'] : ['basic', 'pro', 'enterprise']) as PlanTier[]).map((tierKey) => {
             const tier = PLAN_TIERS[tierKey];
             const isSelected = currentPlan === tierKey;
 
@@ -256,7 +256,9 @@ export const PlanNoticeModal: React.FC = () => {
                     {tier.name.toUpperCase()}
                   </span>
                   <div className="at-tier-price my-2 flex items-baseline gap-1">
-                    {tier.id === 'enterprise' || tier.priceMonthly === 0 ? (
+                    {tier.id === 'free' ? (
+                      <strong className="text-2xl font-bold text-white">{formatInr(0)}</strong>
+                    ) : tier.id === 'enterprise' || tier.priceMonthly === 0 ? (
                       <strong className="text-2xl font-bold text-white">Contact Sales</strong>
                     ) : (
                       <>
@@ -331,7 +333,7 @@ export const PlanNoticeModal: React.FC = () => {
                       <Mail size={13} />
                       Contact Sales
                     </button>
-                  ) : tier.id === 'pro' ? (
+                  ) : tier.id === 'pro' || (tier.id === 'basic' && currentPlan === 'free') ? (
                     <button
                       type="button"
                       disabled={isDemo || isSubscribing}
@@ -340,7 +342,7 @@ export const PlanNoticeModal: React.FC = () => {
                           ? 'bg-neutral-800 text-neutral-500 border border-neutral-700 cursor-not-allowed opacity-60'
                           : 'at-btn-primary bg-accent hover:bg-accent-hover text-white border border-accent shadow-accent/25 hover:shadow-accent/40 cursor-pointer'
                       }`}
-                      onClick={handleUpgradeToPro}
+                      onClick={() => void handleUpgrade(tier.id as 'basic' | 'pro')}
                     >
                       {isSubscribing ? (
                         <>
@@ -352,7 +354,7 @@ export const PlanNoticeModal: React.FC = () => {
                       ) : (
                         <>
                           <Zap size={13} />
-                          Upgrade to Pro
+                          Upgrade to {tier.name}
                         </>
                       )}
                     </button>
@@ -362,7 +364,7 @@ export const PlanNoticeModal: React.FC = () => {
                       className="at-btn at-btn-secondary at-btn-full w-full py-2.5 px-3 rounded-lg bg-neutral-800 text-neutral-500 border border-neutral-700 font-bold text-xs flex items-center justify-center cursor-default opacity-60"
                       disabled
                     >
-                      Basic Plan
+                      {tier.name} Plan
                     </button>
                   )}
                 </div>

@@ -41,7 +41,7 @@ export interface PlanConfig {
 }
 
 /** Length of the Free plan, shown before the server has said anything (signup is logged out). */
-export const FREE_PLAN_DAYS = 15;
+export const FREE_PLAN_DAYS = 3;
 
 export const PLAN_TIERS: Record<PlanTier, PlanConfig> = {
   free: {

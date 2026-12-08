@@ -43,7 +43,7 @@ export default function PlanUsageBanner({
   // Server-side plan and server usage (the source of truth, same as the header). Falls back to local values.
   const [serverUsage, setServerUsage] = useState<{ used: number; limit: number } | null>(null);
 
-  const [serverEvents, setServerEvents] = useState<number | null>(null);
+  const [serverEvents, setServerEvents] = useState<{ used: number; limit?: number; blocked?: boolean } | null>(null);
 
   useEffect(() => {
     if (isPublicDemo()) return;
@@ -55,7 +55,7 @@ export default function PlanUsageBanner({
         const id = d.plan?.id;
         if (id === 'free' || id === 'basic' || id === 'pro' || id === 'enterprise') setCurrentPlan(id as PlanTier);
         const events = d.usage?.eventsThisMonth;
-        if (events && typeof events.used === 'number') setServerEvents(events.used);
+        if (events && typeof events.used === 'number') setServerEvents(events);
         const s = d.usage?.honeypots || d.usage?.servers;
         if (s && typeof s.used === 'number' && typeof s.limit === 'number') {
           setServerUsage({ used: s.used, limit: s.limit });
@@ -71,7 +71,7 @@ export default function PlanUsageBanner({
 
   const plan = PLAN_TIERS[currentPlan];
   const maxHoneypots = serverUsage?.limit ?? plan.maxHoneypots;
-  const maxEvents = plan.maxEventsPerMonth;
+  const maxEvents = serverEvents?.limit ?? plan.maxEventsPerMonth;
   const honeypotUsed =
     serverUsage && serverUsage.used > 0
       ? serverUsage.used
@@ -79,7 +79,8 @@ export default function PlanUsageBanner({
         ? honeypotCount
         : (serverUsage?.used ?? 0);
 
-  const eventsUsed = serverEvents ?? eventCount;
+  const eventsUsed = serverEvents?.used ?? eventCount;
+  const eventsBlocked = serverEvents?.blocked ?? false;
 
   // Usage ratios
   const honeypotRatio = Math.min(100, Math.round((honeypotUsed / maxHoneypots) * 100));
@@ -266,9 +267,10 @@ export default function PlanUsageBanner({
               />
             </div>
             <div className="at-plan-meter-sub">
-              {eventsUsed >= maxEvents ? (
-                <span className="at-text-danger">
-                  <AlertTriangle size={11} /> Event limit reached — upgrade to keep ingesting
+              {eventsBlocked || eventsUsed >= maxEvents ? (
+                <span className="at-text-danger" role="alert">
+                  <AlertTriangle size={11} />{' '}
+                  {eventsUsed >= maxEvents ? 'Event limit reached' : 'New events are being blocked'} — upgrade to keep ingesting
                 </span>
               ) : (
                 <span>{plan.retentionDays}-day forensic retention</span>

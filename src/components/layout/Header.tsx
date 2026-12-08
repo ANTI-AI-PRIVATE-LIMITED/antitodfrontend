@@ -136,6 +136,8 @@ export default function Header({
       }
     };
     loadUsage();
+    // Ingestion runs in the background, so refresh to catch the event quota filling up.
+    const usageTimer = isPublicDemo() ? undefined : window.setInterval(loadUsage, 60_000);
 
     const handleAuth = () => loadUsage();
     const handlePlanChanged = (e: Event) => {
@@ -173,6 +175,7 @@ export default function Header({
     window.addEventListener('auth-changed', handleAuth);
     window.addEventListener('plan-changed', handlePlanChanged);
     return () => {
+      window.clearInterval(usageTimer);
       mounted = false;
       window.removeEventListener('auth-changed', handleAuth);
       window.removeEventListener('plan-changed', handlePlanChanged);
@@ -360,6 +363,16 @@ export default function Header({
                         ({usage.usage.servers.used}/{usage.usage.servers.limit})
                       </span>
                     )}
+                  {usage.usage?.eventsThisMonth &&
+                    (usage.usage.eventsThisMonth.blocked ? (
+                      <span className="text-[10px] px-1.5 rounded bg-red-950 text-red-400 border border-red-500/30">
+                        Events blocked
+                      </span>
+                    ) : usage.usage.eventsThisMonth.used >= usage.usage.eventsThisMonth.limit * 0.8 ? (
+                      <span className="text-[10px] px-1.5 rounded bg-amber-950 text-amber-300 border border-amber-500/30">
+                        Events near limit
+                      </span>
+                    ) : null)}
                   <ChevronDown size={11} className="text-neutral-400" />
                 </button>
 
@@ -417,6 +430,38 @@ export default function Header({
                               }}
                             />
                           </div>
+                        </div>
+                      )}
+
+                      {usage.usage?.eventsThisMonth && (
+                        <div className="space-y-1">
+                          <div className="flex justify-between text-[11px]">
+                            <span className="text-neutral-400">Events This Month</span>
+                            <span className="text-white font-bold">
+                              {usage.usage.eventsThisMonth.used.toLocaleString()} /{' '}
+                              {usage.usage.eventsThisMonth.limit.toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="w-full bg-neutral-800 h-1.5 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${
+                                usage.usage.eventsThisMonth.blocked ? 'bg-[#d62828]' : 'bg-sky-500'
+                              }`}
+                              style={{
+                                width: `${Math.min(
+                                  100,
+                                  (usage.usage.eventsThisMonth.used /
+                                    usage.usage.eventsThisMonth.limit) *
+                                    100,
+                                )}%`,
+                              }}
+                            />
+                          </div>
+                          {usage.usage.eventsThisMonth.blocked && (
+                            <p role="alert" className="text-[10px] text-red-400">
+                              New events are being blocked. Upgrade to keep ingesting.
+                            </p>
+                          )}
                         </div>
                       )}
 

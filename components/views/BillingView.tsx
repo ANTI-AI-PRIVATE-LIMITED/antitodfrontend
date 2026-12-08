@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Activity,
   AlertCircle,
   CreditCard,
   Loader2,
@@ -334,7 +335,7 @@ export const BillingView: React.FC = () => {
       )}
 
       {/* Overview Cards */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         {/* Current Plan Card */}
         <div className="border border-neutral-800 rounded-2xl p-5 bg-[#0c0d10] relative overflow-hidden">
           <div className="flex items-center justify-between text-neutral-400 mb-2">
@@ -363,6 +364,31 @@ export const BillingView: React.FC = () => {
           </div>
           <div className="text-xs text-neutral-400 mt-3 font-mono">
             {usage?.usage?.servers?.percent ?? 0}% quota allocated
+          </div>
+        </div>
+
+        {/* Events Quota */}
+        <div
+          className={`border rounded-2xl p-5 bg-[#0c0d10] ${
+            usage?.usage?.eventsThisMonth?.blocked ? 'border-red-500/50' : 'border-neutral-800'
+          }`}
+        >
+          <div className="flex items-center justify-between text-neutral-400 mb-2">
+            <span className="text-[11px] font-mono uppercase tracking-wider">Monthly Events</span>
+            <Activity size={15} className="text-neutral-500" />
+          </div>
+          <div className="text-xl text-white font-bold font-mono">
+            {usage?.usage?.eventsThisMonth?.used?.toLocaleString() ?? 0}{' '}
+            <span className="text-sm text-neutral-500">/ {usage?.usage?.eventsThisMonth?.limit?.toLocaleString() ?? '—'}</span>
+          </div>
+          <div
+            className={`text-xs mt-3 font-mono ${
+              usage?.usage?.eventsThisMonth?.blocked ? 'text-red-400' : 'text-neutral-400'
+            }`}
+          >
+            {usage?.usage?.eventsThisMonth?.blocked
+              ? 'New events are being blocked'
+              : `${usage?.usage?.eventsThisMonth?.percent ?? 0}% quota used`}
           </div>
         </div>
 

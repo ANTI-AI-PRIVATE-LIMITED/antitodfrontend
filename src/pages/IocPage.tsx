@@ -28,7 +28,7 @@ import {
   X,
 } from 'lucide-react';
 
-import { useExportFormats } from '../utils/useExportFormats';
+import PlanExportButton from '../components/common/PlanExportButton';
 import { dataProvider } from '../services/dataProvider';
 import { useAppData } from '../contexts/AppDataContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -423,7 +423,6 @@ function parseAdvancedQuery(
 /* -------------------------------------------------------------------------- */
 
 export default function IocPage() {
-  const { canExport, lockedTitle } = useExportFormats();
   const { onNavigate } = useAppData();
   const { permissions } = useAuth();
   const canExportIoc = permissions.includes('ioc.feed.export');
@@ -1083,16 +1082,14 @@ export default function IocPage() {
               {isRefreshing ? 'Refreshing' : 'Refresh'}
             </button>
 
-            {canExportIoc && (<button
-              type="button"
+            {canExportIoc && (<PlanExportButton
+              kind="stix"
               className="at-btn at-btn-secondary at-btn-sm"
-              onClick={exportStix}
-              disabled={!canExport('stix') || filtered.length === 0}
-              title={canExport('stix') ? undefined : lockedTitle}
+              onExport={exportStix}
+              emptyMessage={filtered.length === 0 ? 'No indicators to export' : undefined}
             >
-              <Download size={13} />
               STIX 2.1
-            </button>)}
+            </PlanExportButton>)}
           </>
         }
       />
@@ -2010,18 +2007,14 @@ export default function IocPage() {
               /* ---------------------------------------------------------- */}
 
               <div className="at-ioc-inspector-footer">
-                {canExportIoc && (<button
-                  type="button"
+                {canExportIoc && (<PlanExportButton
+                  kind="json"
                   className="at-btn at-btn-secondary"
-                  onClick={
-                    exportSelectedIoc
-                  }
-                  disabled={!canExport('json')}
-                  title={canExport('json') ? undefined : lockedTitle}
+                  onExport={exportSelectedIoc}
+                  iconSize={12}
                 >
-                  <Download size={12} />
                   Export IOC
-                </button>)}
+                </PlanExportButton>)}
 
                 <button
                   type="button"

@@ -24,7 +24,7 @@ import {
   X,
 } from 'lucide-react';
 
-import { useExportFormats } from '../utils/useExportFormats';
+import PlanExportButton from '../components/common/PlanExportButton';
 import { dataProvider } from '../services/dataProvider';
 import {
   extractTargetSectors,
@@ -115,7 +115,6 @@ export interface ActorProfile {
 }
 
 export default function ActorsPage() {
-  const { canExport, lockedTitle } = useExportFormats();
   const [MOCK_ACTORS, set_MOCK_ACTORS] = React.useState<ActorProfile[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [expandedTtpId, setExpandedTtpId] = React.useState<string | null>(null);
@@ -493,16 +492,14 @@ export default function ActorsPage() {
               <Download size={13} />
               Export CSV
             </button>
-            <button
-              type="button"
+            <PlanExportButton
+              kind="json"
               className="at-btn at-btn-secondary at-btn-sm"
-              onClick={handleExportJson}
-              title={canExport('json') ? `Export ${filtered.length} visible actor profiles as JSON` : lockedTitle}
-              disabled={!canExport('json')}
+              onExport={handleExportJson}
+              title={`Export ${filtered.length} visible actor profiles as JSON`}
             >
-              <Download size={13} />
               Export JSON
-            </button>
+            </PlanExportButton>
           </div>
         }
       />
@@ -1441,22 +1438,21 @@ export default function ActorsPage() {
                 View Full Dossier
               </button>
 
-              <button
-                type="button"
+              <PlanExportButton
+                kind="json"
                 className="at-btn at-btn-primary"
-                onClick={() =>
+                onExport={() =>
                   exportAsJson(
                     `antitode-actor-${selectedActor.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
                     'Threat Actor Dossier',
                     selectedActor,
                   )
                 }
-                disabled={!canExport('json')}
-                title={canExport('json') ? undefined : lockedTitle}
+                iconSize={12}
+                icon={<ArrowUpRight size={12} />}
               >
-                <ArrowUpRight size={12} />
                 Export Dossier
-              </button>
+              </PlanExportButton>
             </div>
           </aside>
         )}

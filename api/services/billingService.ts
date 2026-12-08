@@ -45,6 +45,7 @@ export interface BillingUsage {
     servers?: BillingResourceUsage;
     honeypots?: BillingResourceUsage;
     users?: BillingResourceUsage;
+    eventsThisMonth?: BillingResourceUsage;
   };
   retentionDays?: number;
   exportFormats?: string[];

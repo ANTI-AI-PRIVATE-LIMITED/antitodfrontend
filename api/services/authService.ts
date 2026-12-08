@@ -156,7 +156,7 @@ export const authService = {
         AccountName: string;
         AdminEmail: string;
         AdminPassword: string;
-        Plan?: string;
+        PlanChoice?: 'free' | 'basic';
     }): Promise<{
         message: string;
         account?: { AccountId: string; Name: string; Plan: string };

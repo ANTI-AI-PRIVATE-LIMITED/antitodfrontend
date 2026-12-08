@@ -7,7 +7,7 @@
  * - Enterprise: Unlimited Honeypots, STIX 2.1 + PDF + TAXII push, SOC connectors
  */
 
-export type PlanTier = 'basic' | 'pro' | 'enterprise';
+export type PlanTier = 'free' | 'basic' | 'pro' | 'enterprise';
 
 /** Plans are sold in Indian rupees: ₹6,500 style (en-IN grouping, no decimals). */
 export const formatInr = (amount: number): string =>
@@ -18,6 +18,7 @@ export const formatInr = (amount: number): string =>
  * falls back to the local catalog, so an older backend that still sends USD never shows dollars.
  */
 export const planPriceInr = (plan: { id?: string; priceInrPerMonth?: number | null }): number | null => {
+  if (plan.id === 'free') return 0;
   if (typeof plan.priceInrPerMonth === 'number' && plan.priceInrPerMonth > 0) return plan.priceInrPerMonth;
   const local = plan.id ? PLAN_TIERS[plan.id as PlanTier] : undefined;
   return local && local.priceMonthly > 0 ? local.priceMonthly : null;
@@ -39,7 +40,29 @@ export interface PlanConfig {
   popular?: boolean;
 }
 
+/** Length of the Free plan, shown before the server has said anything (signup is logged out). */
+export const FREE_PLAN_DAYS = 15;
+
 export const PLAN_TIERS: Record<PlanTier, PlanConfig> = {
+  free: {
+    id: 'free',
+    name: 'Free',
+    badge: `${FREE_PLAN_DAYS} days`,
+    priceMonthly: 0,
+    billingPeriod: `₹0 for ${FREE_PLAN_DAYS} days`,
+    description: `Try ANTITODE with one honeypot for ${FREE_PLAN_DAYS} days. No card needed.`,
+    maxHoneypots: 1,
+    maxUsers: 1,
+    maxEventsPerMonth: 1000,
+    retentionDays: 7,
+    exportFormats: ['CSV'],
+    features: [
+      '1 active honeypot',
+      '1 analyst seat',
+      'CSV export',
+      '7-day log retention (older events are deleted)',
+    ],
+  },
   basic: {
     id: 'basic',
     name: 'Basic',

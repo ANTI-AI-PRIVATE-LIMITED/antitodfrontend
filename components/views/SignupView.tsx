@@ -11,12 +11,11 @@ import {
   EyeOff,
   CheckCircle2,
   XCircle,
-  Sparkles,
   RotateCcw,
 } from 'lucide-react';
 import { authService } from '../../api/services';
 import { handleApiError } from '../../api/client';
-import { PLAN_TIERS, formatInr } from '../../src/data/planTiering';
+import { PLAN_TIERS, FREE_PLAN_DAYS, formatInr } from '../../src/data/planTiering';
 
 interface SignupViewProps {
   onNavigateToLogin?: () => void;
@@ -26,7 +25,7 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
   const [accountName, setAccountName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [plan, setPlan] = useState<'basic' | 'pro'>('basic');
+  const [plan, setPlan] = useState<'free' | 'basic'>('free');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -93,7 +92,7 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
         AccountName: accountName.trim(),
         AdminEmail: email.trim(),
         AdminPassword: password,
-        Plan: plan,
+        PlanChoice: plan,
       });
 
       // Show the unverified email state on successful registration
@@ -397,47 +396,52 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
               {/* Initial subscription tier */}
               <div className="space-y-1.5 pt-0.5">
                 <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider font-mono">
-                  Select Subscription Plan
+                  Select Plan
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
+                    onClick={() => setPlan('free')}
+                    aria-pressed={plan === 'free'}
+                    className={`p-3 rounded-lg border text-left transition-all font-mono cursor-pointer ${
+                      plan === 'free'
+                        ? 'border-accent/80 bg-accent/15 text-white shadow-[0_0_15px_var(--theme-accent-muted)] ring-1 ring-accent/40'
+                        : 'border-neutral-800 bg-neutral-900/40 text-neutral-400 hover:border-neutral-700 hover:text-neutral-300'
+                    }`}
+                  >
+                    <div className="text-xs font-bold text-white flex items-center justify-between gap-2">
+                      <span>Free</span>
+                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold">No card needed</span>
+                    </div>
+                    <div className="text-[10px] text-neutral-400 mt-1 leading-snug">
+                      {FREE_PLAN_DAYS} days • 1 honeypot • 1,000 events/month • CSV export
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => setPlan('basic')}
+                    aria-pressed={plan === 'basic'}
                     className={`p-3 rounded-lg border text-left transition-all font-mono cursor-pointer ${
                       plan === 'basic'
                         ? 'border-accent/80 bg-accent/15 text-white shadow-[0_0_15px_var(--theme-accent-muted)] ring-1 ring-accent/40'
                         : 'border-neutral-800 bg-neutral-900/40 text-neutral-400 hover:border-neutral-700 hover:text-neutral-300'
                     }`}
                   >
-                    <div className="text-xs font-bold text-white flex items-center justify-between">
-                      <span>Basic Plan</span>
-                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold">{formatInr(PLAN_TIERS.basic.priceMonthly)}/mo</span>
+                    <div className="text-xs font-bold text-white flex items-center justify-between gap-2">
+                      <span>Basic trial</span>
+                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold">14 days</span>
                     </div>
                     <div className="text-[10px] text-neutral-400 mt-1 leading-snug">
-                      15 Honeypots • 1 seat • CSV export
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setPlan('pro')}
-                    className={`p-3 rounded-lg border text-left transition-all font-mono cursor-pointer ${
-                      plan === 'pro'
-                        ? 'border-amber-500/80 bg-amber-950/30 text-white shadow-[0_0_15px_rgba(245,158,11,0.15)] ring-1 ring-amber-500/40'
-                        : 'border-neutral-800 bg-neutral-900/40 text-neutral-400 hover:border-neutral-700 hover:text-neutral-300'
-                    }`}
-                  >
-                    <div className="text-xs font-bold text-white flex items-center justify-between">
-                      <span className="flex items-center gap-1 text-amber-400">
-                        <Sparkles size={12} /> Pro Tier
-                      </span>
-                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 font-bold">{formatInr(PLAN_TIERS.pro.priceMonthly)}/mo</span>
-                    </div>
-                    <div className="text-[10px] text-neutral-400 mt-1 leading-snug">
-                      35 Honeypots • 3 Team seats • JSON export
+                      15 Honeypots • 1 seat • CSV export • then {formatInr(PLAN_TIERS.basic.priceMonthly)}/mo
                     </div>
                   </button>
                 </div>
+                {plan === 'free' && (
+                  <p className="text-[10px] font-mono text-neutral-500 leading-snug">
+                    Free keeps 7 days of logs. Older events are deleted and cannot be recovered by upgrading.
+                  </p>
+                )}
               </div>
 
               {/* Submit button */}

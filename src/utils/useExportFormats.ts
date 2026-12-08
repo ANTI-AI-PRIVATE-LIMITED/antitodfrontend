@@ -4,34 +4,42 @@ import { isPublicDemo } from './demoMode';
 
 export type ExportKind = 'json' | 'stix';
 
+/** checking: the plan is not known yet (or could not be loaded), so neither run nor upsell. */
+export type ExportAccess = 'allowed' | 'locked' | 'checking';
+
+/** formats: undefined = not known yet, null = unrestricted (platform staff, public demo). */
+export function exportAccess(formats: string[] | null | undefined, kind: ExportKind): ExportAccess {
+  if (formats === undefined) return 'checking';
+  return formats === null || formats.includes(kind) ? 'allowed' : 'locked';
+}
+
 /**
- * Which export formats the current plan includes. Platform staff and the public demo get all.
- * Stays locked until the plan is known. This only controls the buttons: data already on the
- * page cannot be protected here, so the backend enforces formats on its own routes.
+ * Whether the current plan includes an export format. This only controls the buttons: data already
+ * on the page cannot be protected here, so the backend enforces formats on its own routes.
  */
-export function useExportFormats(): { canExport: (kind: ExportKind) => boolean; lockedTitle: string } {
-  // null means unrestricted.
-  const [formats, setFormats] = useState<string[] | null>(() => (isPublicDemo() ? null : []));
+export function useExportAccess(kind: ExportKind): ExportAccess {
+  const [formats, setFormats] = useState<string[] | null | undefined>(() => (isPublicDemo() ? null : undefined));
 
   useEffect(() => {
     if (isPublicDemo()) return;
     let mounted = true;
-    billingService
-      .getUsage()
-      .then((usage) => {
-        if (!mounted || !usage) return;
-        setFormats(usage.platform ? null : (usage.exportFormats ?? []).map((f) => f.toLowerCase()));
-      })
-      .catch(() => {
-        /* stay locked */
-      });
+    const load = () =>
+      billingService
+        .getUsage()
+        .then((usage) => {
+          if (!mounted || !usage) return;
+          setFormats(usage.platform ? null : (usage.exportFormats ?? []).map((f) => f.toLowerCase()));
+        })
+        .catch(() => {
+          /* stay in checking */
+        });
+    void load();
+    window.addEventListener('plan-changed', load);
     return () => {
       mounted = false;
+      window.removeEventListener('plan-changed', load);
     };
-  }, []);
+  }, [kind]);
 
-  return {
-    canExport: (kind) => formats === null || formats.includes(kind),
-    lockedTitle: 'Not included in your plan. Upgrade to Pro.',
-  };
+  return exportAccess(formats, kind);
 }

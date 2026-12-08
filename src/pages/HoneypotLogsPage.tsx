@@ -5,7 +5,7 @@ import {
   useCallback,
   type KeyboardEvent,
 } from 'react';
-import { useExportFormats } from '../utils/useExportFormats';
+import PlanExportButton from '../components/common/PlanExportButton';
 import { isPublicDemo } from '../utils/demoMode';
 
 import {
@@ -257,7 +257,6 @@ function normalizeEvent(e: LogEventV2): LogEventV2 {
 export default function HoneypotLogsPage({
   onNavigate,
 }: HoneypotLogsProps) {
-  const { canExport, lockedTitle } = useExportFormats();
   const [events, setEvents] = useState<LogEventV2[]>([]);
   const [isLoadingEvents, setIsLoadingEvents] = useState<boolean>(false);
   const [total, setTotal] = useState<number>(0);
@@ -580,22 +579,19 @@ export default function HoneypotLogsPage({
               onClick={() =>
                 exportEventsToCsv(filtered)
               }
+              title={filtered.length === 0 ? 'No events to export' : undefined}
             >
               <Download size={13} />
               Export CSV
             </button>
-            <button
-              type="button"
+            <PlanExportButton
+              kind="json"
               className="at-btn at-btn-secondary at-btn-sm"
-              disabled={!canExport('json') || filtered.length === 0}
-              onClick={() =>
-                exportEventsToJson(filtered)
-              }
-              title={canExport('json') ? undefined : lockedTitle}
+              onExport={() => exportEventsToJson(filtered)}
+              emptyMessage={filtered.length === 0 ? 'No events to export' : undefined}
             >
-              <Download size={13} />
               Export JSON
-            </button>
+            </PlanExportButton>
           </>
         }
         filters={

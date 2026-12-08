@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 
-import { useExportFormats } from '../utils/useExportFormats';
+import PlanExportButton from '../components/common/PlanExportButton';
 import { dataProvider } from '../services/dataProvider';
 import { exportAsJson } from '../utils/exportHelpers';
 import { useAppData } from '../contexts/AppDataContext';
@@ -53,7 +53,6 @@ function formatNewsDateTime(timestamp?: number) {
 }
 
 export default function NewsPage() {
-  const { canExport, lockedTitle } = useExportFormats();
   const [MOCK_NEWS, set_MOCK_NEWS] = React.useState<any[]>([]);
   const [isLoading, setIsLoading] = React.useState<boolean>(true);
 
@@ -281,16 +280,14 @@ export default function NewsPage() {
               <Download size={13} />
               Export CSV
             </button>
-            <button
-              type="button"
+            <PlanExportButton
+              kind="json"
               className="at-btn at-btn-secondary at-btn-sm"
-              onClick={handleExportJson}
-              title={canExport('json') ? "Export visible news as JSON" : lockedTitle}
-              disabled={!canExport('json')}
+              onExport={handleExportJson}
+              title="Export visible news as JSON"
             >
-              <Download size={13} />
               Export JSON
-            </button>
+            </PlanExportButton>
           </div>
         }
       />

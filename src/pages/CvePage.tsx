@@ -5,7 +5,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 
-import { useExportFormats } from '../utils/useExportFormats';
+import PlanExportButton from '../components/common/PlanExportButton';
 import type { CveEntry } from '../../types';
 
 import {
@@ -256,7 +256,6 @@ function parseAdvancedQuery(
 /* -------------------------------------------------------------------------- */
 
 export default function CvePage() {
-  const { canExport, lockedTitle } = useExportFormats();
   const [MOCK_CVES, set_MOCK_CVES] = React.useState<any[]>([]);
     React.useEffect(() => {
         dataProvider.getCves().then(set_MOCK_CVES);
@@ -712,16 +711,14 @@ export default function CvePage() {
               <Download size={13} />
               Export CSV
             </button>
-            <button
-              type="button"
+            <PlanExportButton
+              kind="json"
               className="at-btn at-btn-secondary at-btn-sm"
-              onClick={handleExport}
-              title={canExport('json') ? `Export ${filtered.length} visible CVEs as JSON` : lockedTitle}
-              disabled={!canExport('json')}
+              onExport={handleExport}
+              title={`Export ${filtered.length} visible CVEs as JSON`}
             >
-              <Download size={13} />
               Export JSON
-            </button>
+            </PlanExportButton>
           </div>
         }
       />

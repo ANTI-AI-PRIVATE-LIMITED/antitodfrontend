@@ -224,16 +224,18 @@ export const BillingView: React.FC = () => {
 
   if (usage?.platform) {
     return (
-      <div className="p-8 max-w-2xl space-y-4">
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2.5">
-          <CreditCard className="text-accent" size={24} /> Billing &amp; Subscriptions
-        </h1>
-        <div className="p-5 rounded-2xl bg-[#0c0d10] border border-neutral-800 text-neutral-300 text-sm leading-relaxed">
-          <p className="font-medium text-white mb-2">Platform Account Active</p>
-          <p className="text-neutral-400 text-xs">
-            Platform accounts are not bound to individual customer tenant quotas or self-service payment plans.
-            To manage customer subscriptions, sign in as a Customer Administrator or use the SuperAdmin management view.
-          </p>
+      <div className="flex-1 min-h-0 w-full overflow-y-auto custom-scrollbar">
+        <div className="p-8 max-w-2xl space-y-4">
+          <h1 className="text-2xl font-bold text-white flex items-center gap-2.5">
+            <CreditCard className="text-accent" size={24} /> Billing &amp; Subscriptions
+          </h1>
+          <div className="p-5 rounded-2xl bg-[#0c0d10] border border-neutral-800 text-neutral-300 text-sm leading-relaxed">
+            <p className="font-medium text-white mb-2">Platform Account Active</p>
+            <p className="text-neutral-400 text-xs">
+              Platform accounts are not bound to individual customer tenant quotas or self-service payment plans.
+              To manage customer subscriptions, sign in as a Customer Administrator or use the SuperAdmin management view.
+            </p>
+          </div>
         </div>
       </div>
     );
@@ -243,7 +245,8 @@ export const BillingView: React.FC = () => {
   const currentId = (plans?.currentPlan || plan?.id || 'basic') as BillingPlanId;
 
   return (
-    <div className="p-6 md:p-8 space-y-8 overflow-y-auto h-full max-w-7xl mx-auto">
+    <div className="flex-1 min-h-0 w-full overflow-y-auto custom-scrollbar">
+      <div className="w-full p-6 md:p-8 pb-12 space-y-8 max-w-7xl mx-auto">
       {/* Header */}
       <div className="flex items-start justify-between gap-4 flex-wrap pb-4 border-b border-neutral-800/80">
         <div>
@@ -560,6 +563,7 @@ export const BillingView: React.FC = () => {
           </ul>
         )}
       </section>
+      </div>
     </div>
   );
 };

@@ -42,8 +42,8 @@ describe('Dark filter select theming and centered table empty states', () => {
     }
 
     expect(css).toMatch(/\.at-analysis-empty\s*\{[^}]*text-align:\s*center;[^}]*vertical-align:\s*middle;/);
-    expect(css).toMatch(/\.at-analysis-empty > \*\s*\{[^}]*display:\s*block;[^}]*margin-right:\s*auto;[^}]*margin-left:\s*auto;/);
-    expect(css).toMatch(/\.at-actors-empty > \*[\s\S]*?\{[^}]*display:\s*block;[^}]*margin-right:\s*auto;[^}]*margin-left:\s*auto;/);
+    expect(css).toMatch(/\.at-analysis-empty\s*>\s*\*\s*\{[^}]*display:\s*block;[^}]*margin-right:\s*auto;[^}]*margin-left:\s*auto;/);
+    expect(css).toMatch(/\.at-actors-empty\s*>\s*\*[\s\S]*?\{[^}]*display:\s*block;[^}]*margin-right:\s*auto;[^}]*margin-left:\s*auto;/);
   });
 
   test('AnalysisPage, ActorsPage, and HoneypotLogsPage use table-cell empty states with colSpan', () => {

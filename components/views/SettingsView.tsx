@@ -160,8 +160,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
     ) : null;
 
   return (
-    <div className="p-6 max-w-5xl mx-auto text-white">
-      <h1 className="text-2xl font-bold mb-1">Settings</h1>
+    <div className="flex-1 min-h-0 w-full overflow-y-auto custom-scrollbar">
+      <div className="w-full p-6 pb-12 max-w-5xl mx-auto text-white">
+        <h1 className="text-2xl font-bold mb-1">Settings</h1>
       <p className="text-sm text-neutral-400 mb-6">Manage your account, team and plan.</p>
 
       <div className="flex gap-2 border-b border-neutral-800 mb-6 flex-wrap">
@@ -308,7 +309,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
         </div>
       )}
 
-      {tab === 'team' && canTeam && <AccessControlView />}
+      {tab === 'team' && canTeam && <AccessControlView embedded />}
 
       {tab === 'plan' && (
         <div className="space-y-4 max-w-3xl">
@@ -418,6 +419,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };

@@ -159,7 +159,7 @@ export const AttackMapView: React.FC<AttackMapViewProps> = ({ results, globalThr
                 const lat = h.enrichmentData?.latitude ?? coords?.[1] ?? (h as any).geo_lat ?? 0;
                 const lon = h.enrichmentData?.longitude ?? coords?.[0] ?? (h as any).geo_lon ?? 0;
                 return {
-                    type: 'LOCAL',
+                    type: 'LOCAL' as const,
                     lat,
                     lon,
                     country: h.country,

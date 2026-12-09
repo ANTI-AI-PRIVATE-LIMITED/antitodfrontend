@@ -6,7 +6,7 @@ import {
   DEMO_NEWS,
   DEMO_DASHBOARD,
   DEMO_HOSTS,
-  DEMO_CVE_FEEDS,
+  DEMO_CVE_FEED_ITEMS,
   DEMO_INTEL_HISTORY,
 } from '../data/demo';
 
@@ -612,7 +612,7 @@ export const dataProvider = {
    * ======================================================================== */
 
   getCveFeeds: async () => {
-    if (isPublicDemo()) return DEMO_CVE_FEEDS;
+    if (isPublicDemo()) return DEMO_CVE_FEED_ITEMS;
     return [];
   },
 

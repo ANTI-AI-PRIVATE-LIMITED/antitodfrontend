@@ -50,6 +50,7 @@ import {
 import { AUTH_CONFIG } from '../../config/config';
 import { authService } from '../../api/services/authService';
 import { handleApiError } from '../../api/client';
+import { sanitizeText } from '../../services/news';
 import type { AsmConnector } from '../../api/services/integrationsService';
 
 describe('Browser Hardening: Storage Purge & User Isolation', () => {
@@ -148,44 +149,6 @@ describe('Browser Hardening: Storage Purge & User Isolation', () => {
 });
 
 describe('Browser Hardening: HTML Sanitization via DOMParser', () => {
-  // Safe sanitizeText implementation conforming to services/news.ts
-  const sanitizeText = (html: string): string => {
-    if (!html) return "";
-    try {
-      // In Node/Bun, if DOMParser is unavailable, we verify tag stripping and regex sanitization
-      if (typeof DOMParser !== 'undefined') {
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(html, 'text/html');
-        const dangerousElements = doc.querySelectorAll('script, style, iframe, object, embed, link, meta');
-        dangerousElements.forEach((el: any) => el.remove());
-        const allElements = doc.querySelectorAll('*');
-        allElements.forEach((el: any) => {
-          for (let i = el.attributes.length - 1; i >= 0; i--) {
-            const attr = el.attributes[i];
-            if (attr.name.toLowerCase().startsWith('on') || attr.value.toLowerCase().includes('javascript:')) {
-              el.removeAttribute(attr.name);
-            }
-          }
-        });
-        const text = doc.body?.textContent || "";
-        const clean = text.replace(/\s+/g, ' ').trim();
-        return clean.substring(0, 250) + (clean.length > 250 ? '...' : '');
-      } else {
-        // Fallback standard text stripping for environments without DOMParser
-        const clean = html
-          .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-          .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
-          .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
-          .replace(/<[^>]+>/g, '')
-          .replace(/\s+/g, ' ')
-          .trim();
-        return clean.substring(0, 250) + (clean.length > 250 ? '...' : '');
-      }
-    } catch {
-      return "";
-    }
-  };
-
   it('strips script tags and malicious code from feed content', () => {
     const maliciousHtml = '<p>Active campaign detected.</p><script>alert("XSS")</script>';
     const result = sanitizeText(maliciousHtml);

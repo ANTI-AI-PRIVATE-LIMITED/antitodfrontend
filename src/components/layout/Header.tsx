@@ -16,7 +16,6 @@ import {
   Zap,
 } from 'lucide-react';
 import { findNavGroup, findNavItem } from '../../data/navigation';
-import { routeForView } from '../../data/routes';
 import {
   billingService,
   type BillingUsageResponse,
@@ -96,7 +95,6 @@ export default function Header({
   };
   const item = findNavItem(activeView);
   const group = findNavGroup(activeView);
-  const path = routeForView(activeView);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -216,7 +214,6 @@ export default function Header({
             {item?.label ??
               (activeView === 'dashboard' ? 'Dashboard' : 'Module Unavailable')}
           </strong>
-          <span className="at-header-route-path">{path}</span>
         </div>
       </div>
 

@@ -514,7 +514,7 @@ export const IntegrationsView: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-neutral-800/80">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-gradient-to-br from-indigo-500/20 to-sky-500/20 border border-indigo-500/30 text-indigo-400 shadow-sm">
+            <div className="p-2 rounded-xl bg-accent/15 border border-accent/30 text-accent shadow-sm">
               <Share2 size={22} />
             </div>
             <div>
@@ -547,7 +547,7 @@ export const IntegrationsView: React.FC = () => {
               }}
               className="px-3.5 py-2 rounded-xl text-xs font-medium bg-neutral-900 hover:bg-neutral-800 border border-neutral-700/80 text-neutral-200 transition-colors flex items-center gap-2"
             >
-              <FileCode size={14} className="text-indigo-400" />
+              <FileCode size={14} className="text-accent" />
               <span>Preview Intel Feed</span>
             </button>
           )}
@@ -571,7 +571,7 @@ export const IntegrationsView: React.FC = () => {
               className={`px-4 py-2 rounded-xl text-xs font-medium flex items-center gap-2 transition-colors ${
                 demoMode
                   ? 'bg-neutral-800/70 border border-neutral-700 text-neutral-500 cursor-not-allowed'
-                  : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/25'
+                  : 'bg-accent hover:bg-accent-hover text-white shadow-lg shadow-accent/25'
               }`}
             >
               <Plus size={15} />
@@ -622,7 +622,7 @@ export const IntegrationsView: React.FC = () => {
           <span className="text-[11px] font-medium uppercase tracking-wider text-neutral-400 block mb-1">
             Security Guarantee
           </span>
-          <span className="text-xs text-sky-400 font-mono mt-1 flex items-center gap-1.5">
+          <span className="text-xs text-accent font-mono mt-1 flex items-center gap-1.5">
             <Lock size={12} /> Write-only secrets
           </span>
         </div>
@@ -675,14 +675,14 @@ export const IntegrationsView: React.FC = () => {
               placeholder="Filter by name or endpoint URL..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-neutral-950 border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-indigo-500"
+              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-neutral-950 border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-accent"
             />
           </div>
 
           <select
             value={filterType}
             onChange={(e) => setFilterType(e.target.value)}
-            className="px-3 py-1.5 text-xs rounded-lg bg-neutral-950 border border-neutral-800 text-neutral-300 focus:outline-none focus:border-indigo-500"
+            className="px-3 py-1.5 text-xs rounded-lg bg-neutral-950 border border-neutral-800 text-neutral-300 focus:outline-none focus:border-accent"
           >
             <option value="all">All Destination Types</option>
             <option value="webhook">Generic Webhook</option>
@@ -704,7 +704,7 @@ export const IntegrationsView: React.FC = () => {
       <div className="rounded-2xl border border-neutral-800 bg-neutral-900/20 overflow-hidden shadow-xl">
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center gap-3 text-neutral-400">
-            <Loader2 size={28} className="animate-spin text-indigo-400" />
+            <Loader2 size={28} className="animate-spin text-accent" />
             <p className="text-xs">Loading SIEM/SOAR connectors...</p>
           </div>
         ) : filteredConnectors.length === 0 ? (
@@ -718,7 +718,7 @@ export const IntegrationsView: React.FC = () => {
               <button
                 type="button"
                 onClick={openCreateModal}
-                className="mt-4 px-4 py-2 rounded-xl text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white inline-flex items-center gap-1.5 transition-colors"
+                className="mt-4 px-4 py-2 rounded-xl text-xs font-medium bg-accent hover:bg-accent-hover text-white inline-flex items-center gap-1.5 transition-colors"
               >
                 <Plus size={14} />
                 <span>Create Your First Connector</span>
@@ -763,7 +763,7 @@ export const IntegrationsView: React.FC = () => {
 
                       {/* Type & Format */}
                       <td className="py-3.5 px-3">
-                        <span className="inline-block px-2 py-0.5 rounded text-[11px] font-medium bg-indigo-500/10 text-indigo-300 border border-indigo-500/25">
+                        <span className="inline-block px-2 py-0.5 rounded text-[11px] font-medium bg-accent/10 text-accent border border-accent/25">
                           {typeMeta?.label || c.type}
                         </span>
                         <span className="block text-[10px] font-mono text-neutral-400 mt-1 uppercase">
@@ -873,7 +873,11 @@ export const IntegrationsView: React.FC = () => {
                         {c.lastPushAt ? (
                           <div>
                             <div className="flex items-center gap-1 text-[11px] font-mono">
-                              {c.lastPushStatus === '200' || Number(c.lastPushStatus) < 300 ? (
+                              {c.lastPushStatus === 'success' ||
+                              c.lastPushStatus === '200' ||
+                              (Number.isFinite(Number(c.lastPushStatus)) &&
+                                Number(c.lastPushStatus) >= 200 &&
+                                Number(c.lastPushStatus) < 300) ? (
                                 <span className="text-emerald-400 font-semibold">
                                   HTTP {c.lastPushStatus}
                                 </span>
@@ -907,9 +911,9 @@ export const IntegrationsView: React.FC = () => {
                               title="Test push threat indicators to endpoint"
                             >
                               {isPushing ? (
-                                <Loader2 size={12} className="animate-spin text-indigo-400" />
+                                <Loader2 size={12} className="animate-spin text-accent" />
                               ) : (
-                                <Send size={12} className="text-indigo-400" />
+                                <Send size={12} className="text-accent" />
                               )}
                               <span>Test Push</span>
                             </button>
@@ -986,7 +990,7 @@ export const IntegrationsView: React.FC = () => {
             </button>
 
             <div className="flex items-center gap-3 mb-6">
-              <div className="p-2.5 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400">
+              <div className="p-2.5 rounded-xl bg-accent/15 border border-accent/30 text-accent">
                 <Cable size={22} />
               </div>
               <div>
@@ -1019,7 +1023,7 @@ export const IntegrationsView: React.FC = () => {
                     placeholder="e.g. Primary Splunk HEC"
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white placeholder-neutral-600 focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white placeholder-neutral-600 focus:outline-none focus:border-accent"
                   />
                 </div>
 
@@ -1036,7 +1040,7 @@ export const IntegrationsView: React.FC = () => {
                         setFormAuthHeader(CONNECTOR_TYPE_LABELS[t].defaultHeader!);
                       }
                     }}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-accent"
                   >
                     <option value="webhook">Generic Webhook</option>
                     <option value="splunk_hec">Splunk HEC (HTTP Event Collector)</option>
@@ -1060,7 +1064,7 @@ export const IntegrationsView: React.FC = () => {
                   placeholder="https://hec.splunk.yourdomain.com:8088/services/collector/raw"
                   value={formUrl}
                   onChange={(e) => setFormUrl(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 font-mono text-white placeholder-neutral-600 focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 font-mono text-white placeholder-neutral-600 focus:outline-none focus:border-accent"
                 />
                 <p className="text-[11px] text-neutral-500 mt-1">
                   Security notice: Internal RFC 1918 IPs, local addresses, and plain HTTP endpoints are blocked by the outbound proxy.
@@ -1076,7 +1080,7 @@ export const IntegrationsView: React.FC = () => {
                   <select
                     value={formFormat}
                     onChange={(e) => setFormFormat(e.target.value as AsmConnectorFormat)}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-accent"
                   >
                     <option value="json">{FORMAT_LABELS.json}</option>
                     <option value="stix">{FORMAT_LABELS.stix}</option>
@@ -1092,7 +1096,7 @@ export const IntegrationsView: React.FC = () => {
                   <select
                     value={formMinRisk}
                     onChange={(e) => setFormMinRisk(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:outline-none focus:border-accent"
                   >
                     <option value="low">Low (Include all evaluated risks)</option>
                     <option value="medium">Medium (Threat score ≥ 40)</option>
@@ -1106,7 +1110,7 @@ export const IntegrationsView: React.FC = () => {
               <div className="p-4 rounded-xl border border-neutral-800 bg-neutral-950/60 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">
-                    <Key size={14} className="text-indigo-400" />
+                    <Key size={14} className="text-accent" />
                     Authentication & Write-Only Secrets
                   </span>
                   <span className="text-[10px] text-neutral-500 font-mono">
@@ -1124,7 +1128,7 @@ export const IntegrationsView: React.FC = () => {
                       placeholder="Authorization"
                       value={formAuthHeader}
                       onChange={(e) => setFormAuthHeader(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-accent"
                     />
                   </div>
 
@@ -1151,7 +1155,7 @@ export const IntegrationsView: React.FC = () => {
                       }
                       value={formAuthToken}
                       onChange={(e) => setFormAuthToken(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-white font-mono placeholder-neutral-600 focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-white font-mono placeholder-neutral-600 focus:outline-none focus:border-accent"
                     />
                   </div>
                 </div>
@@ -1168,7 +1172,7 @@ export const IntegrationsView: React.FC = () => {
                       placeholder="Optional Basic Auth user"
                       value={formUsername}
                       onChange={(e) => setFormUsername(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-white focus:outline-none focus:border-accent"
                     />
                   </div>
 
@@ -1195,7 +1199,7 @@ export const IntegrationsView: React.FC = () => {
                       }
                       value={formPassword}
                       onChange={(e) => setFormPassword(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-white font-mono placeholder-neutral-600 focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-white font-mono placeholder-neutral-600 focus:outline-none focus:border-accent"
                     />
                   </div>
                 </div>
@@ -1224,7 +1228,7 @@ export const IntegrationsView: React.FC = () => {
                     }
                     value={formSecret}
                     onChange={(e) => setFormSecret(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-white font-mono placeholder-neutral-600 focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-white font-mono placeholder-neutral-600 focus:outline-none focus:border-accent"
                   />
                 </div>
               </div>
@@ -1238,7 +1242,7 @@ export const IntegrationsView: React.FC = () => {
                       type="checkbox"
                       checked={formIncludeAsm}
                       onChange={(e) => setFormIncludeAsm(e.target.checked)}
-                      className="rounded border-neutral-700 bg-neutral-900 text-indigo-600 focus:ring-0"
+                      className="rounded border-neutral-700 bg-neutral-900 accent-accent focus:ring-0"
                     />
                     <span>Include ASM Risk Findings</span>
                   </label>
@@ -1247,7 +1251,7 @@ export const IntegrationsView: React.FC = () => {
                       type="checkbox"
                       checked={formIncludeHoneypot}
                       onChange={(e) => setFormIncludeHoneypot(e.target.checked)}
-                      className="rounded border-neutral-700 bg-neutral-900 text-indigo-600 focus:ring-0"
+                      className="rounded border-neutral-700 bg-neutral-900 accent-accent focus:ring-0"
                     />
                     <span>Include Honeypot Attacker IoCs</span>
                   </label>
@@ -1260,7 +1264,7 @@ export const IntegrationsView: React.FC = () => {
                     type="checkbox"
                     checked={formEnabled}
                     onChange={(e) => setFormEnabled(e.target.checked)}
-                    className="rounded border-neutral-700 bg-neutral-900 text-indigo-600 focus:ring-0"
+                    className="rounded border-neutral-700 bg-neutral-900 accent-accent focus:ring-0"
                   />
                   <span className="font-medium text-neutral-200">Enable this connector immediately</span>
                 </label>
@@ -1276,7 +1280,7 @@ export const IntegrationsView: React.FC = () => {
                   <button
                     type="submit"
                     disabled={saving}
-                    className="px-5 py-2 rounded-xl font-medium bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50 flex items-center gap-2 shadow-lg shadow-indigo-600/25 transition-colors"
+                    className="px-5 py-2 rounded-xl font-medium bg-accent hover:bg-accent-hover text-white disabled:opacity-50 flex items-center gap-2 shadow-lg shadow-accent/25 transition-colors"
                   >
                     {saving && <Loader2 size={14} className="animate-spin" />}
                     <span>{editingConnector ? 'Update Connector' : 'Create Connector'}</span>
@@ -1307,7 +1311,7 @@ export const IntegrationsView: React.FC = () => {
             </button>
 
             <div className="flex items-center gap-3 mb-6">
-              <div className="p-2.5 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400">
+              <div className="p-2.5 rounded-xl bg-accent/15 border border-accent/30 text-accent">
                 <FileCode size={22} />
               </div>
               <div>
@@ -1328,7 +1332,7 @@ export const IntegrationsView: React.FC = () => {
                   onClick={() => setActiveFeedTab('feed')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                     activeFeedTab === 'feed'
-                      ? 'bg-indigo-600 text-white'
+                      ? 'bg-accent text-white'
                       : 'bg-neutral-900 text-neutral-400 hover:text-white'
                   }`}
                 >
@@ -1340,7 +1344,7 @@ export const IntegrationsView: React.FC = () => {
                     onClick={() => setActiveFeedTab('soar')}
                     className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                       activeFeedTab === 'soar'
-                        ? 'bg-indigo-600 text-white'
+                        ? 'bg-accent text-white'
                         : 'bg-neutral-900 text-neutral-400 hover:text-white'
                     }`}
                   >
@@ -1368,7 +1372,7 @@ export const IntegrationsView: React.FC = () => {
 
             {feedLoading ? (
               <div className="py-20 flex flex-col items-center justify-center gap-2 text-neutral-400">
-                <Loader2 size={24} className="animate-spin text-indigo-400" />
+                <Loader2 size={24} className="animate-spin text-accent" />
                 <p className="text-xs">Generating feed payload...</p>
               </div>
             ) : feedError ? (
@@ -1395,7 +1399,7 @@ export const IntegrationsView: React.FC = () => {
                           className="p-2.5 rounded-lg border border-neutral-800/60 bg-neutral-900/40 flex items-center justify-between gap-3 text-[11px]"
                         >
                           <div className="flex items-center gap-2">
-                            <span className="px-1.5 py-0.5 rounded uppercase font-semibold bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
+                            <span className="px-1.5 py-0.5 rounded uppercase font-semibold bg-accent/10 text-accent border border-accent/20">
                               {ind.type}
                             </span>
                             <span className="text-white font-bold">{ind.value}</span>

@@ -35,6 +35,7 @@ const MODULE_LABELS: Record<string, string> = {
   threat_intel: 'Threat Intelligence',
   infrastructure: 'Infrastructure',
   threat_map: 'Threat Map',
+  integrations: 'Integrations',
   rbac: 'Access Control',
 };
 
@@ -362,13 +363,13 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
     <div className="space-y-4 max-h-64 overflow-y-auto border border-gray-800 rounded-lg p-3 bg-black/40 custom-scrollbar">
       {permsByModule.map(([mod, list]) => (
         <div key={mod}>
-          <div className="text-[11px] font-semibold text-cyber-cyan/90 mb-2 tracking-wide">{moduleLabel(mod)}</div>
+          <div className="text-[11px] font-semibold text-accent/90 mb-2 tracking-wide">{moduleLabel(mod)}</div>
           <div className="space-y-1.5">
             {list.map((p) => (
               <label key={p.PermissionId} className="flex items-start gap-2 text-xs text-gray-300 cursor-pointer hover:text-white">
                 <input
                   type="checkbox"
-                  className="mt-0.5 accent-cyan-500"
+                  className="mt-0.5 accent-accent"
                   checked={groupPerms.includes(p.PermissionId)}
                   onChange={() => togglePerm(p.PermissionId)}
                 />
@@ -392,13 +393,13 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
       {/* Header — matches IOC / System Guide style */}
       <div className="p-6 border-b border-gray-800 bg-black/40 backdrop-blur-sm shrink-0 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-lg border border-cyber-cyan/30 bg-cyber-cyan/10 text-cyber-cyan">
+          <div className="p-2.5 rounded-lg border border-accent/30 bg-accent/10 text-accent">
             <KeyRound size={22} />
           </div>
           <div>
             <h2 className="text-xl font-bold text-white font-cyber flex items-center gap-2.5 flex-wrap">
               <span>
-                ACCESS <span className="text-cyber-cyan">CONTROL</span>
+                ACCESS <span className="text-accent">CONTROL</span>
               </span>
               {demoMode && (
                 <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded border border-sky-500/40 bg-sky-500/10 text-sky-300 font-sans">
@@ -426,7 +427,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
               type="button"
               onClick={() => setTab('users')}
               className={`px-4 py-3 text-xs font-bold border-b-2 flex items-center gap-1.5 ${
-                tab === 'users' ? 'border-cyber-cyan text-white' : 'border-transparent text-gray-500 hover:text-gray-300'
+                tab === 'users' ? 'border-accent text-white' : 'border-transparent text-gray-500 hover:text-gray-300'
               }`}
             >
               <Users size={13} /> Users
@@ -437,7 +438,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
               type="button"
               onClick={() => setTab('groups')}
               className={`px-4 py-3 text-xs font-bold border-b-2 flex items-center gap-1.5 ${
-                tab === 'groups' ? 'border-cyber-cyan text-white' : 'border-transparent text-gray-500 hover:text-gray-300'
+                tab === 'groups' ? 'border-accent text-white' : 'border-transparent text-gray-500 hover:text-gray-300'
               }`}
             >
               <Shield size={13} /> Groups
@@ -447,7 +448,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
             type="button"
             onClick={() => setTab('permissions')}
             className={`px-4 py-3 text-xs font-bold border-b-2 ${
-              tab === 'permissions' ? 'border-cyber-cyan text-white' : 'border-transparent text-gray-500 hover:text-gray-300'
+              tab === 'permissions' ? 'border-accent text-white' : 'border-transparent text-gray-500 hover:text-gray-300'
             }`}
           >
             Permissions
@@ -457,7 +458,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
             type="button"
             onClick={() => setTab('audit')}
             className={`px-4 py-3 text-xs font-bold border-b-2 flex items-center gap-1.5 ${
-              tab === 'audit' ? 'border-cyber-cyan text-white' : 'border-transparent text-gray-500 hover:text-gray-300'
+              tab === 'audit' ? 'border-accent text-white' : 'border-transparent text-gray-500 hover:text-gray-300'
             }`}
           >
             <History size={13} /> Audit trail
@@ -474,7 +475,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
               title={!canManageUsers ? 'Read-only in Demo Mode: sign in to create or edit users' : undefined}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border ${
                 canManageUsers
-                  ? 'bg-cyber-cyan/15 border-cyber-cyan/40 text-cyber-cyan hover:bg-cyber-cyan/25'
+                  ? 'bg-accent/15 border-accent/40 text-accent hover:bg-accent/25'
                   : 'bg-gray-800/60 border-gray-700 text-gray-500 cursor-not-allowed'
               }`}
             >
@@ -489,7 +490,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
               title={!canManageGroups ? 'Read-only in Demo Mode: sign in to create or edit groups' : undefined}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border ${
                 canManageGroups
-                  ? 'bg-cyber-cyan/15 border-cyber-cyan/40 text-cyber-cyan hover:bg-cyber-cyan/25'
+                  ? 'bg-accent/15 border-accent/40 text-accent hover:bg-accent/25'
                   : 'bg-gray-800/60 border-gray-700 text-gray-500 cursor-not-allowed'
               }`}
             >
@@ -526,7 +527,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
             <Loader2 className="animate-spin" size={18} /> Loading…
           </div>
         ) : tab === 'users' && canViewUsers ? (
-          <div className="border border-gray-800 rounded-lg overflow-hidden bg-black/30">
+          <div className="border border-gray-800 rounded-lg overflow-x-auto bg-black/30">
             <table className="w-full text-left text-sm">
               <thead className="bg-gray-900/80 text-[10px] uppercase tracking-wider text-gray-500 border-b border-gray-800">
                 <tr>
@@ -568,7 +569,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
                         disabled={!canManageUsers}
                         title={!canManageUsers ? 'Read-only in Demo Mode' : undefined}
                         className={`inline-flex items-center gap-1 text-xs ${
-                          canManageUsers ? 'text-gray-400 hover:text-cyber-cyan' : 'text-gray-600 cursor-not-allowed'
+                          canManageUsers ? 'text-gray-400 hover:text-accent' : 'text-gray-600 cursor-not-allowed'
                         }`}
                       >
                         <Pencil size={12} /> Edit
@@ -603,7 +604,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
             </table>
           </div>
         ) : tab === 'groups' && canViewGroups ? (
-          <div className="border border-gray-800 rounded-lg overflow-hidden bg-black/30">
+          <div className="border border-gray-800 rounded-lg overflow-x-auto bg-black/30">
             <table className="w-full text-left text-sm">
               <thead className="bg-gray-900/80 text-[10px] uppercase tracking-wider text-gray-500 border-b border-gray-800">
                 <tr>
@@ -626,7 +627,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
                         disabled={!canManageGroups}
                         title={!canManageGroups ? 'Read-only in Demo Mode' : undefined}
                         className={`inline-flex items-center gap-1 text-xs ${
-                          canManageGroups ? 'text-gray-400 hover:text-cyber-cyan' : 'text-gray-600 cursor-not-allowed'
+                          canManageGroups ? 'text-gray-400 hover:text-accent' : 'text-gray-600 cursor-not-allowed'
                         }`}
                       >
                         <Pencil size={12} /> Edit
@@ -641,14 +642,14 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
           <div className="space-y-6 max-w-3xl">
             <p className="text-xs text-gray-500">
               These are the built-in access rights used by the platform. You assign them through{' '}
-              <button type="button" className="text-cyber-cyan hover:underline" onClick={() => canViewGroups && setTab('groups')}>
+              <button type="button" className="text-accent hover:underline" onClick={() => canViewGroups && setTab('groups')}>
                 Groups
               </button>
               — they aren’t created one-by-one.
             </p>
             {permsByModule.map(([mod, list]) => (
               <div key={mod}>
-                <h3 className="text-sm font-bold text-white mb-2 pl-2 border-l-2 border-cyber-cyan">{moduleLabel(mod)}</h3>
+                <h3 className="text-sm font-bold text-white mb-2 pl-2 border-l-2 border-accent">{moduleLabel(mod)}</h3>
                 <ul className="space-y-1.5 ml-3">
                   {list.map((p) => (
                     <li key={p.PermissionId} className="text-sm text-gray-400 flex items-start gap-2">
@@ -661,7 +662,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
             ))}
           </div>
         ) : (
-          <div className="border border-gray-800 rounded-lg overflow-hidden bg-black/30">
+          <div className="border border-gray-800 rounded-lg overflow-x-auto bg-black/30">
             <div className="px-4 py-3 border-b border-gray-800 bg-gray-900/50 flex items-center justify-between">
               <p className="text-xs text-gray-500">
                 Every create/update on users and groups is recorded here. Passwords are never stored.
@@ -698,7 +699,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
                           {log.createdAt ? new Date(log.createdAt).toLocaleString() : '—'}
                         </td>
                         <td className="px-4 py-3">
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded border border-gray-700 text-cyber-cyan bg-cyber-cyan/10">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded border border-gray-700 text-accent bg-accent/10">
                             {log.Action}
                           </span>
                         </td>
@@ -753,7 +754,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
                 type="button"
                 disabled={saving}
                 onClick={() => void submitCreateUser()}
-                className="px-3 py-1.5 rounded-lg bg-cyber-cyan/20 border border-cyber-cyan/40 text-cyber-cyan text-xs font-bold disabled:opacity-50 flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-lg bg-accent/20 border border-accent/40 text-accent text-xs font-bold disabled:opacity-50 flex items-center gap-1.5"
               >
                 {saving && <Loader2 size={12} className="animate-spin" />} Create user
               </button>
@@ -767,7 +768,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@company.com"
-              className="w-full bg-black/60 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-gray-600 focus:border-cyber-cyan/50 focus:outline-none"
+              className="w-full bg-black/60 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-gray-600 focus:border-accent/50 focus:outline-none"
             />
           </label>
           <label className="block space-y-1">
@@ -777,7 +778,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••••••"
-              className="w-full bg-black/60 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-gray-600 focus:border-cyber-cyan/50 focus:outline-none font-mono"
+              className="w-full bg-black/60 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-gray-600 focus:border-accent/50 focus:outline-none font-mono"
             />
             <p className="text-[11px] text-gray-400 font-mono pt-1">
               Password rule: at least 12 characters with upper case, lower case, number and symbol.
@@ -791,7 +792,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
                   key={g.GroupId}
                   className={`text-xs px-2.5 py-1.5 rounded-lg border cursor-pointer ${
                     selectedGroups.includes(g.GroupId)
-                      ? 'border-cyber-cyan/50 bg-cyber-cyan/10 text-cyber-cyan'
+                      ? 'border-accent/50 bg-accent/10 text-accent'
                       : 'border-gray-700 text-gray-400 hover:border-gray-500'
                   }`}
                 >
@@ -824,7 +825,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
                 type="button"
                 disabled={saving}
                 onClick={() => void submitEditUser()}
-                className="px-3 py-1.5 rounded-lg bg-cyber-cyan/20 border border-cyber-cyan/40 text-cyber-cyan text-xs font-bold disabled:opacity-50 flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-lg bg-accent/20 border border-accent/40 text-accent text-xs font-bold disabled:opacity-50 flex items-center gap-1.5"
               >
                 {saving && <Loader2 size={12} className="animate-spin" />} Save
               </button>
@@ -838,7 +839,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Leave blank to keep current"
-              className="w-full bg-black/60 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-gray-600 focus:border-cyber-cyan/50 focus:outline-none font-mono"
+              className="w-full bg-black/60 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-gray-600 focus:border-accent/50 focus:outline-none font-mono"
             />
             <p className="text-[11px] text-gray-400 font-mono pt-1">
               Password rule: at least 12 characters with upper case, lower case, number and symbol.
@@ -852,7 +853,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
                   key={g.GroupId}
                   className={`text-xs px-2.5 py-1.5 rounded-lg border cursor-pointer ${
                     selectedGroups.includes(g.GroupId)
-                      ? 'border-cyber-cyan/50 bg-cyber-cyan/10 text-cyber-cyan'
+                      ? 'border-accent/50 bg-accent/10 text-accent'
                       : 'border-gray-700 text-gray-400 hover:border-gray-500'
                   }`}
                 >
@@ -885,7 +886,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
                 type="button"
                 disabled={saving}
                 onClick={() => void submitCreateGroup()}
-                className="px-3 py-1.5 rounded-lg bg-cyber-cyan/20 border border-cyber-cyan/40 text-cyber-cyan text-xs font-bold disabled:opacity-50 flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-lg bg-accent/20 border border-accent/40 text-accent text-xs font-bold disabled:opacity-50 flex items-center gap-1.5"
               >
                 {saving && <Loader2 size={12} className="animate-spin" />} Create group
               </button>
@@ -899,7 +900,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
               value={groupName}
               onChange={(e) => setGroupName(e.target.value)}
               placeholder="e.g. SOC Analysts"
-              className="w-full bg-black/60 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-gray-600 focus:border-cyber-cyan/50 focus:outline-none"
+              className="w-full bg-black/60 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-gray-600 focus:border-accent/50 focus:outline-none"
             />
           </label>
           <label className="block space-y-1">
@@ -908,7 +909,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
               value={groupDesc}
               onChange={(e) => setGroupDesc(e.target.value)}
               placeholder="Short summary"
-              className="w-full bg-black/60 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-gray-600 focus:border-cyber-cyan/50 focus:outline-none"
+              className="w-full bg-black/60 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-gray-600 focus:border-accent/50 focus:outline-none"
             />
           </label>
           <div className="space-y-2">
@@ -933,7 +934,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
                 type="button"
                 disabled={saving}
                 onClick={() => void submitEditGroup()}
-                className="px-3 py-1.5 rounded-lg bg-cyber-cyan/20 border border-cyber-cyan/40 text-cyber-cyan text-xs font-bold disabled:opacity-50 flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-lg bg-accent/20 border border-accent/40 text-accent text-xs font-bold disabled:opacity-50 flex items-center gap-1.5"
               >
                 {saving && <Loader2 size={12} className="animate-spin" />} Save
               </button>
@@ -945,7 +946,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
             <input
               value={groupName}
               onChange={(e) => setGroupName(e.target.value)}
-              className="w-full bg-black/60 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:border-cyber-cyan/50 focus:outline-none"
+              className="w-full bg-black/60 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:border-accent/50 focus:outline-none"
             />
           </label>
           <label className="block space-y-1">
@@ -953,7 +954,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
             <input
               value={groupDesc}
               onChange={(e) => setGroupDesc(e.target.value)}
-              className="w-full bg-black/60 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:border-cyber-cyan/50 focus:outline-none"
+              className="w-full bg-black/60 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:border-accent/50 focus:outline-none"
             />
           </label>
           <div className="space-y-2">

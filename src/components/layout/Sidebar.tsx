@@ -338,7 +338,7 @@ export default function Sidebar({ activeView, collapsed, onToggle, onNavigate, o
       <div className="at-sidebar-top">
         <div className="at-sidebar-brand-row">
           <button type="button" className="at-sidebar-brand" onClick={() => onNavigate('dashboard')} title="Open dashboard">
-            <span className="at-sidebar-brand-mark">A</span>
+            <img className="at-sidebar-brand-logo" src="/logo-mark.png" alt="" width={30} height={30} />
             {visuallyExpanded && (
               <span className="at-sidebar-brand-copy">
                 <strong>ANTITODE</strong>

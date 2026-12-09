@@ -15,10 +15,16 @@ describe('Pre-mount boot splash and login code splitting', () => {
     expect(src).toContain('BootScreen');
   });
 
-  test('index.html ships a pre-mount boot screen, favicon.svg, and non-blocking fonts link', () => {
+  test('index.html ships a pre-mount boot screen, the ANTITODE favicons and logo, and non-blocking fonts link', () => {
     const html = readRel('index.html');
     expect(html).toContain('rel="icon"');
-    expect(html).toContain('href="/favicon.svg"');
+    expect(html).toContain('href="/favicon.ico"');
+    expect(html).toContain('href="/favicon-32.png"');
+    expect(html).toContain('rel="apple-touch-icon"');
+    expect(html).toContain('src="/logo-mark.png"');
+    for (const asset of ['favicon.ico', 'favicon-32.png', 'favicon-192.png', 'apple-touch-icon.png', 'logo-mark.png', 'logo-full.png', 'og-image.png']) {
+      expect(fs.existsSync(path.join(ROOT, "public", asset))).toBe(true);
+    }
     expect(html).toContain('class="at-boot-screen"');
 
     const headSection = html.split('</head>')[0] ?? '';

@@ -39,7 +39,7 @@ const ResetPasswordView = lazyWithRetry(() =>
 
 const BootScreen = ({ status }: { status: string }) => (
   <div className="at-boot-screen" role="status" aria-live="polite">
-    <div className="at-boot-mark">A</div>
+    <img className="at-boot-logo" src="/logo-mark.png" alt="" width={60} height={60} />
 
     <div className="at-boot-title">
       ANTITODE

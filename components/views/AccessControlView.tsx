@@ -35,6 +35,7 @@ const MODULE_LABELS: Record<string, string> = {
   threat_intel: 'Threat Intelligence',
   infrastructure: 'Infrastructure',
   threat_map: 'Threat Map',
+  integrations: 'Integrations',
   rbac: 'Access Control',
 };
 

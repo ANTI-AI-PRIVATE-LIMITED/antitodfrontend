@@ -873,7 +873,11 @@ export const IntegrationsView: React.FC = () => {
                         {c.lastPushAt ? (
                           <div>
                             <div className="flex items-center gap-1 text-[11px] font-mono">
-                              {c.lastPushStatus === '200' || Number(c.lastPushStatus) < 300 ? (
+                              {c.lastPushStatus === 'success' ||
+                              c.lastPushStatus === '200' ||
+                              (Number.isFinite(Number(c.lastPushStatus)) &&
+                                Number(c.lastPushStatus) >= 200 &&
+                                Number(c.lastPushStatus) < 300) ? (
                                 <span className="text-emerald-400 font-semibold">
                                   HTTP {c.lastPushStatus}
                                 </span>

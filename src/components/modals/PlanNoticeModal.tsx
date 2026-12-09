@@ -35,6 +35,7 @@ export const PlanNoticeModal: React.FC = () => {
     'INACTIVE' | 'LIMIT_REACHED' | 'FEATURE_UNAVAILABLE' | 'GENERAL'
   >('GENERAL');
   const [isSubscribing, setIsSubscribing] = useState(false);
+  const [subscribingPlan, setSubscribingPlan] = useState<'basic' | 'pro' | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const isDemo = isPublicDemo();
@@ -125,18 +126,31 @@ export const PlanNoticeModal: React.FC = () => {
     if (isDemo) return;
     setErrorMessage(null);
     setIsSubscribing(true);
+    setSubscribingPlan(target);
 
     try {
       const res = await billingService.subscribe(target);
-      if (res?.shortUrl) {
-        window.location.href = res.shortUrl;
-        return;
-      }
+      // Prefer the in-page Razorpay Checkout. The hosted subscription page (shortUrl) is only a
+      // fallback: it has to be enabled on the Razorpay account and shows "Hosted page is not
+      // available" when it is not.
       if (res?.checkout) {
-        await billingService.openCheckout(res.checkout);
+        try {
+          await billingService.openCheckout(res.checkout);
+        } catch (checkoutErr: any) {
+          if (checkoutErr?.message === 'Checkout closed') return; // closed without paying: plan unchanged
+          if (res.shortUrl) {
+            window.location.href = res.shortUrl;
+            return;
+          }
+          throw checkoutErr;
+        }
         // After checkout completes, reload billing usage
         await loadActivePlan();
         setIsOpen(false);
+        return;
+      }
+      if (res?.shortUrl) {
+        window.location.href = res.shortUrl;
         return;
       }
       setErrorMessage('Online payments are not enabled yet');
@@ -155,6 +169,7 @@ export const PlanNoticeModal: React.FC = () => {
       }
     } finally {
       setIsSubscribing(false);
+      setSubscribingPlan(null);
     }
   };
 
@@ -344,10 +359,10 @@ export const PlanNoticeModal: React.FC = () => {
                         isDemo
                           ? 'bg-neutral-800 text-neutral-500 border border-neutral-700 cursor-not-allowed opacity-60'
                           : 'at-btn-primary bg-accent hover:bg-accent-hover text-white border border-accent shadow-accent/25 hover:shadow-accent/40 cursor-pointer'
-                      }`}
+                      } ${isSubscribing && subscribingPlan !== tier.id ? 'opacity-50 cursor-not-allowed' : ''}`}
                       onClick={() => void handleUpgrade(tier.id as 'basic' | 'pro')}
                     >
-                      {isSubscribing ? (
+                      {isSubscribing && subscribingPlan === tier.id ? (
                         <>
                           <Loader2 size={13} className="animate-spin" />
                           Processing...

@@ -54,13 +54,13 @@ export const PLAN_TIERS: Record<PlanTier, PlanConfig> = {
     maxHoneypots: 1,
     maxUsers: 1,
     maxEventsPerMonth: 1000,
-    retentionDays: 7,
+    retentionDays: 3,
     exportFormats: ['CSV'],
     features: [
       '1 active honeypot',
       '1 analyst seat',
       'CSV export',
-      '7-day log retention (older events are deleted)',
+      '3-day log retention (older events are deleted)',
     ],
   },
   basic: {

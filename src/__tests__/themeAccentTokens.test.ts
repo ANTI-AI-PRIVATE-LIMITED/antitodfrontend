@@ -65,6 +65,8 @@ describe('BUG-002 dynamic theme accent tokens', () => {
       ['components/views/HelpView.tsx', ['text-accent']],
       ['components/views/SettingsView.tsx', ['border-accent', 'text-accent']],
       ['components/views/BillingView.tsx', ['text-accent']],
+      ['components/views/AccessControlView.tsx', ['text-accent', 'border-accent', 'bg-accent/15', 'accent-accent']],
+      ['components/views/IntegrationsView.tsx', ['text-accent', 'bg-accent', 'hover:bg-accent-hover', 'focus:border-accent']],
       ['components/views/LoginView.tsx', ['text-accent', 'focus:border-accent', 'bg-accent']],
       ['components/views/SignupView.tsx', ['text-accent']],
       ['components/views/ResetPasswordView.tsx', ['text-accent']],
@@ -89,5 +91,10 @@ describe('BUG-002 dynamic theme accent tokens', () => {
     expect(readRel('components/views/WebCheckView.tsx')).toContain('bg-red-900/20');
     expect(readRel('components/views/InfrastructureView.tsx')).toContain("offline: { label: 'OFFLINE', cls: 'text-red-400");
     expect(readRel('components/views/RansomwareView.tsx')).toContain("loc.available ? 'bg-neutral-500' : 'bg-red-500'");
+
+    // AccessControlView & IntegrationsView no longer hardcode cyber-cyan or indigo interactive accents
+    expect(readRel('components/views/AccessControlView.tsx')).not.toContain('cyber-cyan');
+    expect(readRel('components/views/AccessControlView.tsx')).not.toContain('accent-cyan-500');
+    expect(readRel('components/views/IntegrationsView.tsx')).not.toContain('indigo-');
   });
 });

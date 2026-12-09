@@ -428,10 +428,13 @@ export const IntegrationsView: React.FC = () => {
     }
   };
 
+  const [feedError, setFeedError] = useState<string | null>(null);
+
   // Load Feed Preview
   const loadFeedPreview = async () => {
     setFeedDrawerOpen(true);
     setFeedLoading(true);
+    setFeedError(null);
     if (isPublicDemo()) {
       const contentType =
         feedFormat === 'stix'
@@ -456,6 +459,9 @@ export const IntegrationsView: React.FC = () => {
       }
     } catch (err: any) {
       console.error('Failed to load feed preview', err);
+      setFeedData(null);
+      setSoarAlerts([]);
+      setFeedError(err?.response?.data?.message || 'Failed to load the feed preview.');
     } finally {
       setFeedLoading(false);
     }
@@ -482,17 +488,19 @@ export const IntegrationsView: React.FC = () => {
   // If user has no permissions at all for integrations
   if (permissionsLoaded && !hasModuleAccess) {
     return (
-      <div className="min-h-[600px] flex items-center justify-center p-6">
-        <div className="max-w-md w-full p-8 rounded-2xl border border-neutral-800 bg-[#0c0d10] text-center shadow-2xl">
-          <div className="w-12 h-12 mx-auto rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mb-4">
-            <Lock size={22} />
-          </div>
-          <h2 className="text-lg font-bold text-white mb-2">Access Restricted</h2>
-          <p className="text-xs text-neutral-400 mb-6">
-            You do not have the required permissions (<code className="text-neutral-300 font-mono">integrations.*</code>) to view or configure SIEM and SOAR connectors.
-          </p>
-          <div className="p-3 rounded-lg bg-neutral-900 border border-neutral-800 text-[11px] text-neutral-400 font-mono">
-            Required: integrations.module.access or integrations.connectors.view
+      <div className="flex-1 min-h-0 w-full overflow-y-auto custom-scrollbar">
+        <div className="min-h-[600px] flex items-center justify-center p-6">
+          <div className="max-w-md w-full p-8 rounded-2xl border border-neutral-800 bg-[#0c0d10] text-center shadow-2xl">
+            <div className="w-12 h-12 mx-auto rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mb-4">
+              <Lock size={22} />
+            </div>
+            <h2 className="text-lg font-bold text-white mb-2">Access Restricted</h2>
+            <p className="text-xs text-neutral-400 mb-6">
+              You do not have the required permissions (<code className="text-neutral-300 font-mono">integrations.*</code>) to view or configure SIEM and SOAR connectors.
+            </p>
+            <div className="p-3 rounded-lg bg-neutral-900 border border-neutral-800 text-[11px] text-neutral-400 font-mono">
+              Required: integrations.module.access or integrations.connectors.view
+            </div>
           </div>
         </div>
       </div>
@@ -500,7 +508,8 @@ export const IntegrationsView: React.FC = () => {
   }
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6 text-neutral-200">
+    <div className="flex-1 min-h-0 w-full overflow-y-auto custom-scrollbar">
+      <div className="w-full p-6 pb-12 max-w-7xl mx-auto space-y-6 text-neutral-200">
       {/* Top Banner / Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-neutral-800/80">
         <div>
@@ -1362,6 +1371,10 @@ export const IntegrationsView: React.FC = () => {
                 <Loader2 size={24} className="animate-spin text-indigo-400" />
                 <p className="text-xs">Generating feed payload...</p>
               </div>
+            ) : feedError ? (
+              <p role="alert" className="py-16 text-center text-xs text-amber-300">
+                {feedError}
+              </p>
             ) : activeFeedTab === 'feed' ? (
               <div className="mt-4 space-y-4">
                 <div className="flex items-center justify-between text-xs text-neutral-400">
@@ -1521,6 +1534,7 @@ export const IntegrationsView: React.FC = () => {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };

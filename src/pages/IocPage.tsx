@@ -28,6 +28,7 @@ import {
   X,
 } from 'lucide-react';
 
+import PlanExportButton from '../components/common/PlanExportButton';
 import { dataProvider } from '../services/dataProvider';
 import { useAppData } from '../contexts/AppDataContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -1081,17 +1082,14 @@ export default function IocPage() {
               {isRefreshing ? 'Refreshing' : 'Refresh'}
             </button>
 
-            {canExportIoc && (<button
-              type="button"
+            {canExportIoc && (<PlanExportButton
+              kind="stix"
               className="at-btn at-btn-secondary at-btn-sm"
-              onClick={exportStix}
-              disabled={
-                filtered.length === 0
-              }
+              onExport={exportStix}
+              emptyMessage={filtered.length === 0 ? 'No indicators to export' : undefined}
             >
-              <Download size={13} />
               STIX 2.1
-            </button>)}
+            </PlanExportButton>)}
           </>
         }
       />
@@ -2009,16 +2007,14 @@ export default function IocPage() {
               /* ---------------------------------------------------------- */}
 
               <div className="at-ioc-inspector-footer">
-                {canExportIoc && (<button
-                  type="button"
+                {canExportIoc && (<PlanExportButton
+                  kind="json"
                   className="at-btn at-btn-secondary"
-                  onClick={
-                    exportSelectedIoc
-                  }
+                  onExport={exportSelectedIoc}
+                  iconSize={12}
                 >
-                  <Download size={12} />
                   Export IOC
-                </button>)}
+                </PlanExportButton>)}
 
                 <button
                   type="button"

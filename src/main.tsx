@@ -6,6 +6,7 @@ import './index.css';
 
 import { AuthProvider } from '../contexts/AuthContext';
 import AppRouter from './AppRouter';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 const root = document.getElementById('root');
 
@@ -15,8 +16,10 @@ if (!root) {
 
 createRoot(root).render(
     <StrictMode>
-        <AuthProvider>
-            <AppRouter />
-        </AuthProvider>
+        <ErrorBoundary fullScreen>
+            <AuthProvider>
+                <AppRouter />
+            </AuthProvider>
+        </ErrorBoundary>
     </StrictMode>,
 );

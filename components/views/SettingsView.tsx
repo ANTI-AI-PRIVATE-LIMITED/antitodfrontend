@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { CreditCard, LogOut, Mail, Palette, Shield, User, Users, Loader2, Check } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { authService } from '../../api/services/authService';
+import { handleApiError } from '../../api/client';
+import { isPublicDemo } from '../../src/utils/demoMode';
 import {
   billingService,
   type BillingPlanCard,
@@ -30,7 +32,8 @@ interface SettingsViewProps {
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings }) => {
-  const { admin, groups, can, canAny, removeToken } = useAuth();
+  const { admin, account, groups, can, canAny, removeToken, refreshPermissions } = useAuth();
+  const demoMode = isPublicDemo();
   const [tab, setTab] = useState<Tab>('account');
   const [resetState, setResetState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [usage, setUsage] = useState<BillingUsageResponse | null>(null);
@@ -38,7 +41,53 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
   const [planLoading, setPlanLoading] = useState(false);
 
   const canTeam = canAny(['rbac.users.manage', 'rbac.users.view', 'rbac.groups.manage', 'rbac.groups.view']);
-  void can;
+  const isCustomer = Boolean(admin?.CustomerID || account?.CustomerID);
+  const canEditOrganization = !demoMode && isCustomer && can('rbac.users.manage');
+
+  const [displayName, setDisplayName] = useState(admin?.DisplayName ?? '');
+  const [accountName, setAccountName] = useState(account?.Name ?? '');
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileMsg, setProfileMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    setDisplayName(admin?.DisplayName ?? '');
+  }, [admin?.DisplayName]);
+
+  useEffect(() => {
+    setAccountName(account?.Name ?? '');
+  }, [account?.Name]);
+
+  const saveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (demoMode) return;
+    const trimmedDisplay = displayName.trim();
+    const trimmedOrg = accountName.trim();
+    if (trimmedDisplay.length > 100) {
+      setProfileMsg({ ok: false, text: 'Display name must be at most 100 characters.' });
+      return;
+    }
+    if (canEditOrganization && (trimmedOrg.length < 2 || trimmedOrg.length > 100)) {
+      setProfileMsg({ ok: false, text: 'Organization name must be 2 to 100 characters.' });
+      return;
+    }
+    setProfileSaving(true);
+    setProfileMsg(null);
+    try {
+      const payload: { DisplayName?: string | null; AccountName?: string } = {
+        DisplayName: trimmedDisplay || null,
+      };
+      if (canEditOrganization) {
+        payload.AccountName = trimmedOrg;
+      }
+      const res = await authService.updateProfile(payload);
+      await refreshPermissions();
+      setProfileMsg({ ok: true, text: res.message || 'Account details updated.' });
+    } catch (err: any) {
+      setProfileMsg({ ok: false, text: handleApiError(err) });
+    } finally {
+      setProfileSaving(false);
+    }
+  };
 
   useEffect(() => {
     if (tab !== 'plan' || usage) return;
@@ -62,6 +111,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
   const [pwSaving, setPwSaving] = useState(false);
   const changePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (demoMode) return;
     if (pwNew !== pwConfirm) {
       setPwMsg({ ok: false, text: 'New passwords do not match.' });
       return;
@@ -75,14 +125,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
       setPwNew('');
       setPwConfirm('');
     } catch (err: any) {
-      setPwMsg({ ok: false, text: err?.response?.data?.message || 'Could not change the password.' });
+      setPwMsg({ ok: false, text: handleApiError(err) || 'Could not change the password.' });
     } finally {
       setPwSaving(false);
     }
   };
 
   const sendReset = async () => {
-    if (!admin?.AdminEmail) return;
+    if (demoMode || !admin?.AdminEmail) return;
     setResetState('sending');
     try {
       await authService.forgotPassword(admin.AdminEmail);
@@ -110,8 +160,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
     ) : null;
 
   return (
-    <div className="p-6 max-w-5xl mx-auto text-white">
-      <h1 className="text-2xl font-bold mb-1">Settings</h1>
+    <div className="flex-1 min-h-0 w-full overflow-y-auto custom-scrollbar">
+      <div className="w-full p-6 pb-12 max-w-5xl mx-auto text-white">
+        <h1 className="text-2xl font-bold mb-1">Settings</h1>
       <p className="text-sm text-neutral-400 mb-6">Manage your account, team and plan.</p>
 
       <div className="flex gap-2 border-b border-neutral-800 mb-6 flex-wrap">
@@ -148,10 +199,67 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
               <span className="text-neutral-400">Account type</span>
               <span>{admin?.CustomerID ? 'Customer' : 'Platform'}</span>
             </div>
-            <div className="flex justify-between py-2 text-sm">
+            <div className="flex justify-between py-2 border-b border-neutral-800 text-sm mb-4">
               <span className="text-neutral-400">Roles</span>
               <span>{groups?.length ? groups.map((g) => g.GroupName || g.Name).filter(Boolean).join(', ') : '-'}</span>
             </div>
+
+            <form onSubmit={saveProfile} className="grid gap-3 max-w-sm">
+              <div>
+                <label htmlFor="settings-display-name" className="block text-xs text-neutral-400 mb-1">
+                  Display name
+                </label>
+                <input
+                  id="settings-display-name"
+                  type="text"
+                  maxLength={100}
+                  disabled={demoMode || profileSaving}
+                  placeholder="Enter your display name"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="at-input w-full"
+                />
+              </div>
+
+              {isCustomer && (
+                <div>
+                  <label htmlFor="settings-account-name" className="block text-xs text-neutral-400 mb-1">
+                    Organization name
+                  </label>
+                  <input
+                    id="settings-account-name"
+                    type="text"
+                    minLength={2}
+                    maxLength={100}
+                    disabled={!canEditOrganization || profileSaving}
+                    placeholder="Organization name"
+                    value={accountName}
+                    onChange={(e) => setAccountName(e.target.value)}
+                    className="at-input w-full"
+                  />
+                  {!canEditOrganization && !demoMode && (
+                    <p className="text-[11px] text-neutral-500 mt-1">
+                      Only organization administrators can rename the organization.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {demoMode && (
+                <p className="text-xs text-amber-400">Profile updates are disabled in read-only demo mode.</p>
+              )}
+
+              <button
+                type="submit"
+                disabled={demoMode || profileSaving}
+                className="at-btn at-btn-primary at-btn-sm justify-self-start"
+              >
+                {profileSaving ? <Loader2 size={13} className="animate-spin" /> : null} Save account details
+              </button>
+              {profileMsg && (
+                <p className={`text-xs ${profileMsg.ok ? 'text-green-400' : 'text-red-400'}`}>{profileMsg.text}</p>
+              )}
+            </form>
           </div>
 
           <div className="rounded-lg border border-neutral-800 bg-neutral-900 p-4">
@@ -161,17 +269,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
             <p className="text-sm text-neutral-400 mb-3">
               Sign-in uses your password plus an emailed one-time code.
             </p>
+            <p className="text-xs text-neutral-500 mb-3">
+              Passwords require at least 10 characters with both letters and numbers. Changing your password signs out other active sessions.
+            </p>
             <form onSubmit={changePassword} className="grid gap-2 mb-4 max-w-sm">
               <input type="password" autoComplete="current-password" required placeholder="Current password"
                 aria-label="Current password" value={pwCurrent} onChange={(e) => setPwCurrent(e.target.value)}
+                disabled={demoMode || pwSaving}
                 className="at-input" />
               <input type="password" autoComplete="new-password" required placeholder="New password"
                 aria-label="New password" value={pwNew} onChange={(e) => setPwNew(e.target.value)}
+                disabled={demoMode || pwSaving}
                 className="at-input" />
               <input type="password" autoComplete="new-password" required placeholder="Confirm new password"
                 aria-label="Confirm new password" value={pwConfirm} onChange={(e) => setPwConfirm(e.target.value)}
+                disabled={demoMode || pwSaving}
                 className="at-input" />
-              <button type="submit" disabled={pwSaving} className="at-btn at-btn-primary at-btn-sm justify-self-start">
+              <button type="submit" disabled={demoMode || pwSaving} className="at-btn at-btn-primary at-btn-sm justify-self-start">
                 {pwSaving ? <Loader2 size={13} className="animate-spin" /> : null} Change password
               </button>
               {pwMsg && <p className={`text-xs ${pwMsg.ok ? 'text-green-400' : 'text-red-400'}`}>{pwMsg.text}</p>}
@@ -179,7 +293,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
             <p className="text-sm text-neutral-400 mb-3">Forgot your current password? We can email you a reset link.</p>
             <button
               type="button"
-              disabled={resetState === 'sending' || resetState === 'sent'}
+              disabled={demoMode || resetState === 'sending' || resetState === 'sent'}
               onClick={sendReset}
               className="at-btn at-btn-secondary at-btn-sm"
             >
@@ -195,7 +309,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
         </div>
       )}
 
-      {tab === 'team' && canTeam && <AccessControlView />}
+      {tab === 'team' && canTeam && <AccessControlView embedded />}
 
       {tab === 'plan' && (
         <div className="space-y-4 max-w-3xl">
@@ -238,7 +352,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
                       ) : (
                         <>
                           {formatInr(planPriceInr(p)!)}
-                          <span className="text-xs text-neutral-500">/mo</span>
+                          <span className="text-xs text-neutral-500">{p.id === 'free' ? '' : '/mo'}</span>
                         </>
                       )}
                     </div>
@@ -305,6 +419,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };

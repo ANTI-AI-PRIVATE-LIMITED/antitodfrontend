@@ -1,10 +1,12 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   useCallback,
   type KeyboardEvent,
 } from 'react';
+import PlanExportButton from '../components/common/PlanExportButton';
 import { isPublicDemo } from '../utils/demoMode';
 
 import {
@@ -67,9 +69,19 @@ function getSeverity(
   const score = threatScore ?? 0;
 
   if (score >= 80) return 'critical';
-  if (score >= 60) return 'high';
-  if (score >= 40) return 'medium';
+  if (score >= 50) return 'high';
+  if (score >= 20) return 'medium';
   return 'low';
+}
+
+function getEventSeverity(event: Pick<LogEventV2, 'risk_level' | 'threat' | 'severity' | 'threat_score'>): Severity {
+  const raw = String(event.risk_level ?? event.threat?.risk_level ?? event.severity ?? '')
+    .trim()
+    .toLowerCase();
+  if (raw === 'critical' || raw === 'high' || raw === 'medium' || raw === 'low') {
+    return raw;
+  }
+  return getSeverity(event.threat_score);
 }
 
 function formatTimestamp(
@@ -186,9 +198,7 @@ function exportEventsToCsv(
   ];
 
   const rows = events.map((event) => {
-    const severity = getSeverity(
-      event.threat_score,
-    );
+    const severity = getEventSeverity(event);
 
     return [
       event.event_id,
@@ -247,6 +257,7 @@ function normalizeEvent(e: LogEventV2): LogEventV2 {
   return {
     ...e,
     threat_score: calibratedScore,
+    risk_level: e.risk_level ?? e.threat?.risk_level ?? e.severity,
     username,
     password,
     command,
@@ -269,40 +280,59 @@ export default function HoneypotLogsPage({
   const [honeypotFilter, setHoneypotFilter] =
     useState('ALL');
 
+  const latestFetchRef = useRef(0);
+
   useEffect(() => {
     const handler = setTimeout(() => {
-      setDebouncedSearch(search.trim());
-      setOffset(0);
+      const next = search.trim();
+      setDebouncedSearch((prev) => {
+        if (prev !== next) setOffset(0);
+        return next;
+      });
     }, 300);
     return () => clearTimeout(handler);
   }, [search]);
 
-  const fetchLogs = useCallback(async (currentOffset = offset, currentSearch = debouncedSearch, currentHoneypot = honeypotFilter) => {
-    setIsLoadingEvents(true);
-    try {
-      const resp = await dataProvider.getLogEventsPaged({
-        limit,
-        offset: currentOffset,
-        search: currentSearch || undefined,
-        honeypot: currentHoneypot !== 'ALL' ? currentHoneypot : undefined,
-      });
-      setEvents((resp?.events || []).map(normalizeEvent));
-      setTotal(resp?.total ?? resp?.events?.length ?? 0);
-    } catch (err) {
-      console.error('Failed to load honeypot logs:', err);
-      setEvents([]);
-      setTotal(0);
-    } finally {
-      setIsLoadingEvents(false);
-    }
-  }, [offset, limit, debouncedSearch, honeypotFilter]);
+  const fetchLogs = useCallback(
+    async (
+      currentOffset = offset,
+      currentSearch = debouncedSearch,
+      currentHoneypot = honeypotFilter,
+      currentSeverity = sevFilter,
+    ) => {
+      const requestId = ++latestFetchRef.current;
+      setIsLoadingEvents(true);
+      try {
+        const resp = await dataProvider.getLogEventsPaged({
+          limit,
+          offset: currentOffset,
+          search: currentSearch || undefined,
+          honeypot: currentHoneypot !== 'ALL' ? currentHoneypot : undefined,
+          risk_level: currentSeverity !== 'ALL' ? currentSeverity : undefined,
+        });
+        if (requestId !== latestFetchRef.current) return;
+        setEvents((resp?.events || []).map(normalizeEvent));
+        setTotal(resp?.total ?? resp?.events?.length ?? 0);
+      } catch (err) {
+        if (requestId !== latestFetchRef.current) return;
+        console.error('Failed to load honeypot logs:', err);
+        setEvents([]);
+        setTotal(0);
+      } finally {
+        if (requestId === latestFetchRef.current) {
+          setIsLoadingEvents(false);
+        }
+      }
+    },
+    [offset, limit, debouncedSearch, honeypotFilter, sevFilter],
+  );
 
   useEffect(() => {
-    void fetchLogs(offset, debouncedSearch, honeypotFilter);
-  }, [offset, debouncedSearch, honeypotFilter, fetchLogs]);
+    void fetchLogs(offset, debouncedSearch, honeypotFilter, sevFilter);
+  }, [offset, debouncedSearch, honeypotFilter, sevFilter, fetchLogs]);
 
   const refresh = async () => {
-    await fetchLogs(offset, debouncedSearch, honeypotFilter);
+    await fetchLogs(offset, debouncedSearch, honeypotFilter, sevFilter);
   };
 
   const setPage = (newPageOffset: number) => {
@@ -378,9 +408,7 @@ export default function HoneypotLogsPage({
             .includes(normalized),
         );
 
-      const severity = getSeverity(
-        event.threat_score,
-      );
+      const severity = getEventSeverity(event);
 
       const matchesSeverity =
         sevFilter === 'ALL' ||
@@ -406,30 +434,22 @@ export default function HoneypotLogsPage({
   const stats = useMemo(() => {
     const critical = filtered.filter(
       (event) =>
-        getSeverity(
-          event.threat_score,
-        ) === 'critical',
+        getEventSeverity(event) === 'critical',
     ).length;
 
     const high = filtered.filter(
       (event) =>
-        getSeverity(
-          event.threat_score,
-        ) === 'high',
+        getEventSeverity(event) === 'high',
     ).length;
 
     const medium = filtered.filter(
       (event) =>
-        getSeverity(
-          event.threat_score,
-        ) === 'medium',
+        getEventSeverity(event) === 'medium',
     ).length;
 
     const low = filtered.filter(
       (event) =>
-        getSeverity(
-          event.threat_score,
-        ) === 'low',
+        getEventSeverity(event) === 'low',
     ).length;
 
     const uniqueSources =
@@ -487,8 +507,10 @@ export default function HoneypotLogsPage({
 
   const clearFilters = () => {
     setSearch('');
+    setDebouncedSearch('');
     setSevFilter('ALL');
     setHoneypotFilter('ALL');
+    setOffset(0);
   };
 
   const handleRefresh = async () => {
@@ -528,9 +550,7 @@ export default function HoneypotLogsPage({
   };
 
   const selectedSeverity = selectedEvent
-    ? getSeverity(
-      selectedEvent.threat_score,
-    )
+    ? getEventSeverity(selectedEvent)
     : null;
 
 
@@ -578,23 +598,19 @@ export default function HoneypotLogsPage({
               onClick={() =>
                 exportEventsToCsv(filtered)
               }
+              title={filtered.length === 0 ? 'No events to export' : undefined}
             >
               <Download size={13} />
               Export CSV
             </button>
-            <button
-              type="button"
+            <PlanExportButton
+              kind="json"
               className="at-btn at-btn-secondary at-btn-sm"
-              disabled={
-                filtered.length === 0
-              }
-              onClick={() =>
-                exportEventsToJson(filtered)
-              }
+              onExport={() => exportEventsToJson(filtered)}
+              emptyMessage={filtered.length === 0 ? 'No events to export' : undefined}
             >
-              <Download size={13} />
               Export JSON
-            </button>
+            </PlanExportButton>
           </>
         }
         filters={
@@ -633,14 +649,15 @@ export default function HoneypotLogsPage({
 
               <select
                 value={sevFilter}
-                onChange={(event) =>
+                onChange={(event) => {
                   setSevFilter(
                     event.target
                       .value as
                     | 'ALL'
                     | Severity,
-                  )
-                }
+                  );
+                  setOffset(0);
+                }}
               >
                 <option value="ALL">
                   All severities
@@ -665,11 +682,12 @@ export default function HoneypotLogsPage({
 
               <select
                 value={honeypotFilter}
-                onChange={(event) =>
+                onChange={(event) => {
                   setHoneypotFilter(
                     event.target.value,
-                  )
-                }
+                  );
+                  setOffset(0);
+                }}
               >
                 <option value="ALL">
                   All honeypots
@@ -901,9 +919,7 @@ export default function HoneypotLogsPage({
                     ) : (
                       filtered.map((event) => {
                         const severity =
-                          getSeverity(
-                            event.threat_score,
-                          );
+                          getEventSeverity(event);
 
                         const active =
                           selectedEventId ===
@@ -1081,7 +1097,11 @@ export default function HoneypotLogsPage({
                   <strong>
                     {filtered.length}
                   </strong>{' '}
-                  visible events
+                  of{' '}
+                  <strong>
+                    {total}
+                  </strong>{' '}
+                  events
                 </div>
 
                 <div className="at-hp-pagination">

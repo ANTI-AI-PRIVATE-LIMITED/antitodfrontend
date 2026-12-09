@@ -6,7 +6,7 @@ import {
   DEMO_NEWS,
   DEMO_DASHBOARD,
   DEMO_HOSTS,
-  DEMO_CVE_FEEDS,
+  DEMO_CVE_FEED_ITEMS,
   DEMO_INTEL_HISTORY,
 } from '../data/demo';
 
@@ -154,7 +154,8 @@ function normalizeLogEvents(events: LogEventV2[]): LogEventV2[] {
     const country = e.country || e.geo_country || fb?.country || null;
     const asn = e.asn || e.asn_org || fb?.asn || null;
     let threatScore = e.threat_score ?? e.threat?.threat_score;
-    if (threatScore === undefined || threatScore === null || threatScore === 0) {
+    const explicitRisk = e.risk_level ?? e.threat?.risk_level;
+    if (!explicitRisk && (threatScore === undefined || threatScore === null || threatScore === 0)) {
       if (cmd || e.event_type === 'command') threatScore = 85;
       else if (e.event_type === 'exploit_probe') threatScore = 60;
     }
@@ -169,6 +170,7 @@ function normalizeLogEvents(events: LogEventV2[]): LogEventV2[] {
       asn,
       asn_org: asn,
       threat_score: threatScore,
+      risk_level: explicitRisk ?? e.risk_level,
     };
   });
 }
@@ -432,11 +434,37 @@ export const dataProvider = {
    */
   getLogEventsPaged: async (params?: GetLogEventsV2Params): Promise<GetLogEventsV2Response> => {
     if (isPublicDemo()) {
+      const limit = params?.limit || 100;
+      const offset = params?.offset || 0;
+      const q = (params?.search ?? params?.q ?? '').trim().toLowerCase();
+      const hp = params?.honeypot && params.honeypot !== 'ALL' ? params.honeypot : undefined;
+      const risk = params?.risk_level?.toLowerCase();
+
+      const matched = DEMO_EVENTS.filter((ev) => {
+        if (hp && ev.honeypot !== hp) return false;
+        const evRisk = String(ev.risk_level ?? ev.threat?.risk_level ?? ev.severity ?? 'low').toLowerCase();
+        if (risk && evRisk !== risk) return false;
+        if (q) {
+          const hay = [
+            ev.src_ip,
+            ev.event_type,
+            ev.honeypot,
+            ev.country,
+            ev.geo_country,
+            ev.username,
+            ev.command,
+            String(ev.dst_port ?? ''),
+          ];
+          if (!hay.some((v) => v && v.toLowerCase().includes(q))) return false;
+        }
+        return true;
+      });
+
       return {
-        events: DEMO_EVENTS,
-        total: DEMO_EVENTS.length,
-        limit: params?.limit || 100,
-        offset: params?.offset || 0,
+        events: matched.slice(offset, offset + limit),
+        total: matched.length,
+        limit,
+        offset,
         success: true,
       };
     }
@@ -584,7 +612,7 @@ export const dataProvider = {
    * ======================================================================== */
 
   getCveFeeds: async () => {
-    if (isPublicDemo()) return DEMO_CVE_FEEDS;
+    if (isPublicDemo()) return DEMO_CVE_FEED_ITEMS;
     return [];
   },
 

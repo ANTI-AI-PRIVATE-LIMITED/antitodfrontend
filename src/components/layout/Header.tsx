@@ -136,6 +136,8 @@ export default function Header({
       }
     };
     loadUsage();
+    // Ingestion runs in the background, so refresh to catch the event quota filling up.
+    const usageTimer = isPublicDemo() ? undefined : window.setInterval(loadUsage, 60_000);
 
     const handleAuth = () => loadUsage();
     const handlePlanChanged = (e: Event) => {
@@ -173,6 +175,7 @@ export default function Header({
     window.addEventListener('auth-changed', handleAuth);
     window.addEventListener('plan-changed', handlePlanChanged);
     return () => {
+      window.clearInterval(usageTimer);
       mounted = false;
       window.removeEventListener('auth-changed', handleAuth);
       window.removeEventListener('plan-changed', handlePlanChanged);
@@ -360,6 +363,16 @@ export default function Header({
                         ({usage.usage.servers.used}/{usage.usage.servers.limit})
                       </span>
                     )}
+                  {usage.usage?.eventsThisMonth &&
+                    (usage.usage.eventsThisMonth.blocked ? (
+                      <span className="text-[10px] px-1.5 rounded bg-red-950 text-red-400 border border-red-500/30">
+                        Events blocked
+                      </span>
+                    ) : usage.usage.eventsThisMonth.used >= usage.usage.eventsThisMonth.limit * 0.8 ? (
+                      <span className="text-[10px] px-1.5 rounded bg-amber-950 text-amber-300 border border-amber-500/30">
+                        Events near limit
+                      </span>
+                    ) : null)}
                   <ChevronDown size={11} className="text-neutral-400" />
                 </button>
 
@@ -379,11 +392,11 @@ export default function Header({
                                 : 'bg-red-950 text-red-400 border border-red-500/30'
                             }`}
                           >
-                            {usage.plan.status}
+                            {usage.plan.id === 'free' ? (usage.plan.active ? 'active' : 'ended') : usage.plan.status}
                           </span>
                         </span>
                       </div>
-                      {typeof usage.plan.daysLeft === 'number' && (
+                      {usage.plan.id !== 'free' && typeof usage.plan.daysLeft === 'number' && (
                         <span className="text-[11px] text-neutral-400">
                           {usage.plan.daysLeft}d left
                         </span>
@@ -417,6 +430,38 @@ export default function Header({
                               }}
                             />
                           </div>
+                        </div>
+                      )}
+
+                      {usage.usage?.eventsThisMonth && (
+                        <div className="space-y-1">
+                          <div className="flex justify-between text-[11px]">
+                            <span className="text-neutral-400">Events This Month</span>
+                            <span className="text-white font-bold">
+                              {usage.usage.eventsThisMonth.used.toLocaleString()} /{' '}
+                              {usage.usage.eventsThisMonth.limit.toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="w-full bg-neutral-800 h-1.5 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${
+                                usage.usage.eventsThisMonth.blocked ? 'bg-[#d62828]' : 'bg-sky-500'
+                              }`}
+                              style={{
+                                width: `${Math.min(
+                                  100,
+                                  (usage.usage.eventsThisMonth.used /
+                                    usage.usage.eventsThisMonth.limit) *
+                                    100,
+                                )}%`,
+                              }}
+                            />
+                          </div>
+                          {usage.usage.eventsThisMonth.blocked && (
+                            <p role="alert" className="text-[10px] text-red-400">
+                              New events are being blocked. Upgrade to keep ingesting.
+                            </p>
+                          )}
                         </div>
                       )}
 
@@ -462,7 +507,9 @@ export default function Header({
                       }}
                       className="w-full py-2.5 px-3 rounded-lg bg-accent hover:bg-accent-hover text-white font-bold text-center border border-accent transition-all shadow-md shadow-accent/25 hover:shadow-accent/40 cursor-pointer"
                     >
-                      {usage.plan.id === 'basic'
+                      {usage.plan.id === 'free'
+                        ? 'Upgrade Plan'
+                        : usage.plan.id === 'basic'
                         ? `Upgrade to Pro (${formatInr(planPriceInr({ id: 'pro', priceInrPerMonth: usage.upgrade?.priceInrPerMonth }) ?? PLAN_TIERS.pro.priceMonthly)}/mo)`
                         : 'Manage Subscription'}
                     </button>
@@ -498,7 +545,7 @@ export default function Header({
             onClick={() => setShowUserMenu((prev) => !prev)}
           >
             <span className="at-header-user-avatar">
-              {admin?.AdminEmail ? admin.AdminEmail.charAt(0).toUpperCase() : 'A'}
+              {(admin?.DisplayName?.trim() || admin?.AdminEmail || 'A').charAt(0).toUpperCase()}
             </span>
           </button>
 
@@ -506,11 +553,11 @@ export default function Header({
             <div className="absolute right-0 top-full mt-2 w-64 bg-[#0e1117] border border-neutral-800 rounded-xl shadow-2xl p-3 z-50 animate-slide-in-up font-mono text-xs space-y-3">
               <div className="flex items-center gap-3 pb-3 border-b border-neutral-800">
                 <div className="w-9 h-9 rounded-full bg-accent/15 border border-accent/40 flex items-center justify-center text-accent font-bold text-sm">
-                  {admin?.AdminEmail ? admin.AdminEmail.charAt(0).toUpperCase() : 'A'}
+                  {(admin?.DisplayName?.trim() || admin?.AdminEmail || 'A').charAt(0).toUpperCase()}
                 </div>
                 <div className="overflow-hidden">
                   <div className="text-white font-bold truncate text-xs">
-                    {admin?.AdminEmail || 'Security Admin'}
+                    {admin?.DisplayName?.trim() || admin?.AdminEmail || 'Security Admin'}
                   </div>
                   <div className="text-[10px] text-neutral-400 flex items-center gap-1.5 pt-0.5">
                     <span className="truncate">ID: {admin?.AdminID || 'ADM-01'}</span>

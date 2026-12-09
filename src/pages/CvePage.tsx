@@ -5,6 +5,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 
+import PlanExportButton from '../components/common/PlanExportButton';
 import type { CveEntry } from '../../types';
 
 import {
@@ -710,15 +711,14 @@ export default function CvePage() {
               <Download size={13} />
               Export CSV
             </button>
-            <button
-              type="button"
+            <PlanExportButton
+              kind="json"
               className="at-btn at-btn-secondary at-btn-sm"
-              onClick={handleExport}
+              onExport={handleExport}
               title={`Export ${filtered.length} visible CVEs as JSON`}
             >
-              <Download size={13} />
               Export JSON
-            </button>
+            </PlanExportButton>
           </div>
         }
       />

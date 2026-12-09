@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Activity,
   AlertCircle,
   CreditCard,
   Loader2,
@@ -32,7 +33,7 @@ import {
   DEMO_BILLING_USAGE,
   DEMO_SUBSCRIPTION,
 } from '../../src/data/demo/governanceAndBilling';
-import { PLAN_TIERS, formatInr, planPriceInr } from '../../src/data/planTiering';
+import { PLAN_TIERS, FREE_PLAN_DAYS, formatInr, planPriceInr } from '../../src/data/planTiering';
 import { salesMailto } from '../../src/data/salesContact';
 
 export const BillingView: React.FC = () => {
@@ -224,16 +225,18 @@ export const BillingView: React.FC = () => {
 
   if (usage?.platform) {
     return (
-      <div className="p-8 max-w-2xl space-y-4">
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2.5">
-          <CreditCard className="text-accent" size={24} /> Billing &amp; Subscriptions
-        </h1>
-        <div className="p-5 rounded-2xl bg-[#0c0d10] border border-neutral-800 text-neutral-300 text-sm leading-relaxed">
-          <p className="font-medium text-white mb-2">Platform Account Active</p>
-          <p className="text-neutral-400 text-xs">
-            Platform accounts are not bound to individual customer tenant quotas or self-service payment plans.
-            To manage customer subscriptions, sign in as a Customer Administrator or use the SuperAdmin management view.
-          </p>
+      <div className="flex-1 min-h-0 w-full overflow-y-auto custom-scrollbar">
+        <div className="p-8 max-w-2xl space-y-4">
+          <h1 className="text-2xl font-bold text-white flex items-center gap-2.5">
+            <CreditCard className="text-accent" size={24} /> Billing &amp; Subscriptions
+          </h1>
+          <div className="p-5 rounded-2xl bg-[#0c0d10] border border-neutral-800 text-neutral-300 text-sm leading-relaxed">
+            <p className="font-medium text-white mb-2">Platform Account Active</p>
+            <p className="text-neutral-400 text-xs">
+              Platform accounts are not bound to individual customer tenant quotas or self-service payment plans.
+              To manage customer subscriptions, sign in as a Customer Administrator or use the SuperAdmin management view.
+            </p>
+          </div>
         </div>
       </div>
     );
@@ -243,7 +246,8 @@ export const BillingView: React.FC = () => {
   const currentId = (plans?.currentPlan || plan?.id || 'basic') as BillingPlanId;
 
   return (
-    <div className="p-6 md:p-8 space-y-8 overflow-y-auto h-full max-w-7xl mx-auto">
+    <div className="flex-1 min-h-0 w-full overflow-y-auto custom-scrollbar">
+      <div className="w-full p-6 md:p-8 pb-12 space-y-8 max-w-7xl mx-auto">
       {/* Header */}
       <div className="flex items-start justify-between gap-4 flex-wrap pb-4 border-b border-neutral-800/80">
         <div>
@@ -334,7 +338,7 @@ export const BillingView: React.FC = () => {
       )}
 
       {/* Overview Cards */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         {/* Current Plan Card */}
         <div className="border border-neutral-800 rounded-2xl p-5 bg-[#0c0d10] relative overflow-hidden">
           <div className="flex items-center justify-between text-neutral-400 mb-2">
@@ -343,7 +347,7 @@ export const BillingView: React.FC = () => {
           </div>
           <div className="text-xl text-white font-bold tracking-tight capitalize">
             {plan?.label || currentId}{' '}
-            <span className="text-xs text-neutral-400 font-mono font-normal">({plan?.status ?? 'active'})</span>
+            <span className="text-xs text-neutral-400 font-mono font-normal">({plan?.id === 'free' ? (plan.active ? 'active' : 'ended') : plan?.status ?? 'active'})</span>
           </div>
           <div className="text-xs text-neutral-400 mt-3 font-mono flex items-center gap-1.5">
             <div className={`w-2 h-2 rounded-full ${plan?.active ? 'bg-emerald-500' : 'bg-red-500'}`} />
@@ -363,6 +367,31 @@ export const BillingView: React.FC = () => {
           </div>
           <div className="text-xs text-neutral-400 mt-3 font-mono">
             {usage?.usage?.servers?.percent ?? 0}% quota allocated
+          </div>
+        </div>
+
+        {/* Events Quota */}
+        <div
+          className={`border rounded-2xl p-5 bg-[#0c0d10] ${
+            usage?.usage?.eventsThisMonth?.blocked ? 'border-red-500/50' : 'border-neutral-800'
+          }`}
+        >
+          <div className="flex items-center justify-between text-neutral-400 mb-2">
+            <span className="text-[11px] font-mono uppercase tracking-wider">Monthly Events</span>
+            <Activity size={15} className="text-neutral-500" />
+          </div>
+          <div className="text-xl text-white font-bold font-mono">
+            {usage?.usage?.eventsThisMonth?.used?.toLocaleString() ?? 0}{' '}
+            <span className="text-sm text-neutral-500">/ {usage?.usage?.eventsThisMonth?.limit?.toLocaleString() ?? '—'}</span>
+          </div>
+          <div
+            className={`text-xs mt-3 font-mono ${
+              usage?.usage?.eventsThisMonth?.blocked ? 'text-red-400' : 'text-neutral-400'
+            }`}
+          >
+            {usage?.usage?.eventsThisMonth?.blocked
+              ? 'New events are being blocked'
+              : `${usage?.usage?.eventsThisMonth?.percent ?? 0}% quota used`}
           </div>
         </div>
 
@@ -418,7 +447,7 @@ export const BillingView: React.FC = () => {
                     ) : (
                       <>
                         <span className="text-2xl font-bold font-mono text-white">{formatInr(planPriceInr(p)!)}</span>
-                        <span className="text-xs font-mono text-neutral-400">/ month</span>
+                        <span className="text-xs font-mono text-neutral-400">{p.id === 'free' ? `for ${FREE_PLAN_DAYS} days` : '/ month'}</span>
                       </>
                     )}
                   </div>
@@ -464,7 +493,9 @@ export const BillingView: React.FC = () => {
                 </div>
 
                 {/* Action Buttons (Restricted by RBAC) */}
-                {canManageBilling ? (
+                {p.id === 'free' ? (
+                  <span className="text-xs text-neutral-500 font-mono py-2">Choose a paid plan to upgrade</span>
+                ) : canManageBilling ? (
                   <div className="flex flex-wrap gap-2.5">
                     {!subscription?.razorpaySubscriptionId ||
                     subscription.planStatus === 'cancelled' ||
@@ -558,6 +589,7 @@ export const BillingView: React.FC = () => {
           </ul>
         )}
       </section>
+      </div>
     </div>
   );
 };

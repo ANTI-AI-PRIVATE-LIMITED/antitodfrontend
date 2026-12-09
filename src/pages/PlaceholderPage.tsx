@@ -16,7 +16,7 @@ export default function PlaceholderPage({
   onAction,
 }: PlaceholderProps) {
   return (
-    <div className="flex-1 min-h-0 flex items-center justify-center p-6 sm:p-8 bg-at-bg">
+    <div className="flex-1 min-h-0 w-full overflow-y-auto custom-scrollbar flex items-center justify-center p-6 sm:p-8 bg-at-bg">
       <div className="w-full max-w-xl">
         <div className="rounded-2xl border border-at-border bg-at-surface/70 shadow-[0_12px_40px_rgba(0,0,0,0.16)] overflow-hidden">
           <div className="h-1 bg-at-accent/80" />

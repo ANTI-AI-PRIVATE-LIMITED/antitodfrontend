@@ -78,7 +78,7 @@ const ModalShell: React.FC<{
   </div>
 );
 
-export const AccessControlView: React.FC = () => {
+export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { can, refreshPermissions, admin } = useAuth();
   const demoMode = isPublicDemo();
   const isPlatform = !demoMode && !admin?.CustomerID;
@@ -382,7 +382,13 @@ export const AccessControlView: React.FC = () => {
   );
 
   return (
-    <div className="h-[calc(100vh-70px)] bg-cyber-grid flex flex-col overflow-hidden">
+    <div
+      className={`${
+        embedded
+          ? 'min-h-[420px] rounded-xl border border-gray-800/80'
+          : 'h-full overflow-hidden'
+      } bg-cyber-grid flex flex-col`}
+    >
       {/* Header — matches IOC / System Guide style */}
       <div className="p-6 border-b border-gray-800 bg-black/40 backdrop-blur-sm shrink-0 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">

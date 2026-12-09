@@ -24,12 +24,27 @@ export interface MfaChallengeResponse {
     otpExpiresInSeconds?: number;
 }
 
+export interface AdminAccountSummary {
+    CustomerID: string;
+    Name: string;
+    Plan?: string;
+    PlanStatus?: string;
+}
+
+export interface AdminUserProfile {
+    AdminID: string;
+    AdminEmail: string;
+    DisplayName?: string | null;
+    CustomerID?: string | null;
+}
+
 export interface LoginResponse {
     message: string;
     token: string;
     expiresAt?: string;
     expiresInSeconds?: number;
-    admin?: { AdminID: string; AdminEmail: string; CustomerID?: string | null };
+    admin?: AdminUserProfile;
+    account?: AdminAccountSummary | null;
     groups?: AuthGroup[];
     permissions?: string[];
     mfaRequired?: false;
@@ -44,9 +59,16 @@ export interface VerifyOtpCredentials {
 }
 
 export interface MeResponse {
-    admin: { AdminID: string; AdminEmail: string; CustomerID?: string | null };
+    admin: AdminUserProfile;
+    account?: AdminAccountSummary | null;
     groups: AuthGroup[];
     permissions: string[];
+}
+
+export interface UpdateProfileResponse {
+    message: string;
+    admin: AdminUserProfile;
+    account?: AdminAccountSummary | null;
 }
 
 export interface VerifyTokenResponse {
@@ -83,6 +105,15 @@ export const authService = {
      */
     async me(): Promise<MeResponse> {
         const response = await api.get<MeResponse>(API_ENDPOINTS.ADMIN_ME);
+        return response.data;
+    },
+
+    /** BUG-045 (F20): update the signed-in user's profile / organization account details. */
+    async updateProfile(payload: {
+        DisplayName?: string | null;
+        AccountName?: string;
+    }): Promise<UpdateProfileResponse> {
+        const response = await api.patch<UpdateProfileResponse>(API_ENDPOINTS.ADMIN_ME, payload);
         return response.data;
     },
 
@@ -130,8 +161,8 @@ export const authService = {
     /**
      * Verify email with token from confirmation email.
      */
-    async verifyEmail(token: string): Promise<{ message: string }> {
-        const response = await api.post<{ message: string }>(
+    async verifyEmail(token: string): Promise<{ message: string; AdminEmail?: string; alreadyVerified?: boolean }> {
+        const response = await api.post<{ message: string; AdminEmail?: string; alreadyVerified?: boolean }>(
             API_ENDPOINTS.ADMIN_VERIFY_EMAIL,
             { token }
         );
@@ -156,7 +187,7 @@ export const authService = {
         AccountName: string;
         AdminEmail: string;
         AdminPassword: string;
-        Plan?: string;
+        PlanChoice?: 'free' | 'basic';
     }): Promise<{
         message: string;
         account?: { AccountId: string; Name: string; Plan: string };

@@ -176,36 +176,28 @@ export default function DashboardPage({
   const [events, setEvents] = useState<any[]>([]);
   const [activityTimeline, setActivityTimeline] = useState<any>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [hasConnectedServers, setHasConnectedServers] = useState<boolean>(false);
+  const [inventoryStatus, setInventoryStatus] = useState<'loading' | 'connected' | 'empty' | 'unavailable'>('loading');
+  const hasConnectedServers = inventoryStatus === 'connected';
 
   useEffect(() => {
     if (isPublicDemo()) return;
     let mounted = true;
-    billingService
-      .getUsage()
-      .then((d) => {
-        if (!mounted || !d) return;
-        if (d.platform) {
-          setHasConnectedServers(true);
-          return;
-        }
-        const s = d.usage?.honeypots || d.usage?.servers;
-        if (s && typeof s.used === 'number' && s.used > 0) {
-          setHasConnectedServers(true);
-        }
-      })
-      .catch(() => {});
 
-    agentService
-      .getServersOverview()
-      .then((res) => {
-        if (!mounted || !res) return;
-        const list = (res as any)?.servers || (res as any)?.data || [];
-        if (Array.isArray(list) && list.length > 0) {
-          setHasConnectedServers(true);
+    void Promise.allSettled([billingService.getUsage(), agentService.getServersOverview()])
+      .then(([billing, overview]) => {
+        if (!mounted) return;
+        const usage = billing.status === 'fulfilled' ? billing.value : null;
+        const count = usage?.usage?.honeypots?.used ?? usage?.usage?.servers?.used;
+        const servers = overview.status === 'fulfilled' ? overview.value?.servers : undefined;
+
+        if (usage?.platform || (typeof count === 'number' && count > 0) || (servers?.length ?? 0) > 0) {
+          setInventoryStatus('connected');
+        } else if (count === 0 && Array.isArray(servers)) {
+          setInventoryStatus('empty');
+        } else {
+          setInventoryStatus('unavailable');
         }
-      })
-      .catch(() => {});
+      });
 
     return () => {
       mounted = false;
@@ -567,6 +559,10 @@ export default function DashboardPage({
     return list.size > 0 ? list.size : results.length;
   }, [safeEvents, results]);
 
+  const noHoneypotData = !isPublicDemo() && !hasConnectedServers && deployedHoneypotCount === 0;
+  const showHoneypotSkeleton = noHoneypotData && (isLoading || inventoryStatus === 'loading');
+  const showHoneypotOnboarding = noHoneypotData && !showHoneypotSkeleton && inventoryStatus === 'empty';
+
   return (
     <div className="at-dashboard at-dashboard-v2">
       <PageHeader
@@ -626,8 +622,17 @@ export default function DashboardPage({
             onNavigateToBilling={() => onNavigate('billing')}
           />
 
-          {/* Real Customer 0-Data Onboarding Prompt */}
-          {!isPublicDemo() && !hasConnectedServers && deployedHoneypotCount === 0 && results.length === 0 && events.length === 0 && (
+          {showHoneypotSkeleton && (
+            <div role="status" className="rounded-lg border border-neutral-800 bg-neutral-900/60 p-6">
+              <span className="sr-only">Loading honeypot status</span>
+              <div aria-hidden="true" className="space-y-3 motion-safe:animate-pulse">
+                <div className="h-5 w-44 max-w-full rounded bg-neutral-700/60" />
+                <div className="h-3 w-96 max-w-full rounded bg-neutral-800" />
+                <div className="h-9 w-36 max-w-full rounded bg-neutral-800" />
+              </div>
+            </div>
+          )}
+          {showHoneypotOnboarding && (
             <EmptyState
               title="No Honeypots Connected Yet"
               description="Deploy your first honeypot shipper or connect a server node to begin intercepting live adversary traffic, scanning attacks, and compiling threat intelligence."
@@ -1103,7 +1108,14 @@ export default function DashboardPage({
               </div>
 
               <div className="at-chart-wrap at-chart-wrap-large">
-                {totalEvents === 0 && !isPublicDemo() ? (
+                {totalEvents === 0 && !isPublicDemo() && (isLoading || inventoryStatus === 'loading') ? (
+                  <div role="status" className="flex min-h-[260px] items-end gap-3 px-6 py-5">
+                    <span className="sr-only">Loading honeypot activity</span>
+                    {[24, 42, 34, 65, 48, 76, 56, 84].map(height => (
+                      <span key={height} aria-hidden="true" className="flex-1 rounded-t bg-neutral-800 motion-safe:animate-pulse" style={{ height: height * 2 }} />
+                    ))}
+                  </div>
+                ) : totalEvents === 0 && !isPublicDemo() ? (
                   <div
                     style={{
                       height: '100%',
@@ -1134,7 +1146,7 @@ export default function DashboardPage({
                     >
                       {hasConnectedServers || deployedHoneypotCount > 0
                         ? 'Awaiting Inbound Adversary Traffic'
-                        : 'No Honeypot Activity Yet'}
+                        : inventoryStatus === 'unavailable' ? 'Honeypot activity unavailable' : 'No Honeypot Activity Yet'}
                     </div>
                     <div
                       style={{
@@ -1147,7 +1159,7 @@ export default function DashboardPage({
                     >
                       {hasConnectedServers || deployedHoneypotCount > 0
                         ? 'Your honeypot node is connected and listening on network interfaces. Once adversary traffic or port scans hit your honeypot, hourly attack volume will graph here.'
-                        : 'Once your honeypots begin receiving traffic, hourly attack distribution and threat severity spikes will appear here.'}
+                        : inventoryStatus === 'unavailable' ? 'Reload this page to check the latest activity.' : 'Once your honeypots begin receiving traffic, hourly attack distribution and threat severity spikes will appear here.'}
                     </div>
                     {hasConnectedServers || deployedHoneypotCount > 0 ? (
                       <div
@@ -1175,7 +1187,7 @@ export default function DashboardPage({
                         />
                         SENSOR ACTIVE &amp; LISTENING
                       </div>
-                    ) : (
+                    ) : showHoneypotOnboarding && (
                       <button
                         type="button"
                         className="at-btn at-btn-primary at-btn-sm"

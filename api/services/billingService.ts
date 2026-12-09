@@ -45,6 +45,8 @@ export interface BillingUsage {
     servers?: BillingResourceUsage;
     honeypots?: BillingResourceUsage;
     users?: BillingResourceUsage;
+    /** blocked: new events are being refused, which can happen just under the limit. */
+    eventsThisMonth?: BillingResourceUsage & { blocked?: boolean };
   };
   retentionDays?: number;
   exportFormats?: string[];

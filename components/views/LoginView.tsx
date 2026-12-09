@@ -128,6 +128,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
         saveToken(response.token, {
           expiresAt: response.expiresAt,
           admin: response.admin,
+          account: response.account,
           groups: response.groups,
           permissions: response.permissions,
         });
@@ -179,6 +180,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
       saveToken(response.token, {
         expiresAt: response.expiresAt,
         admin: response.admin,
+        account: response.account,
         groups: response.groups,
         permissions: response.permissions,
       });

@@ -43,6 +43,8 @@ export default function PlanUsageBanner({
   // Server-side plan and server usage (the source of truth, same as the header). Falls back to local values.
   const [serverUsage, setServerUsage] = useState<{ used: number; limit: number } | null>(null);
 
+  const [serverEvents, setServerEvents] = useState<{ used: number; limit?: number; blocked?: boolean } | null>(null);
+
   useEffect(() => {
     if (isPublicDemo()) return;
     let mounted = true;
@@ -51,7 +53,9 @@ export default function PlanUsageBanner({
       .then((d) => {
         if (!mounted || !d || d.platform) return;
         const id = d.plan?.id;
-        if (id === 'basic' || id === 'pro' || id === 'enterprise') setCurrentPlan(id as PlanTier);
+        if (id === 'free' || id === 'basic' || id === 'pro' || id === 'enterprise') setCurrentPlan(id as PlanTier);
+        const events = d.usage?.eventsThisMonth;
+        if (events && typeof events.used === 'number') setServerEvents(events);
         const s = d.usage?.honeypots || d.usage?.servers;
         if (s && typeof s.used === 'number' && typeof s.limit === 'number') {
           setServerUsage({ used: s.used, limit: s.limit });
@@ -67,7 +71,7 @@ export default function PlanUsageBanner({
 
   const plan = PLAN_TIERS[currentPlan];
   const maxHoneypots = serverUsage?.limit ?? plan.maxHoneypots;
-  const maxEvents = plan.maxEventsPerMonth;
+  const maxEvents = serverEvents?.limit ?? plan.maxEventsPerMonth;
   const honeypotUsed =
     serverUsage && serverUsage.used > 0
       ? serverUsage.used
@@ -75,11 +79,15 @@ export default function PlanUsageBanner({
         ? honeypotCount
         : (serverUsage?.used ?? 0);
 
+  const eventsUsed = serverEvents?.used ?? eventCount;
+  const eventsBlocked = serverEvents?.blocked ?? false;
+
   // Usage ratios
   const honeypotRatio = Math.min(100, Math.round((honeypotUsed / maxHoneypots) * 100));
-  const eventRatio = Math.min(100, Math.round((eventCount / maxEvents) * 100));
+  const eventRatio = Math.min(100, Math.round((eventsUsed / maxEvents) * 100));
 
   const isNearLimit = honeypotRatio >= 75 || eventRatio >= 75;
+  const isFree = currentPlan === 'free';
   const isBasic = currentPlan === 'basic';
   // Changing the plan needs the same permission the server asks for (rbac.users.manage).
   const { permissions } = useAuth();
@@ -140,6 +148,32 @@ export default function PlanUsageBanner({
         </div>
       )}
 
+      {isFree && (
+        <div className="at-plan-upgrade-banner" role="region" aria-label="Subscription upgrade notice">
+          <div className="at-plan-upgrade-left">
+            <span className="at-plan-upgrade-icon">
+              <Sparkles size={16} />
+            </span>
+            <div className="at-plan-upgrade-copy">
+              <strong>You are on the Free plan</strong>
+              <p>
+                Upgrade to Basic for {PLAN_TIERS.basic.maxHoneypots} honeypots,{' '}
+                {PLAN_TIERS.basic.maxEventsPerMonth.toLocaleString()} events a month and{' '}
+                {PLAN_TIERS.basic.retentionDays}-day retention.
+              </p>
+            </div>
+          </div>
+          {canChangePlan && (
+            <div className="at-plan-upgrade-actions">
+              <button type="button" className="at-btn at-btn-primary at-btn-sm at-plan-upgrade-cta" onClick={openUpgradeModal}>
+                <Zap size={13} />
+                Upgrade
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* ── Main Plan & Usage Quota Card ── */}
       <div className="at-saas-panel at-plan-quota-card">
         <div className="at-plan-quota-header">
@@ -166,7 +200,7 @@ export default function PlanUsageBanner({
               <Layers size={13} />
               Change Plan
             </button>
-            {isBasic && (
+            {(isFree || isBasic) && (
               <button
                 type="button"
                 className="at-btn at-btn-primary at-btn-sm"
@@ -220,7 +254,7 @@ export default function PlanUsageBanner({
                 Monthly Ingestion
               </span>
               <span className="at-plan-meter-val">
-                <strong>{eventCount.toLocaleString()}</strong> /{' '}
+                <strong>{eventsUsed.toLocaleString()}</strong> /{' '}
                 {maxEvents >= 1000000 ? '∞' : maxEvents.toLocaleString()}
               </span>
             </div>
@@ -233,7 +267,14 @@ export default function PlanUsageBanner({
               />
             </div>
             <div className="at-plan-meter-sub">
-              <span>{plan.retentionDays}-day forensic retention</span>
+              {eventsBlocked || eventsUsed >= maxEvents ? (
+                <span className="at-text-danger" role="alert">
+                  <AlertTriangle size={11} />{' '}
+                  {eventsUsed >= maxEvents ? 'Event limit reached' : 'New events are being blocked'} — upgrade to keep ingesting
+                </span>
+              ) : (
+                <span>{plan.retentionDays}-day forensic retention</span>
+              )}
             </div>
           </div>
 
@@ -266,13 +307,13 @@ export default function PlanUsageBanner({
               </span>
             </div>
             <div className="at-plan-meter-sub">
-              {isBasic && (
+              {(isFree || isBasic) && (
                 <span className="at-plan-upgrade-link" onClick={openUpgradeModal}>
                   Upgrade for JSON exports →
                 </span>
               )}
               {isPro && <span>JSON exports unlocked</span>}
-              {!isBasic && !isPro && <span>Full TAXII &amp; PDF suite active</span>}
+              {!isFree && !isBasic && !isPro && <span>Full TAXII &amp; PDF suite active</span>}
             </div>
           </div>
         </div>

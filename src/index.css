@@ -289,6 +289,22 @@
   text-align: left;
 }
 
+.at-sidebar-brand-logo {
+  display: block;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  object-fit: contain;
+}
+
+.at-boot-logo {
+  display: block;
+  width: 60px;
+  height: 60px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 14px rgba(214, 40, 40, 0.35));
+}
+
 .at-sidebar-brand-mark,
 .at-boot-mark {
   display: inline-flex;

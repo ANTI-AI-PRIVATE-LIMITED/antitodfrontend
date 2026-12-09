@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  ShieldCheck,
   CheckCircle2,
   XCircle,
   Lock,
@@ -111,9 +110,13 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({ onNavigate
       <div className="relative z-10 w-full max-w-lg my-auto py-2">
         {/* Brand header */}
         <div className="text-center mb-5 animate-fade-in">
-          <div className="inline-flex items-center justify-center w-14 h-14 mb-2.5 bg-accent rounded-2xl shadow-lg shadow-accent/25">
-            <ShieldCheck className="w-7 h-7 text-white" />
-          </div>
+          <img
+            src="/logo-mark.png"
+            alt=""
+            width={64}
+            height={64}
+            className="mx-auto mb-2.5 h-16 w-16 object-contain drop-shadow-[0_0_18px_rgba(214,40,40,0.35)]"
+          />
           <h1 className="text-2xl sm:text-3xl font-cyber font-bold text-white tracking-wider mb-1">ANTITODE</h1>
           <p className="text-neutral-400 font-mono text-xs">
             Cyber Threat &amp; Honeypot Operations Platform

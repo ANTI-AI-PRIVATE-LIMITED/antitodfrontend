@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Command, Search, X } from 'lucide-react';
-import { VISIBLE_NAV_ITEMS, canonicalViewId, isPreview, type NavItem } from '../../data/navigation';
+import { VISIBLE_NAV_ITEMS, canonicalViewId, isNavItemAllowed, isPreview, type NavItem } from '../../data/navigation';
 import { routeForView } from '../../data/routes';
+import { useAuth } from '../../../contexts/AuthContext';
 
 interface CommandPaletteProps {
   isOpen: boolean;
@@ -13,14 +14,24 @@ export default function CommandPalette({ isOpen, onClose, onNavigate }: CommandP
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
   const startedInsideModalRef = useRef(false);
+  const { permissions, permissionsLoaded, admin, account, isDemo } = useAuth();
+  const isCustomer = Boolean(admin?.CustomerID || account?.CustomerID);
+
+  const allowedItems = useMemo<NavItem[]>(
+    () =>
+      VISIBLE_NAV_ITEMS.filter((item) =>
+        isNavItemAllowed(item, { permissions, permissionsLoaded, isDemo, isCustomer }),
+      ),
+    [permissions, permissionsLoaded, isDemo, isCustomer],
+  );
 
   const items = useMemo<NavItem[]>(() => {
     const value = query.trim().toLowerCase();
 
-    if (!value) return VISIBLE_NAV_ITEMS.slice(0, 12);
+    if (!value) return allowedItems.slice(0, 12);
 
-    return VISIBLE_NAV_ITEMS.filter((item) => `${item.label} ${item.desc} ${routeForView(item.id)}`.toLowerCase().includes(value)).slice(0, 30);
-  }, [query]);
+    return allowedItems.filter((item) => `${item.label} ${item.desc} ${routeForView(item.id)}`.toLowerCase().includes(value)).slice(0, 30);
+  }, [query, allowedItems]);
 
   useEffect(() => {
     if (!isOpen) return;

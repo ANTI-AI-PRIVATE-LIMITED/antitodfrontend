@@ -81,4 +81,13 @@ describe('BUG-044 & BUG-045: Email Re-Verification Reload State & Account Profil
     expect(loginSrc).toContain('account: response.account');
     expect(headerSrc).toContain('admin?.DisplayName?.trim() || admin?.AdminEmail');
   });
+
+  it('VerifyEmailView renders the onboardingBookingUrl scheduling link returned by verifyEmail', () => {
+    const authServiceSrc = readRel('api/services/authService.ts');
+    const verifyViewSrc = readRel('components/views/VerifyEmailView.tsx');
+
+    expect(authServiceSrc).toContain('onboardingBookingUrl?: string');
+    expect(verifyViewSrc).toContain('Schedule Onboarding Call');
+    expect(verifyViewSrc).toContain('onboardingBookingUrl');
+  });
 });

@@ -49,6 +49,12 @@ export const API_ENDPOINTS = {
     BILLING_CHANGE_PLAN: '/AdminRoutes/billing/change-plan',
     BILLING_CANCEL: '/AdminRoutes/billing/cancel',
 
+    // SuperAdmin customer management
+    SUPER_ADMIN_LOGIN: '/SuperAdminRoutes/SuperAdminLogin',
+    SUPER_ADMIN_VERIFY_OTP: '/SuperAdminRoutes/SuperAdminVerifyOtp',
+    SUPER_ADMIN_CUSTOMERS: '/SuperAdminRoutes/customers',
+    SUPER_ADMIN_CUSTOMER: '/SuperAdminRoutes/customers/:customerId',
+
     // V1 HoneyPot endpoints (legacy)
     INGEST_LOGS_V1: '/HoneyPotRoutes/ingestHoneyPotLogs',
     GET_LOGS_V1: '/HoneyPotRoutes/getHoneyPotLogs',
@@ -158,4 +164,5 @@ export const AUTH_CONFIG = {
     TOKEN_KEY: 'admin-auth-token',
     TOKEN_EXPIRES_KEY: 'admin-auth-token-expires',
     TOKEN_HEADER: 'authtoken',
+    SUPER_ADMIN_TOKEN_KEY: 'superadmin-auth-token',
 } as const;

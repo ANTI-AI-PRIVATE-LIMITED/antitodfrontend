@@ -7,6 +7,8 @@ import {
   ArrowRight,
   RotateCcw,
   AlertCircle,
+  Calendar,
+  ExternalLink,
 } from 'lucide-react';
 import { authService } from '../../api/services';
 import { handleApiError } from '../../api/client';
@@ -16,7 +18,7 @@ import { handleApiError } from '../../api/client';
 // request per token so every effect run sees the same result.
 const verificationRequests = new Map<
   string,
-  Promise<{ message: string; AdminEmail?: string; alreadyVerified?: boolean }>
+  Promise<{ message: string; AdminEmail?: string; alreadyVerified?: boolean; onboardingBookingUrl?: string }>
 >();
 const verifyOnce = (token: string) => {
   let req = verificationRequests.get(token);
@@ -45,6 +47,7 @@ interface VerifyEmailViewProps {
 export const VerifyEmailView: React.FC<VerifyEmailViewProps> = ({ onNavigateToLogin }) => {
   const [status, setStatus] = useState<'verifying' | 'success' | 'already-verified' | 'error' | 'no-token'>('verifying');
   const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
+  const [bookingUrl, setBookingUrl] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [resendEmail, setResendEmail] = useState('');
   const [isResending, setIsResending] = useState(false);
@@ -82,10 +85,17 @@ export const VerifyEmailView: React.FC<VerifyEmailViewProps> = ({ onNavigateToLo
         if (res?.AdminEmail) {
           setVerifiedEmail(res.AdminEmail);
         }
+        if (res?.onboardingBookingUrl) {
+          setBookingUrl(res.onboardingBookingUrl);
+        }
         try {
           sessionStorage.setItem(
             storageKey,
-            JSON.stringify({ verified: true, email: res?.AdminEmail ?? null })
+            JSON.stringify({
+              verified: true,
+              email: res?.AdminEmail ?? null,
+              onboardingBookingUrl: res?.onboardingBookingUrl ?? null,
+            })
           );
         } catch {
           /* ignore storage quota failures */
@@ -98,9 +108,14 @@ export const VerifyEmailView: React.FC<VerifyEmailViewProps> = ({ onNavigateToLo
           try {
             const cachedRaw = sessionStorage.getItem(storageKey);
             if (cachedRaw) {
-              const cached = JSON.parse(cachedRaw) as { verified?: boolean; email?: string | null };
+              const cached = JSON.parse(cachedRaw) as {
+                verified?: boolean;
+                email?: string | null;
+                onboardingBookingUrl?: string | null;
+              };
               if (cached?.verified && isMounted) {
                 if (cached.email) setVerifiedEmail(cached.email);
+                if (cached.onboardingBookingUrl) setBookingUrl(cached.onboardingBookingUrl);
                 setStatus('already-verified');
                 return;
               }
@@ -222,7 +237,19 @@ export const VerifyEmailView: React.FC<VerifyEmailViewProps> = ({ onNavigateToLo
                 </div>
               </div>
 
-              <div className="pt-4">
+              <div className="pt-4 space-y-2.5">
+                {bookingUrl && (
+                  <a
+                    href={bookingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full bg-neutral-900 hover:bg-neutral-800 border border-emerald-500/40 text-emerald-300 font-bold py-3 px-6 rounded-lg transition-all duration-200 flex items-center justify-center gap-2 text-xs font-mono"
+                  >
+                    <Calendar className="w-4 h-4" />
+                    <span>Schedule Onboarding Call</span>
+                    <ExternalLink className="w-3.5 h-3.5 opacity-80" />
+                  </a>
+                )}
                 <button
                   type="button"
                   onClick={goToLogin}

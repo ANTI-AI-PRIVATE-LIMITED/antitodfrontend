@@ -161,8 +161,8 @@ export const authService = {
     /**
      * Verify email with token from confirmation email.
      */
-    async verifyEmail(token: string): Promise<{ message: string; AdminEmail?: string; alreadyVerified?: boolean }> {
-        const response = await api.post<{ message: string; AdminEmail?: string; alreadyVerified?: boolean }>(
+    async verifyEmail(token: string): Promise<{ message: string; AdminEmail?: string; alreadyVerified?: boolean; onboardingBookingUrl?: string }> {
+        const response = await api.post<{ message: string; AdminEmail?: string; alreadyVerified?: boolean; onboardingBookingUrl?: string }>(
             API_ENDPOINTS.ADMIN_VERIFY_EMAIL,
             { token }
         );

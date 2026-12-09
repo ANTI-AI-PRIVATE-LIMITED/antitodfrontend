@@ -35,8 +35,13 @@ import {
 } from '../../src/data/demo/governanceAndBilling';
 import { PLAN_TIERS, FREE_PLAN_DAYS, formatInr, planPriceInr } from '../../src/data/planTiering';
 import { salesMailto } from '../../src/data/salesContact';
+import { normalizeOnboardingCall } from '../../src/utils/onboardingCall';
 
-export const BillingView: React.FC = () => {
+export interface BillingViewProps {
+  onNavigate?: (viewId: string) => void;
+}
+
+export const BillingView: React.FC<BillingViewProps> = ({ onNavigate }) => {
   const { can } = useAuth();
   const demoMode = isPublicDemo();
   const canManageBilling = !demoMode && can('rbac.users.manage');
@@ -230,12 +235,23 @@ export const BillingView: React.FC = () => {
           <h1 className="text-2xl font-bold text-white flex items-center gap-2.5">
             <CreditCard className="text-accent" size={24} /> Billing &amp; Subscriptions
           </h1>
-          <div className="p-5 rounded-2xl bg-[#0c0d10] border border-neutral-800 text-neutral-300 text-sm leading-relaxed">
-            <p className="font-medium text-white mb-2">Platform Account Active</p>
-            <p className="text-neutral-400 text-xs">
-              Platform accounts are not bound to individual customer tenant quotas or self-service payment plans.
-              To manage customer subscriptions, sign in as a Customer Administrator or use the SuperAdmin management view.
-            </p>
+          <div className="p-5 rounded-2xl bg-[#0c0d10] border border-neutral-800 text-neutral-300 text-sm leading-relaxed space-y-4">
+            <div>
+              <p className="font-medium text-white mb-2">Platform Account Active</p>
+              <p className="text-neutral-400 text-xs">
+                Platform accounts are not bound to individual customer tenant quotas or self-service payment plans.
+                To manage customer subscriptions and inspect upcoming Calendly onboarding calls, open Tenant Accounts.
+              </p>
+            </div>
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('accounts')}
+                className="at-btn at-btn-primary at-btn-sm"
+              >
+                Open Tenant Accounts <ArrowUpRight size={13} />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -409,6 +425,88 @@ export const BillingView: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {(() => {
+        const meeting = normalizeOnboardingCall(usage?.onboardingCall);
+        if (!meeting.visible) return null;
+        return (
+          <section className="border border-neutral-800 rounded-2xl p-5 bg-[#0c0d10] flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-start gap-3 min-w-0">
+              <div
+                className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                  meeting.status === 'scheduled'
+                    ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400'
+                    : meeting.status === 'cancelled'
+                      ? 'bg-amber-500/10 border-amber-500/25 text-amber-400'
+                      : 'bg-neutral-900 border-neutral-700 text-neutral-300'
+                }`}
+              >
+                <Calendar size={17} />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-sm font-bold text-white">Onboarding Call</h2>
+                  <span
+                    className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded border ${
+                      meeting.status === 'scheduled'
+                        ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
+                        : meeting.status === 'cancelled'
+                          ? 'bg-amber-500/10 text-amber-300 border-amber-500/25'
+                          : 'bg-neutral-900 text-neutral-300 border-neutral-700'
+                    }`}
+                  >
+                    {meeting.status === 'scheduled'
+                      ? 'Scheduled'
+                      : meeting.status === 'cancelled'
+                        ? 'Cancelled'
+                        : 'Not Booked'}
+                  </span>
+                </div>
+                <p className="text-xs text-neutral-400 mt-1 font-mono">
+                  {meeting.status === 'scheduled'
+                    ? meeting.formattedTime
+                      ? `Scheduled for ${meeting.formattedTime}`
+                      : 'Your onboarding call is scheduled'
+                    : meeting.status === 'cancelled'
+                      ? 'Your previous booking was cancelled — pick a new 30-minute time.'
+                      : 'Book a free 30-minute walkthrough with our team to set up your honeypots.'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              {meeting.status === 'scheduled' && meeting.joinHref && (
+                <a
+                  href={meeting.joinHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-mono font-bold transition-colors"
+                >
+                  Join Meeting <ArrowUpRight size={13} />
+                </a>
+              )}
+              {meeting.bookHref && (
+                <a
+                  href={meeting.bookHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={
+                    meeting.status === 'scheduled'
+                      ? 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-neutral-700 text-neutral-200 hover:border-neutral-500 text-xs font-mono'
+                      : 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-mono font-bold transition-colors'
+                  }
+                >
+                  <Calendar size={13} />
+                  {meeting.status === 'scheduled'
+                    ? 'Reschedule'
+                    : meeting.status === 'cancelled'
+                      ? 'Rebook Call'
+                      : 'Schedule Call'}
+                </a>
+              )}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Plans Catalog */}
       <section className="space-y-4">

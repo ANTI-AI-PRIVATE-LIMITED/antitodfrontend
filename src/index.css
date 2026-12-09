@@ -3635,7 +3635,8 @@
 }
 
 .at-dashboard-table-card {
-  margin-top: 12px;
+  margin-top: 0;
+  margin-bottom: 16px;
   overflow: hidden;
 }
 
@@ -8196,6 +8197,11 @@
   margin: 0 auto;
 }
 
+/* Keep the page header aligned with the dashboard content column. */
+.at-dashboard-v2 .at-page-header-inner {
+  max-width: 1848px;
+}
+
 /* --------------------------------------------------------------------------
    Header
    -------------------------------------------------------------------------- */
@@ -8217,8 +8223,8 @@
 .at-dashboard-overview-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 12px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
 .at-overview-card {
@@ -8309,8 +8315,8 @@
 .at-dashboard-hero-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(310px, 0.8fr);
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
 .at-panel-header-large {
@@ -8598,8 +8604,8 @@
 .at-dashboard-main-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.7fr) minmax(320px, 0.8fr);
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
 .at-chart-wrap-large {
@@ -8692,8 +8698,8 @@
 .at-dashboard-secondary-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
 .at-priority-list,
@@ -8886,8 +8892,8 @@
 .at-dashboard-intelligence-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 12px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
 .at-intel-module-card {
@@ -16620,7 +16626,7 @@
 .at-plan-usage-section {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   margin-bottom: 20px;
 }
 
@@ -16629,9 +16635,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 12px 18px;
-  border-radius: 8px;
+  gap: 20px;
+  padding: 16px 20px;
+  border-radius: 12px;
   border: 1px solid rgba(210, 160, 106, 0.35);
   background: linear-gradient(90deg, rgba(210, 160, 106, 0.12) 0%, rgba(26, 22, 18, 0.6) 100%);
   backdrop-filter: blur(8px);
@@ -16648,9 +16654,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
   background: rgba(210, 160, 106, 0.22);
   color: #f0c294;
   flex-shrink: 0;
@@ -16663,16 +16669,16 @@
 .at-plan-upgrade-copy strong {
   display: block;
   color: #f3f4f6;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .at-plan-upgrade-copy p {
-  margin: 2px 0 0;
-  color: #9ca3af;
-  font-size: 11px;
-  line-height: 1.4;
+  margin: 4px 0 0;
+  color: #a1a1aa;
+  font-size: 12.5px;
+  line-height: 1.5;
 }
 
 .at-plan-upgrade-actions {
@@ -16706,7 +16712,8 @@
 
 /* ── Plan Quota Card ── */
 .at-plan-quota-card {
-  padding: 16px 20px;
+  padding: 22px 24px 24px;
+  border-radius: 12px;
 }
 
 .at-plan-quota-header {
@@ -16714,7 +16721,9 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 14px;
+  margin-bottom: 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .at-plan-quota-title-wrap {
@@ -16724,17 +16733,17 @@
 .at-plan-badge-group {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 5px;
+  gap: 10px;
+  margin-bottom: 10px;
 }
 
 .at-plan-tag {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 11px;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -16758,24 +16767,31 @@
   border: 1px solid rgba(56, 189, 248, 0.3);
 }
 
+.at-plan-tag-free {
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
 .at-plan-sub-badge {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   color: #71717a;
 }
 
 .at-plan-heading {
   margin: 0;
-  color: #ededed;
-  font-size: 14px;
+  color: #f4f4f5;
+  font-size: 18px;
   font-weight: 650;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 
 .at-plan-description {
-  margin: 2px 0 0;
-  color: #888888;
-  font-size: 11px;
+  margin: 6px 0 0;
+  color: #a1a1aa;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .at-plan-quota-actions {
@@ -16788,8 +16804,8 @@
 /* ── Meters Grid ── */
 .at-plan-meters-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
 }
 
 @media (max-width: 900px) {
@@ -16799,32 +16815,35 @@
 }
 
 .at-plan-meter-card {
-  padding: 12px 14px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  background: rgba(255, 255, 255, 0.02);
+  padding: 16px 18px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.025);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
 
 .at-plan-meter-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 11px;
+  gap: 12px;
+  font-size: 13px;
 }
 
 .at-plan-meter-label {
   display: flex;
   align-items: center;
-  gap: 6px;
-  color: #9ca3af;
+  gap: 8px;
+  color: #a1a1aa;
   font-weight: 500;
 }
 
 .at-plan-meter-val {
-  color: #d1d5db;
+  color: #a1a1aa;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .at-plan-meter-val strong {
@@ -16834,7 +16853,7 @@
 
 .at-plan-progress-track {
   width: 100%;
-  height: 6px;
+  height: 8px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
   overflow: hidden;
@@ -16859,11 +16878,12 @@
 }
 
 .at-plan-meter-sub {
-  font-size: 10px;
-  color: #71717a;
+  font-size: 12px;
+  color: #8a8a93;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  line-height: 1.4;
 }
 
 .at-plan-upgrade-link {
@@ -16885,17 +16905,18 @@
 
 .at-plan-formats-pills {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .at-format-tag {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 9px;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
 }

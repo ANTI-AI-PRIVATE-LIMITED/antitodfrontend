@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Calendar,
   Check,
   CreditCard,
   Download,
@@ -21,8 +22,9 @@ import {
   type PlanTier,
 } from '../../data/planTiering';
 import { useAuth } from '../../../contexts/AuthContext';
-import { billingService } from '../../../api/services/billingService';
+import { billingService, type BillingOnboardingCall } from '../../../api/services/billingService';
 import { isPublicDemo } from '../../utils/demoMode';
+import { normalizeOnboardingCall } from '../../utils/onboardingCall';
 
 interface PlanUsageBannerProps {
   /** Count of active honeypots deployed */
@@ -44,6 +46,7 @@ export default function PlanUsageBanner({
   const [serverUsage, setServerUsage] = useState<{ used: number; limit: number } | null>(null);
 
   const [serverEvents, setServerEvents] = useState<{ used: number; limit?: number; blocked?: boolean } | null>(null);
+  const [onboardingCall, setOnboardingCall] = useState<BillingOnboardingCall | null>(null);
 
   useEffect(() => {
     if (isPublicDemo()) return;
@@ -59,6 +62,9 @@ export default function PlanUsageBanner({
         const s = d.usage?.honeypots || d.usage?.servers;
         if (s && typeof s.used === 'number' && typeof s.limit === 'number') {
           setServerUsage({ used: s.used, limit: s.limit });
+        }
+        if (d.onboardingCall) {
+          setOnboardingCall(d.onboardingCall);
         }
       })
       .catch(() => {
@@ -81,6 +87,7 @@ export default function PlanUsageBanner({
 
   const eventsUsed = serverEvents?.used ?? eventCount;
   const eventsBlocked = serverEvents?.blocked ?? false;
+  const meeting = normalizeOnboardingCall(onboardingCall);
 
   // Usage ratios
   const honeypotRatio = Math.min(100, Math.round((honeypotUsed / maxHoneypots) * 100));
@@ -317,6 +324,72 @@ export default function PlanUsageBanner({
             </div>
           </div>
         </div>
+
+        {meeting.visible && (
+          <div className="at-onboarding-call-strip" role="region" aria-label="Onboarding call status">
+            <div className="at-onboarding-call-left">
+              <span
+                className={`at-onboarding-call-icon ${
+                  meeting.status === 'scheduled'
+                    ? 'is-scheduled'
+                    : meeting.status === 'cancelled'
+                      ? 'is-cancelled'
+                      : ''
+                }`}
+              >
+                <Calendar size={14} />
+              </span>
+              <div className="at-onboarding-call-copy">
+                <strong>
+                  {meeting.status === 'scheduled'
+                    ? `Onboarding Call Scheduled${meeting.formattedTime ? ` — ${meeting.formattedTime}` : ''}`
+                    : meeting.status === 'cancelled'
+                      ? 'Onboarding Call Cancelled'
+                      : 'Onboarding Call'}
+                </strong>
+                <span>
+                  {meeting.status === 'scheduled'
+                    ? '30-minute ANTITODE onboarding session via Calendly'
+                    : meeting.status === 'cancelled'
+                      ? 'Previous slot was cancelled — pick a new 30-minute time'
+                      : 'Schedule a 30-minute walkthrough for honeypot & shipper setup'}
+                </span>
+              </div>
+            </div>
+            <div className="at-onboarding-call-actions">
+              {meeting.status === 'scheduled' && meeting.joinHref && (
+                <a
+                  href={meeting.joinHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="at-btn at-btn-primary at-btn-sm"
+                >
+                  <ExternalLink size={12} />
+                  Join Meeting
+                </a>
+              )}
+              {meeting.bookHref && (
+                <a
+                  href={meeting.bookHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={
+                    meeting.status === 'scheduled'
+                      ? 'at-btn at-btn-secondary at-btn-sm'
+                      : 'at-btn at-btn-primary at-btn-sm'
+                  }
+                >
+                  <Calendar size={12} />
+                  {meeting.status === 'scheduled'
+                    ? 'Reschedule'
+                    : meeting.status === 'cancelled'
+                      ? 'Rebook Call'
+                      : 'Schedule Call'}
+                </a>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

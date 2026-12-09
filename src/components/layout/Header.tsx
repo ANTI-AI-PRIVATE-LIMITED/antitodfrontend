@@ -1,12 +1,14 @@
 import { useEffect, useState, useRef } from 'react';
 import {
   Bell,
+  Calendar,
   CheckCircle,
   ChevronDown,
   ChevronRight,
   Command,
   CreditCard,
   Crown,
+  ExternalLink,
   HelpCircle,
   LogOut,
   Menu,
@@ -29,6 +31,7 @@ import {
   type PlanTier,
 } from '../../data/planTiering';
 import { isPublicDemo, exitDemoMode } from '../../utils/demoMode';
+import { normalizeOnboardingCall } from '../../utils/onboardingCall';
 import { useAuth } from '../../../contexts/AuthContext';
 
 interface HeaderProps {
@@ -488,6 +491,84 @@ export default function Header({
                           </div>
                         </div>
                       )}
+
+                      {(() => {
+                        const meeting = normalizeOnboardingCall(usage.onboardingCall);
+                        if (!meeting.visible) return null;
+                        return (
+                          <div className="border-t border-neutral-800 pt-2.5 space-y-2 text-[11px]">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 text-neutral-300 font-medium">
+                                <Calendar
+                                  size={11}
+                                  className={
+                                    meeting.status === 'scheduled'
+                                      ? 'text-emerald-400'
+                                      : meeting.status === 'cancelled'
+                                        ? 'text-amber-400'
+                                        : 'text-neutral-400'
+                                  }
+                                />
+                                <span>Onboarding Call</span>
+                              </div>
+                              <span
+                                className={`text-[10px] font-semibold uppercase tracking-wide ${
+                                  meeting.status === 'scheduled'
+                                    ? 'text-emerald-400'
+                                    : meeting.status === 'cancelled'
+                                      ? 'text-amber-400'
+                                      : 'text-neutral-400'
+                                }`}
+                              >
+                                {meeting.status === 'scheduled'
+                                  ? 'Scheduled'
+                                  : meeting.status === 'cancelled'
+                                    ? 'Cancelled'
+                                    : 'Not booked'}
+                              </span>
+                            </div>
+                            {meeting.status === 'scheduled' && meeting.formattedTime && (
+                              <div className="text-[10px] text-neutral-300">
+                                {meeting.formattedTime}
+                              </div>
+                            )}
+                            <div className="flex items-center gap-1.5">
+                              {meeting.status === 'scheduled' && meeting.joinHref ? (
+                                <>
+                                  <a
+                                    href={meeting.joinHref}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25 font-semibold"
+                                  >
+                                    Join Meeting <ExternalLink size={10} />
+                                  </a>
+                                  {meeting.bookHref && (
+                                    <a
+                                      href={meeting.bookHref}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center px-2 py-1 rounded border border-neutral-800 text-neutral-400 hover:text-white hover:border-neutral-600 text-[10px]"
+                                    >
+                                      Reschedule
+                                    </a>
+                                  )}
+                                </>
+                              ) : meeting.bookHref ? (
+                                <a
+                                  href={meeting.bookHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded bg-neutral-800 border border-neutral-700 text-neutral-200 hover:border-accent hover:text-white font-semibold"
+                                >
+                                  {meeting.status === 'cancelled' ? 'Rebook Call' : 'Schedule Call'}{' '}
+                                  <ExternalLink size={10} />
+                                </a>
+                              ) : null}
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     {/* Upgrade / Choose Coverage action button */}

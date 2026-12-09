@@ -6,6 +6,8 @@ import {
   normalizeOnboardingCall,
   safeExternalHttpUrl,
 } from '../utils/onboardingCall';
+import { findNavItem, isNavItemAllowed } from '../data/navigation';
+import { routeForView, viewForPath } from '../data/routes';
 
 const ROOT = path.resolve(import.meta.dir, '../..');
 
@@ -112,5 +114,48 @@ describe('Onboarding call UI helpers & wiring', () => {
       'utf-8'
     );
     expect(settingsView).toContain('normalizeOnboardingCall');
+  });
+
+  it('restricts SuperAdmin Tenant Accounts view to platform staff and wires onboarding status cleanly', () => {
+    const accountsNav = findNavItem('accounts');
+    expect(accountsNav).toBeDefined();
+    expect(accountsNav?.platformOnly).toBe(true);
+    expect(routeForView('accounts')).toBe('/accounts');
+    expect(viewForPath('/accounts')).toBe('accounts');
+
+    expect(
+      isNavItemAllowed(accountsNav!, {
+        permissions: [],
+        permissionsLoaded: true,
+        isDemo: false,
+        isCustomer: false,
+      })
+    ).toBe(true);
+    expect(
+      isNavItemAllowed(accountsNav!, {
+        permissions: ['rbac.users.manage'],
+        permissionsLoaded: true,
+        isDemo: false,
+        isCustomer: true,
+      })
+    ).toBe(false);
+    expect(
+      isNavItemAllowed(accountsNav!, {
+        permissions: [],
+        permissionsLoaded: true,
+        isDemo: true,
+        isCustomer: false,
+      })
+    ).toBe(false);
+
+    const accountsView = fs.readFileSync(path.join(ROOT, 'components/views/AccountsView.tsx'), 'utf-8');
+    expect(accountsView.toLowerCase()).not.toContain('#3b82f6');
+    expect(accountsView.replace(/\s+/g, '')).not.toContain('59,130,246');
+    expect(accountsView).toContain('flex-1 min-h-0 w-full overflow-y-auto');
+    expect(accountsView).toContain('OnboardingCallStatus');
+
+    const accountService = fs.readFileSync(path.join(ROOT, 'api/services/accountService.ts'), 'utf-8');
+    expect(accountService).toContain('SUPER_ADMIN_VERIFY_OTP');
+    expect(accountService).toContain('SUPER_ADMIN_CUSTOMERS');
   });
 });

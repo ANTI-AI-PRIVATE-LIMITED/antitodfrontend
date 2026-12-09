@@ -37,7 +37,11 @@ import { PLAN_TIERS, FREE_PLAN_DAYS, formatInr, planPriceInr } from '../../src/d
 import { salesMailto } from '../../src/data/salesContact';
 import { normalizeOnboardingCall } from '../../src/utils/onboardingCall';
 
-export const BillingView: React.FC = () => {
+export interface BillingViewProps {
+  onNavigate?: (viewId: string) => void;
+}
+
+export const BillingView: React.FC<BillingViewProps> = ({ onNavigate }) => {
   const { can } = useAuth();
   const demoMode = isPublicDemo();
   const canManageBilling = !demoMode && can('rbac.users.manage');
@@ -231,12 +235,23 @@ export const BillingView: React.FC = () => {
           <h1 className="text-2xl font-bold text-white flex items-center gap-2.5">
             <CreditCard className="text-accent" size={24} /> Billing &amp; Subscriptions
           </h1>
-          <div className="p-5 rounded-2xl bg-[#0c0d10] border border-neutral-800 text-neutral-300 text-sm leading-relaxed">
-            <p className="font-medium text-white mb-2">Platform Account Active</p>
-            <p className="text-neutral-400 text-xs">
-              Platform accounts are not bound to individual customer tenant quotas or self-service payment plans.
-              To manage customer subscriptions, sign in as a Customer Administrator or use the SuperAdmin management view.
-            </p>
+          <div className="p-5 rounded-2xl bg-[#0c0d10] border border-neutral-800 text-neutral-300 text-sm leading-relaxed space-y-4">
+            <div>
+              <p className="font-medium text-white mb-2">Platform Account Active</p>
+              <p className="text-neutral-400 text-xs">
+                Platform accounts are not bound to individual customer tenant quotas or self-service payment plans.
+                To manage customer subscriptions and inspect upcoming Calendly onboarding calls, open Tenant Accounts.
+              </p>
+            </div>
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('accounts')}
+                className="at-btn at-btn-primary at-btn-sm"
+              >
+                Open Tenant Accounts <ArrowUpRight size={13} />
+              </button>
+            )}
           </div>
         </div>
       </div>

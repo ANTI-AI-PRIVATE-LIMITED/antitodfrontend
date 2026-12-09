@@ -9,7 +9,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import { BOTTOM_ITEMS, NAV_GROUPS, VISIBLE_NAV_GROUPS, canonicalViewId, isPreview, isVisible, type NavGroup, type NavItem } from '../../data/navigation';
+import { BOTTOM_ITEMS, NAV_GROUPS, VISIBLE_NAV_GROUPS, canonicalViewId, isNavItemAllowed, isPreview, isVisible, type NavGroup, type NavItem } from '../../data/navigation';
 import { routeForView } from '../../data/routes';
 import { useAuth } from '../../../contexts/AuthContext';
 
@@ -167,13 +167,11 @@ export default function Sidebar({ activeView, collapsed, onToggle, onNavigate, o
   const hoverCloseTimer = useRef<number | null>(null);
   const hoverSuppressedUntil = useRef(0);
   const activeCanonical = canonicalViewId(activeView);
-  const { permissions, permissionsLoaded } = useAuth();
+  const { permissions, permissionsLoaded, admin, account, isDemo } = useAuth();
+  const isCustomer = Boolean(admin?.CustomerID || account?.CustomerID);
 
-  const itemAllowed = (item: NavItem) => {
-    if (!item.permissionPrefix) return true;
-    if (!permissionsLoaded) return true;
-    return permissions.some((p) => p.startsWith(item.permissionPrefix!));
-  };
+  const itemAllowed = (item: NavItem) =>
+    isNavItemAllowed(item, { permissions, permissionsLoaded, isDemo, isCustomer });
 
   const visuallyExpanded = !collapsed || (autoPeek && hoverPeek);
 
@@ -188,12 +186,12 @@ export default function Sidebar({ activeView, collapsed, onToggle, onNavigate, o
           .filter((item) => (value ? `${item.label} ${item.desc}`.toLowerCase().includes(value) : true)),
       }))
       .filter((group) => group.items.length > 0);
-  }, [menuSearch, permissions, permissionsLoaded]);
+  }, [menuSearch, permissions, permissionsLoaded, isDemo, isCustomer]);
 
   const favoriteItems = useMemo(() => {
     const all = NAV_GROUPS.flatMap((group) => group.items).filter(isVisible).filter(itemAllowed);
     return favorites.map((id) => all.find((item) => item.id === id)).filter(Boolean) as NavItem[];
-  }, [favorites, permissions, permissionsLoaded]);
+  }, [favorites, permissions, permissionsLoaded, isDemo, isCustomer]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(collapsedGroups));

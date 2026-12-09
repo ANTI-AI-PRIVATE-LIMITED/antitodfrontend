@@ -157,5 +157,8 @@ describe('Onboarding call UI helpers & wiring', () => {
     const accountService = fs.readFileSync(path.join(ROOT, 'api/services/accountService.ts'), 'utf-8');
     expect(accountService).toContain('SUPER_ADMIN_VERIFY_OTP');
     expect(accountService).toContain('SUPER_ADMIN_CUSTOMERS');
+
+    const sidebar = fs.readFileSync(path.join(ROOT, 'src/components/layout/Sidebar.tsx'), 'utf-8');
+    expect(sidebar).toContain('filteredGroups.map(');
   });
 });

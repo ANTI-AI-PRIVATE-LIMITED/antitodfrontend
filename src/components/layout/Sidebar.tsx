@@ -416,7 +416,7 @@ export default function Sidebar({ activeView, collapsed, onToggle, onNavigate, o
           </section>
         )}
 
-        {(menuSearch ? filteredGroups : VISIBLE_NAV_GROUPS).map((group) => (
+        {filteredGroups.map((group) => (
           <SidebarGroup
             key={group.title}
             group={group}

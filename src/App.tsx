@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ViewRouter from './components/ViewRouter';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { DEMO_HOSTS, DEMO_ACTORS, DEMO_CVES, DEMO_CVE_FEEDS, DEMO_NEWS, DEMO_EXPLOITS, DEMO_URLHAUS, DEMO_FEODO, DEMO_THREATFOX, DEMO_MALWAREBAZAAR, DEMO_SSLBL, DEMO_JA3, DEMO_RANSOMWARE_POSTS, DEMO_RANSOMWARE_GROUPS } from './data/demo';
+import { DEMO_HOSTS, DEMO_ACTORS, DEMO_CVES, DEMO_CVE_FEED_ITEMS, DEMO_NEWS, DEMO_EXPLOITS, DEMO_URLHAUS, DEMO_FEODO, DEMO_THREATFOX, DEMO_MALWAREBAZAAR, DEMO_SSLBL, DEMO_JA3, DEMO_RANSOMWARE_POSTS, DEMO_RANSOMWARE_GROUPS } from './data/demo';
 import { DEMO_MODE, dataProvider } from './services/dataProvider';
 import { isPublicDemo, enterDemoMode, DEMO_GUEST_TOKEN } from './utils/demoMode';
 import { AUTH_CONFIG } from '../config/config';
@@ -1969,7 +1969,7 @@ const THEME_PALETTES: Record<
                             results={combinedResults.length > 0 ? combinedResults : (isPublicDemo() ? DEMO_HOSTS : [])}
                             malpediaActors={malpediaActors.length > 0 ? malpediaActors : (isPublicDemo() ? DEMO_ACTORS : [])}
                             cveData={cveData.length > 0 ? cveData : (isPublicDemo() ? DEMO_CVES : [])}
-                            cveFeedItems={cveFeedItems.length > 0 ? cveFeedItems : (isPublicDemo() ? DEMO_CVE_FEEDS : [])}
+                            cveFeedItems={cveFeedItems.length > 0 ? cveFeedItems : (isPublicDemo() ? DEMO_CVE_FEED_ITEMS : [])}
                             exploitData={exploitData.length > 0 ? exploitData : (isPublicDemo() ? DEMO_EXPLOITS : [])}
                             isFeedLoading={
                                 isFeedLoading

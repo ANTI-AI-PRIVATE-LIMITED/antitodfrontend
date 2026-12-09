@@ -623,7 +623,7 @@ export default function DashboardPage({
           />
 
           {showHoneypotSkeleton && (
-            <div role="status" className="rounded-lg border border-neutral-800 bg-neutral-900/60 p-6">
+            <div role="status" className="mb-5 rounded-lg border border-neutral-800 bg-neutral-900/60 p-6">
               <span className="sr-only">Loading honeypot status</span>
               <div aria-hidden="true" className="space-y-3 motion-safe:animate-pulse">
                 <div className="h-5 w-44 max-w-full rounded bg-neutral-700/60" />

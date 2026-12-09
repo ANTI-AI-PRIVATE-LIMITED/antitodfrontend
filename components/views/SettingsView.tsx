@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { CreditCard, LogOut, Mail, Palette, Shield, User, Users, Loader2, Check } from 'lucide-react';
+import { Calendar, CreditCard, ExternalLink, LogOut, Mail, Palette, Shield, User, Users, Loader2, Check } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { authService } from '../../api/services/authService';
 import { handleApiError } from '../../api/client';
 import { isPublicDemo } from '../../src/utils/demoMode';
+import { normalizeOnboardingCall } from '../../src/utils/onboardingCall';
 import {
   billingService,
   type BillingPlanCard,
@@ -331,6 +332,65 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
                   <span className="text-white font-semibold">{usage.retentionDays} days</span>
                 </div>
               )}
+              {(() => {
+                const meeting = normalizeOnboardingCall(usage.onboardingCall);
+                if (!meeting.visible) return null;
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-2 py-2 border-t border-neutral-800 text-sm">
+                    <span className="text-neutral-400 flex items-center gap-1.5">
+                      <Calendar size={13} /> Onboarding call
+                    </span>
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={
+                          meeting.status === 'scheduled'
+                            ? 'text-emerald-300 font-semibold'
+                            : meeting.status === 'cancelled'
+                              ? 'text-amber-300 font-semibold'
+                              : 'text-neutral-300'
+                        }
+                      >
+                        {meeting.status === 'scheduled'
+                          ? meeting.formattedTime || 'Scheduled'
+                          : meeting.status === 'cancelled'
+                            ? 'Cancelled'
+                            : 'Not booked'}
+                      </span>
+                      {meeting.status === 'scheduled' && meeting.joinHref ? (
+                        <div className="flex items-center gap-2.5">
+                          <a
+                            href={meeting.joinHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-mono text-accent hover:underline"
+                          >
+                            Join <ExternalLink size={11} />
+                          </a>
+                          {meeting.bookHref && (
+                            <a
+                              href={meeting.bookHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-mono text-neutral-400 hover:text-white hover:underline"
+                            >
+                              Reschedule
+                            </a>
+                          )}
+                        </div>
+                      ) : meeting.bookHref ? (
+                        <a
+                          href={meeting.bookHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-mono text-accent hover:underline"
+                        >
+                          {meeting.status === 'cancelled' ? 'Rebook' : 'Schedule'} <ExternalLink size={11} />
+                        </a>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
           {plans.length > 0 && (

@@ -1,7 +1,7 @@
 import api from '../client';
 import { API_ENDPOINTS } from '../../config/config';
 
-export type BillingPlanId = 'basic' | 'pro' | 'enterprise' | (string & {});
+export type BillingPlanId = 'free' | 'basic' | 'pro' | 'enterprise' | (string & {});
 
 export interface BillingResourceUsage {
   used: number;
@@ -34,6 +34,14 @@ export interface BillingUpgradeInfo {
   contact?: string | null;
 }
 
+export interface BillingOnboardingCall {
+  status: 'scheduled' | 'cancelled' | null;
+  bookedAt: string | null;
+  time: string | null;
+  meetingLink: string | null;
+  bookingUrl: string | null;
+}
+
 export interface BillingUsage {
   platform?: boolean;
   customer?: {
@@ -51,6 +59,7 @@ export interface BillingUsage {
   retentionDays?: number;
   exportFormats?: string[];
   warnings?: BillingWarning[];
+  onboardingCall?: BillingOnboardingCall;
   upgrade?: BillingUpgradeInfo;
   message?: string;
 }

@@ -1,5 +1,6 @@
 import {
   Bug,
+  Building2,
   Cable,
   CloudCog,
   CreditCard,
@@ -43,6 +44,8 @@ export interface NavItem {
   status?: ViewStatus;
   /** Prefix of required permission (e.g. 'osm.' or 'integrations.') */
   permissionPrefix?: string;
+  /** Visible only to authenticated platform (non-customer, non-demo) sessions */
+  platformOnly?: boolean;
 }
 
 export interface NavGroup {
@@ -125,6 +128,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'access_control', icon: Users, label: 'Access Control', desc: 'Manage users, RBAC groups, and inspect the security audit trail.' },
       { id: 'billing', icon: CreditCard, label: 'Billing', desc: 'Plan usage, Razorpay checkout, upgrades, and cancellations.' },
+      { id: 'accounts', icon: Building2, label: 'Tenant Accounts', desc: 'SuperAdmin customer subscriptions, usage, and onboarding calls.', platformOnly: true },
       { id: 'help', icon: HelpCircle, label: 'System Guide', desc: 'Documentation, shortcuts, and help topics.' },
     ],
   },
@@ -166,4 +170,21 @@ export function findNavItem(id: string) {
 export function findNavGroup(id: string) {
   const canonical = canonicalViewId(id);
   return NAV_GROUPS.find((group) => group.items.some((item) => item.id === canonical));
+}
+
+export function isNavItemAllowed(
+  item: NavItem,
+  ctx: {
+    permissions: string[];
+    permissionsLoaded: boolean;
+    isDemo?: boolean;
+    isCustomer?: boolean;
+  },
+): boolean {
+  if (item.platformOnly) {
+    return !ctx.isDemo && ctx.permissionsLoaded && !ctx.isCustomer;
+  }
+  if (!item.permissionPrefix) return true;
+  if (!ctx.permissionsLoaded) return true;
+  return ctx.permissions.some((p) => p.startsWith(item.permissionPrefix!));
 }

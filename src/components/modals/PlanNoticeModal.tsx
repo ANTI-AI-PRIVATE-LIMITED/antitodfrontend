@@ -170,18 +170,18 @@ export const PlanNoticeModal: React.FC = () => {
       aria-modal="true"
     >
       <div
-        className="at-plan-modal-card w-full max-w-[880px] max-h-[92vh] overflow-y-auto rounded-xl border border-white/12 bg-[#11141c] p-6 shadow-2xl animate-scale-in"
+        className="at-plan-modal-card w-full max-w-[1180px] max-h-[94vh] overflow-y-auto rounded-xl border border-white/12 bg-[#11141c] p-7 shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="at-plan-modal-header flex items-start justify-between mb-5">
           <div>
-            <span className="at-plan-modal-kicker text-[10px] font-bold uppercase tracking-wider text-[#d2a06a] block">
+            <span className="at-plan-modal-kicker text-[11px] font-bold uppercase tracking-wider text-[#d2a06a] block">
               ANTITODE SUBSCRIPTION TIERS
             </span>
-            <h2 className="at-plan-modal-title text-xl font-bold text-white mt-1">
+            <h2 className="at-plan-modal-title text-2xl font-bold text-white mt-1.5">
               Choose Your Security Coverage
             </h2>
-            <p className="at-plan-modal-desc text-xs text-neutral-400 mt-1">
+            <p className="at-plan-modal-desc text-sm text-neutral-400 mt-1.5">
               Scale honeypot sensor networks and unlock structured threat intelligence exports.
             </p>
           </div>
@@ -229,7 +229,7 @@ export const PlanNoticeModal: React.FC = () => {
           </div>
         )}
 
-        <div className={`at-plan-cards-grid grid grid-cols-1 ${currentPlan === 'free' ? 'lg:grid-cols-4 md:grid-cols-2' : 'md:grid-cols-3'} gap-4 mb-4`}>
+        <div className={`at-plan-cards-grid grid grid-cols-1 ${currentPlan === 'free' ? 'lg:grid-cols-4 md:grid-cols-2' : 'md:grid-cols-3'} gap-5 mb-5`}>
           {((currentPlan === 'free' ? ['free', 'basic', 'pro', 'enterprise'] : ['basic', 'pro', 'enterprise']) as PlanTier[]).map((tierKey) => {
             const tier = PLAN_TIERS[tierKey];
             const isSelected = currentPlan === tierKey;
@@ -237,7 +237,7 @@ export const PlanNoticeModal: React.FC = () => {
             return (
               <div
                 key={tier.id}
-                className={`at-tier-card relative flex flex-col p-4.5 rounded-lg border transition-all duration-200 ${
+                className={`at-tier-card relative flex flex-col p-6 rounded-xl border transition-all duration-200 ${
                   isSelected
                     ? 'is-current border-emerald-500/40 bg-emerald-950/10'
                     : tier.popular
@@ -251,28 +251,31 @@ export const PlanNoticeModal: React.FC = () => {
                   </div>
                 )}
 
-                <div className="at-tier-header mb-3">
+                <div className="at-tier-header mb-4">
                   <span className={`at-plan-tag at-plan-tag-${tier.id}`}>
                     {tier.name.toUpperCase()}
                   </span>
-                  <div className="at-tier-price my-2 flex items-baseline gap-1">
+                  <div className="at-tier-price mt-3 mb-2 flex items-baseline gap-1.5 h-10">
                     {tier.id === 'free' ? (
-                      <strong className="text-2xl font-bold text-white">{formatInr(0)}</strong>
+                      <strong className="text-3xl font-bold text-white">{formatInr(0)}</strong>
                     ) : tier.id === 'enterprise' || tier.priceMonthly === 0 ? (
-                      <strong className="text-2xl font-bold text-white">Contact Sales</strong>
+                      <>
+                        <strong className="text-3xl font-bold text-white">Custom</strong>
+                        <span className="text-xs text-neutral-400">pricing</span>
+                      </>
                     ) : (
                       <>
-                        <strong className="text-2xl font-bold text-white">{formatInr(tier.priceMonthly)}</strong>
-                        <span className="text-[11px] text-neutral-400">/month</span>
+                        <strong className="text-3xl font-bold text-white">{formatInr(tier.priceMonthly)}</strong>
+                        <span className="text-xs text-neutral-400">/month</span>
                       </>
                     )}
                   </div>
-                  <p className="at-tier-desc text-[11px] text-neutral-400 leading-relaxed min-h-[44px]">
+                  <p className="at-tier-desc text-[13px] text-neutral-400 leading-relaxed min-h-[66px]">
                     {tier.description}
                   </p>
                 </div>
 
-                <div className="at-tier-quotas py-2.5 border-t border-b border-white/[0.06] mb-3 flex flex-col gap-1.5 font-mono text-[10px]">
+                <div className="at-tier-quotas py-3.5 border-t border-b border-white/[0.06] mb-4 flex flex-col gap-2.5 font-mono text-[12px]">
                   <div className="at-tier-quota-item flex items-center justify-between">
                     <span className="text-neutral-400">Honeypots:</span>
                     <strong className="text-neutral-200 font-bold">
@@ -301,14 +304,14 @@ export const PlanNoticeModal: React.FC = () => {
                   </div>
                   <div className="at-tier-quota-item flex items-center justify-between">
                     <span className="text-neutral-400">Exports:</span>
-                    <strong className="text-neutral-200 font-bold">{tier.exportFormats.join(', ')}</strong>
+                    <strong className="text-neutral-200 font-bold text-right">{tier.exportFormats.join(', ')}</strong>
                   </div>
                 </div>
 
-                <ul className="at-tier-features-list space-y-2 mb-4 flex-1">
+                <ul className="at-tier-features-list space-y-2.5 mb-5 flex-1">
                   {tier.features.map((feat, idx) => (
-                    <li key={idx} className="flex items-start gap-2 text-[11px] text-neutral-300 leading-snug">
-                      <Check size={14} className="at-check-icon text-emerald-400 shrink-0 mt-0.5" />
+                    <li key={idx} className="flex items-start gap-2.5 text-[13px] text-neutral-300 leading-snug">
+                      <Check size={15} className="at-check-icon text-emerald-400 shrink-0 mt-0.5" />
                       <span>{feat}</span>
                     </li>
                   ))}
@@ -318,7 +321,7 @@ export const PlanNoticeModal: React.FC = () => {
                   {isSelected ? (
                     <button
                       type="button"
-                      className="at-btn at-btn-secondary at-btn-full w-full py-2.5 px-3 rounded-lg bg-neutral-800 text-neutral-400 border border-neutral-700 font-bold text-xs flex items-center justify-center gap-1.5 cursor-default opacity-90"
+                      className="at-btn at-btn-secondary at-btn-full w-full py-3 px-3 rounded-lg bg-neutral-800 text-neutral-400 border border-neutral-700 font-bold text-sm flex items-center justify-center gap-1.5 cursor-default opacity-90"
                       disabled
                     >
                       <Check size={13} />
@@ -327,7 +330,7 @@ export const PlanNoticeModal: React.FC = () => {
                   ) : tier.id === 'enterprise' ? (
                     <button
                       type="button"
-                      className="at-btn at-btn-secondary at-btn-full w-full py-2.5 px-3 rounded-lg bg-neutral-800 hover:bg-neutral-700 active:bg-neutral-600 text-white border border-white/10 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="at-btn at-btn-secondary at-btn-full w-full py-3 px-3 rounded-lg bg-neutral-800 hover:bg-neutral-700 active:bg-neutral-600 text-white border border-white/10 font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
                       onClick={handleContactSales}
                     >
                       <Mail size={13} />
@@ -337,7 +340,7 @@ export const PlanNoticeModal: React.FC = () => {
                     <button
                       type="button"
                       disabled={isDemo || isSubscribing}
-                      className={`at-btn at-btn-full w-full py-2.5 px-3 rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-md ${
+                      className={`at-btn at-btn-full w-full py-3 px-3 rounded-lg font-bold text-sm flex items-center justify-center gap-1.5 transition-all shadow-md ${
                         isDemo
                           ? 'bg-neutral-800 text-neutral-500 border border-neutral-700 cursor-not-allowed opacity-60'
                           : 'at-btn-primary bg-accent hover:bg-accent-hover text-white border border-accent shadow-accent/25 hover:shadow-accent/40 cursor-pointer'
@@ -361,7 +364,7 @@ export const PlanNoticeModal: React.FC = () => {
                   ) : (
                     <button
                       type="button"
-                      className="at-btn at-btn-secondary at-btn-full w-full py-2.5 px-3 rounded-lg bg-neutral-800 text-neutral-500 border border-neutral-700 font-bold text-xs flex items-center justify-center cursor-default opacity-60"
+                      className="at-btn at-btn-secondary at-btn-full w-full py-3 px-3 rounded-lg bg-neutral-800 text-neutral-500 border border-neutral-700 font-bold text-sm flex items-center justify-center cursor-default opacity-60"
                       disabled
                     >
                       {tier.name} Plan
@@ -373,7 +376,7 @@ export const PlanNoticeModal: React.FC = () => {
           })}
         </div>
 
-        <div className="at-plan-modal-footer text-center text-[11px] text-neutral-400 pt-3 border-t border-white/[0.06]">
+        <div className="at-plan-modal-footer text-center text-xs text-neutral-400 pt-4 border-t border-white/[0.06]">
           <small>All plans include encryption in transit and community vulnerability advisories.</small>
         </div>
       </div>

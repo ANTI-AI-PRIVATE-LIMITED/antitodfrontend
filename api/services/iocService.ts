@@ -10,6 +10,7 @@ export interface IocStats {
     active_network_iocs: number;
     file_hashes: number;
     new_24h: number;
+    latest_ingested_at?: string | null;
 }
 
 export interface IocStatsResponse {

@@ -148,7 +148,7 @@ const parseXmlFeed = (xmlText: string, sourceName: string): ThreatNewsItem[] => 
     } catch (e) { return []; }
 };
 
-export const fetchThreatNews = async (): Promise<ThreatNewsItem[]> => {
+export const fetchThreatNews = async (options?: { throwOnAllFailed?: boolean }): Promise<ThreatNewsItem[]> => {
     // 1. Check Cache
     try {
         const cached = localStorage.getItem(CACHE_KEY);
@@ -164,6 +164,7 @@ export const fetchThreatNews = async (): Promise<ThreatNewsItem[]> => {
     }
 
     const allItems: ThreatNewsItem[] = [];
+    let succeededFeeds = 0;
 
     const promises = FEEDS.map(async (feed) => {
         // Stagger requests to be polite to the APIs
@@ -173,6 +174,7 @@ export const fetchThreatNews = async (): Promise<ThreatNewsItem[]> => {
         const items = await fetchProxyRss(feed.url, feed.name);
 
         if (items) {
+            succeededFeeds += 1;
             // Enforce consistent source name
             items.forEach(i => i.source = feed.name);
             // Limit items per feed to keep performance high
@@ -181,6 +183,10 @@ export const fetchThreatNews = async (): Promise<ThreatNewsItem[]> => {
     });
 
     await Promise.all(promises);
+
+    if (options?.throwOnAllFailed && succeededFeeds === 0) {
+        throw new Error('All threat intelligence news feeds failed to load');
+    }
     
     // Deduplicate based on Link
     const uniqueItems = new Map<string, ThreatNewsItem>();

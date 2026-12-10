@@ -78,12 +78,7 @@ export default function PlanUsageBanner({
   const plan = PLAN_TIERS[currentPlan];
   const maxHoneypots = serverUsage?.limit ?? plan.maxHoneypots;
   const maxEvents = serverEvents?.limit ?? plan.maxEventsPerMonth;
-  const honeypotUsed =
-    serverUsage && serverUsage.used > 0
-      ? serverUsage.used
-      : honeypotCount > 0
-        ? honeypotCount
-        : (serverUsage?.used ?? 0);
+  const honeypotUsed = serverUsage !== null ? serverUsage.used : honeypotCount;
 
   const eventsUsed = serverEvents?.used ?? eventCount;
   const eventsBlocked = serverEvents?.blocked ?? false;

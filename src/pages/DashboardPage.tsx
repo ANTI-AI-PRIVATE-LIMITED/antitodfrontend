@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo, useCallback } from 'react';
 
 import {
   Activity,
+  AlertTriangle,
   ArrowUpRight,
   BarChart3,
   ChevronRight,
@@ -36,6 +37,7 @@ import type {
 } from '../../types';
 
 import { dataProvider } from '../services/dataProvider';
+import type { ActivityTimelineV3Response, LogEventV2, StatsV3 } from '../../api/services';
 import { isPublicDemo } from '../utils/demoMode';
 import EmptyState from '../components/common/EmptyState';
 import PageHeader from '../components/layout/PageHeader';
@@ -72,6 +74,53 @@ function hourKey(date: Date): string {
     2,
     '0',
   )}:00`;
+}
+
+function parseUtcTimestamp(value: string | number | undefined | null): Date | null {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value === 'number') {
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  const trimmed = String(value).trim();
+  if (!trimmed) return null;
+  // ClickHouse DateTime/DateTime64 strings without timezone ("YYYY-MM-DD HH:MM:SS") are UTC.
+  const hasZone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(trimmed);
+  const normalized = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(trimmed) && !hasZone
+    ? `${trimmed.replace(' ', 'T')}Z`
+    : trimmed;
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function normalizeAsnLabel(raw?: string | number | null): string | null {
+  if (raw === undefined || raw === null) return null;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return null;
+  const lower = trimmed.toLowerCase();
+  if (lower === 'unknown' || lower === 'unknown asn' || lower === 'n/a' || trimmed === '0') {
+    return null;
+  }
+  return trimmed;
+}
+
+const FRESHNESS_STALE_MS = 48 * 60 * 60 * 1000;
+
+function computeFeedFreshness(timestamps: number[]) {
+  const valid = timestamps.filter((ts) => Number.isFinite(ts) && ts > 0);
+  if (valid.length === 0) {
+    return { new24h: 0, latestTs: null as number | null, isStale: false, label: 'No records' };
+  }
+  const now = Date.now();
+  const cutoff24h = now - 24 * 60 * 60 * 1000;
+  const new24h = valid.filter((ts) => ts >= cutoff24h).length;
+  const latestTs = Math.max(...valid);
+  const ageMs = Math.max(0, now - latestTs);
+  const isStale = ageMs > FRESHNESS_STALE_MS;
+  const label = isStale
+    ? `Stale · ${new Date(latestTs).toLocaleDateString('en-US', { month: 'short', day: '2-digit' })}`
+    : `Updated ${formatRelativeTime(new Date(latestTs).toISOString())}`;
+  return { new24h, latestTs, isStale, label };
 }
 
 function formatDateTime(value: string): string {
@@ -130,15 +179,43 @@ function eventSeverityFromScore(
     return 'critical';
   }
 
-  if (score >= 60) {
+  if (score >= 50) {
     return 'high';
   }
 
-  if (score >= 40) {
+  if (score >= 20) {
     return 'medium';
   }
 
   return 'low';
+}
+
+function eventSeverityFromEvent(
+  event: Pick<LogEventV2, 'risk_level' | 'threat' | 'severity' | 'threat_score'>,
+): SeverityBucket {
+  const raw = String(
+    event.risk_level ??
+    event.threat?.risk_level ??
+    event.severity ??
+    '',
+  )
+    .trim()
+    .toLowerCase();
+
+  if (
+    raw === 'critical' ||
+    raw === 'high' ||
+    raw === 'medium' ||
+    raw === 'low'
+  ) {
+    return raw;
+  }
+
+  return eventSeverityFromScore(
+    event.threat_score ??
+    event.threat?.threat_score ??
+    0,
+  );
 }
 
 function prettyEventType(
@@ -172,11 +249,27 @@ export default function DashboardPage({
   const [results, setResults] = useState<AnalyzedHost[]>([]);
   const [newsItems, setNewsItems] = useState<ThreatNewsItem[]>([]);
   const [cveFeedItems, setCveFeedItems] = useState<CveFeedItem[]>([]);
-  const [metrics, setMetrics] = useState<any>(null);
+  const [stats, setStats] = useState<StatsV3 | null>(null);
   const [events, setEvents] = useState<any[]>([]);
-  const [activityTimeline, setActivityTimeline] = useState<any>(null);
+  const [activityTimeline, setActivityTimeline] = useState<ActivityTimelineV3Response | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [serverHoneypotCount, setServerHoneypotCount] = useState<number | null>(null);
   const [inventoryStatus, setInventoryStatus] = useState<'loading' | 'connected' | 'empty' | 'unavailable'>('loading');
+  const [feedErrors, setFeedErrors] = useState<{
+    stats: boolean;
+    hosts: boolean;
+    news: boolean;
+    cves: boolean;
+    events: boolean;
+    timeline: boolean;
+  }>({
+    stats: false,
+    hosts: false,
+    news: false,
+    cves: false,
+    events: false,
+    timeline: false,
+  });
   const hasConnectedServers = inventoryStatus === 'connected';
 
   useEffect(() => {
@@ -189,6 +282,12 @@ export default function DashboardPage({
         const usage = billing.status === 'fulfilled' ? billing.value : null;
         const count = usage?.usage?.honeypots?.used ?? usage?.usage?.servers?.used;
         const servers = overview.status === 'fulfilled' ? overview.value?.servers : undefined;
+
+        if (typeof count === 'number') {
+          setServerHoneypotCount(count);
+        } else if (Array.isArray(servers)) {
+          setServerHoneypotCount(servers.length);
+        }
 
         if (usage?.platform || (typeof count === 'number' && count > 0) || (servers?.length ?? 0) > 0) {
           setInventoryStatus('connected');
@@ -206,21 +305,33 @@ export default function DashboardPage({
 
   const fetchDashboardData = useCallback(async (isRefresh = false) => {
     if (!isRefresh) setIsLoading(true);
+    const windowStartIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     try {
-      const [m, h, n, c, e, tl] = await Promise.all([
-        dataProvider.getDashboardMetrics(),
-        dataProvider.getHosts(),
-        dataProvider.getNews(),
-        dataProvider.getCveFeeds(),
-        dataProvider.getAttackEvents(),
-        dataProvider.getActivityTimeline({ granularity: 'hour' }),
+      const [statsRes, hostsRes, newsRes, cvesRes, eventsRes, timelineRes] = await Promise.allSettled([
+        dataProvider.getStats({ start_time: windowStartIso }, { throwOnError: true }),
+        dataProvider.getHosts({ sort_by: 'threat_score', sort_order: 'desc', limit: 100 }, { throwOnError: true }),
+        dataProvider.getNews({ throwOnError: true }),
+        dataProvider.getCveFeeds({ throwOnError: true }),
+        dataProvider.getAttackEvents({ start_time: windowStartIso }, { throwOnError: true }),
+        dataProvider.getActivityTimeline({ granularity: 'hour', start_time: windowStartIso }, { throwOnError: true }),
       ]);
-      setMetrics(m);
-      setResults(h || []);
-      setNewsItems(n || []);
-      setCveFeedItems(c || []);
-      setEvents(e || []);
-      setActivityTimeline(tl || null);
+
+      const nextErrors = {
+        stats: statsRes.status === 'rejected',
+        hosts: hostsRes.status === 'rejected',
+        news: newsRes.status === 'rejected',
+        cves: cvesRes.status === 'rejected',
+        events: eventsRes.status === 'rejected',
+        timeline: timelineRes.status === 'rejected',
+      };
+      setFeedErrors(nextErrors);
+
+      setStats(statsRes.status === 'fulfilled' ? statsRes.value : null);
+      setResults(hostsRes.status === 'fulfilled' ? hostsRes.value || [] : []);
+      setNewsItems(newsRes.status === 'fulfilled' ? newsRes.value || [] : []);
+      setCveFeedItems(cvesRes.status === 'fulfilled' ? cvesRes.value || [] : []);
+      setEvents(eventsRes.status === 'fulfilled' ? eventsRes.value || [] : []);
+      setActivityTimeline(timelineRes.status === 'fulfilled' ? timelineRes.value || null : null);
     } catch (err) {
       console.error('Failed to load dashboard data:', err);
     } finally {
@@ -232,43 +343,41 @@ export default function DashboardPage({
     void fetchDashboardData();
   }, [fetchDashboardData]);
 
-  const honeypotStats = { total_events: events.length };
   const isLoadingEvents = isLoading;
   const refresh = () => fetchDashboardData(true);
 
   const safeEvents = events ?? [];
 
   const hostMetrics = useMemo(() => {
-    const critical = results.filter(
-      (host) =>
-        host.riskLevel === 'CRITICAL',
-    ).length;
+    const riskBuckets = stats?.hosts_by_risk ?? [];
+    const hasStatsRisk = Boolean(stats && !feedErrors.stats && (riskBuckets.length > 0 || stats.total_hosts === 0));
 
-    const high = results.filter(
-      (host) =>
-        host.riskLevel === 'HIGH',
-    ).length;
+    if (hasStatsRisk && stats) {
+      const findRisk = (level: string) =>
+        riskBuckets.find((r) => String(r.risk_level || '').toLowerCase() === level)?.count ?? 0;
+      const blacklistedFallback = results.filter(
+        (host) => host.rblStatus === 'LISTED' || host.isBlacklisted,
+      ).length;
+      const countriesFallback = new Set(
+        results.map((host) => host.country).filter(Boolean),
+      ).size;
 
-    const medium = results.filter(
-      (host) =>
-        host.riskLevel === 'MEDIUM',
-    ).length;
+      return {
+        critical: findRisk('critical'),
+        high: findRisk('high'),
+        medium: findRisk('medium'),
+        low: findRisk('low'),
+        blacklisted: typeof stats.blacklisted_hosts === 'number' ? stats.blacklisted_hosts : blacklistedFallback,
+        countries: typeof stats.total_countries === 'number' ? stats.total_countries : countriesFallback,
+      };
+    }
 
-    const low = results.filter(
-      (host) =>
-        host.riskLevel === 'LOW',
-    ).length;
-
-    const blacklisted = results.filter(
-      (host) =>
-        host.rblStatus === 'LISTED',
-    ).length;
-
-    const countries = new Set(
-      results
-        .map((host) => host.country)
-        .filter(Boolean),
-    ).size;
+    const critical = results.filter((host) => host.riskLevel === 'CRITICAL').length;
+    const high = results.filter((host) => host.riskLevel === 'HIGH').length;
+    const medium = results.filter((host) => host.riskLevel === 'MEDIUM').length;
+    const low = results.filter((host) => host.riskLevel === 'LOW').length;
+    const blacklisted = results.filter((host) => host.rblStatus === 'LISTED' || host.isBlacklisted).length;
+    const countries = new Set(results.map((host) => host.country).filter(Boolean)).size;
 
     return {
       critical,
@@ -278,42 +387,17 @@ export default function DashboardPage({
       blacklisted,
       countries,
     };
-  }, [results]);
+  }, [results, stats, feedErrors.stats]);
 
   const timeline = useMemo<TimelineBucket[]>(
     () => {
-      if (activityTimeline?.buckets && activityTimeline.buckets.length > 0) {
-        return activityTimeline.buckets.map((b: any) => {
-          const timeStr = b.time ? (b.time.length > 5 ? b.time.slice(11, 16) : b.time) : '00:00';
-          return {
-            hour: timeStr,
-            critical: b.critical ?? 0,
-            high: b.high ?? (b.total_events > 0 ? b.total_events : 0),
-            medium: b.medium ?? 0,
-            low: b.low ?? 0,
-          };
-        });
-      }
+      const buckets = new Map<string, TimelineBucket>();
 
-      const buckets = new Map<
-        string,
-        TimelineBucket
-      >();
-
-      for (
-        let index = 23;
-        index >= 0;
-        index -= 1
-      ) {
+      for (let index = 23; index >= 0; index -= 1) {
         const date = new Date();
-
         date.setMinutes(0, 0, 0);
-        date.setHours(
-          date.getHours() - index,
-        );
-
+        date.setHours(date.getHours() - index);
         const key = hourKey(date);
-
         buckets.set(key, {
           hour: key,
           critical: 0,
@@ -323,40 +407,32 @@ export default function DashboardPage({
         });
       }
 
+      if (activityTimeline?.buckets && activityTimeline.buckets.length > 0) {
+        for (const b of activityTimeline.buckets) {
+          const parsed = parseUtcTimestamp(b.time);
+          if (!parsed) continue;
+          const bucket = buckets.get(hourKey(parsed));
+          if (!bucket) continue;
+          bucket.critical += Number(b.critical ?? 0);
+          bucket.high += Number(b.high ?? 0);
+          bucket.medium += Number(b.medium ?? 0);
+          bucket.low += Number(b.low ?? 0);
+        }
+        return Array.from(buckets.values());
+      }
+
       for (const event of safeEvents) {
-        const date = new Date(
-          event.timestamp,
-        );
-
-        if (
-          Number.isNaN(date.getTime())
-        ) {
-          continue;
-        }
-
-        const bucket = buckets.get(
-          hourKey(date),
-        );
-
-        if (!bucket) {
-          continue;
-        }
-
-        const severity =
-          eventSeverityFromScore(
-            event.threat_score ??
-            event.threat?.threat_score ??
-            0,
-          );
-
+        const date = parseUtcTimestamp(event.timestamp);
+        if (!date) continue;
+        const bucket = buckets.get(hourKey(date));
+        if (!bucket) continue;
+        const severity = eventSeverityFromEvent(event);
         bucket[severity] += 1;
       }
 
-      return Array.from(
-        buckets.values(),
-      );
+      return Array.from(buckets.values());
     },
-    [safeEvents],
+    [safeEvents, activityTimeline],
   );
 
   const attackGeo = useMemo(() => {
@@ -394,47 +470,57 @@ export default function DashboardPage({
       .slice(0, 6);
   }, [safeEvents, results]);
 
-  const topAsns = useMemo(() => {
-    const counts =
-      safeEvents.reduce<
-        Record<string, number>
-      >((accumulator, event) => {
-        const asn =
-          event.asn ||
-          event.asn_org ||
-          (event.asn_number
-            ? `AS${event.asn_number}`
-            : 'Unknown ASN');
+  const { topAsns, totalAsns } = useMemo(() => {
+    if (stats && !feedErrors.stats && Array.isArray(stats.top_asns) && stats.top_asns.length > 0) {
+      const ranked: Array<[string, number]> = stats.top_asns
+        .filter((item) => Boolean(normalizeAsnLabel(item.asn)))
+        .slice(0, 5)
+        .map((item) => [item.asn, item.count]);
+      return {
+        topAsns: ranked,
+        totalAsns: typeof stats.total_asns === 'number' ? stats.total_asns : ranked.length,
+      };
+    }
 
-        accumulator[asn] =
-          (accumulator[asn] ?? 0) + 1;
+    const hostAsnByIp = new Map<string, string>();
+    for (const h of results) {
+      const label = normalizeAsnLabel(h.org || h.asn);
+      if (label && h.ip) hostAsnByIp.set(h.ip, label);
+    }
 
-        return accumulator;
-      }, {});
+    const counts: Record<string, number> = {};
+    for (const event of safeEvents) {
+      const label =
+        normalizeAsnLabel(event.asn) ||
+        normalizeAsnLabel(event.asn_org) ||
+        (event.asn_number ? normalizeAsnLabel(`AS${event.asn_number}`) : null) ||
+        (event.src_ip ? hostAsnByIp.get(event.src_ip) ?? null : null);
+      if (!label) continue;
+      counts[label] = (counts[label] ?? 0) + 1;
+    }
 
-    return Object.entries(counts)
-      .sort(
-        (a, b) => b[1] - a[1],
-      )
-      .slice(0, 5);
-  }, [safeEvents]);
+    // Fall back to analyzed hosts if events had no inline ASN enrichment.
+    if (Object.keys(counts).length === 0) {
+      for (const h of results) {
+        const label = normalizeAsnLabel(h.org || h.asn);
+        if (label) counts[label] = (counts[label] ?? 0) + 1;
+      }
+    }
+
+    const allEntries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    return {
+      topAsns: allEntries.slice(0, 5),
+      totalAsns: allEntries.length,
+    };
+  }, [safeEvents, results, stats, feedErrors.stats]);
 
   const recentCritical = useMemo(() => {
     return [...safeEvents]
-      .filter(
-        (event) =>
-          (event.threat_score ??
-            event.threat?.threat_score ??
-            0) >= 80,
-      )
+      .filter((event) => eventSeverityFromEvent(event) === 'critical')
       .sort(
         (a, b) =>
-          new Date(
-            b.timestamp,
-          ).getTime() -
-          new Date(
-            a.timestamp,
-          ).getTime(),
+          (parseUtcTimestamp(b.timestamp)?.getTime() ?? 0) -
+          (parseUtcTimestamp(a.timestamp)?.getTime() ?? 0),
       )
       .slice(0, 5);
   }, [safeEvents]);
@@ -443,12 +529,8 @@ export default function DashboardPage({
     return [...safeEvents]
       .sort(
         (a, b) =>
-          new Date(
-            b.timestamp,
-          ).getTime() -
-          new Date(
-            a.timestamp,
-          ).getTime(),
+          (parseUtcTimestamp(b.timestamp)?.getTime() ?? 0) -
+          (parseUtcTimestamp(a.timestamp)?.getTime() ?? 0),
       )
       .slice(0, 7);
   }, [safeEvents]);
@@ -469,15 +551,54 @@ export default function DashboardPage({
       .slice(0, 5);
   }, [results]);
 
-  const intelCount =
-    newsItems.length +
-    cveFeedItems.length;
+  const newsFreshness = useMemo(
+    () =>
+      computeFeedFreshness(
+        newsItems.map((n) => n.timestamp || parseUtcTimestamp(n.published || n.date)?.getTime() || 0),
+      ),
+    [newsItems],
+  );
+
+  const cveFreshness = useMemo(
+    () =>
+      computeFeedFreshness(
+        cveFeedItems.map((c) => parseUtcTimestamp(c.pubDate)?.getTime() || 0),
+      ),
+    [cveFeedItems],
+  );
+
+  const intelCount = newsItems.length + cveFeedItems.length;
+  const intelNew24h = newsFreshness.new24h + cveFreshness.new24h;
+  const intelIsStale =
+    (newsFreshness.latestTs !== null && newsFreshness.isStale) ||
+    (cveFreshness.latestTs !== null && cveFreshness.isStale);
 
   const totalEvents =
-    honeypotStats?.total_events ??
-    safeEvents.length;
+    stats && !feedErrors.stats
+      ? stats.total_events
+      : activityTimeline && !feedErrors.timeline && activityTimeline.total_events > 0
+        ? activityTimeline.total_events
+        : safeEvents.length;
 
-  const totalHosts = results.length;
+  const totalHosts =
+    stats && !feedErrors.stats
+      ? stats.total_hosts
+      : results.length;
+
+  const hostsDataUnavailable = feedErrors.hosts && feedErrors.stats;
+  const eventsDataUnavailable = feedErrors.events && feedErrors.stats;
+  const timelineDataUnavailable = feedErrors.timeline && feedErrors.events;
+
+  const failedFeedLabels = useMemo(() => {
+    const labels: string[] = [];
+    if (feedErrors.stats) labels.push('Statistics');
+    if (feedErrors.hosts) labels.push('Host analysis');
+    if (feedErrors.events) labels.push('Telemetry events');
+    if (feedErrors.timeline) labels.push('Activity timeline');
+    if (feedErrors.news) labels.push('Threat news');
+    if (feedErrors.cves) labels.push('CVE feeds');
+    return labels;
+  }, [feedErrors]);
 
   const totalHighValue =
     hostMetrics.critical +
@@ -506,13 +627,15 @@ export default function DashboardPage({
     100,
   );
 
-  const lowPct = Math.max(
-    0,
-    100 -
-    criticalPct -
-    highPct -
-    mediumPct,
-  );
+  const lowPct = totalHosts === 0
+    ? 0
+    : Math.max(
+        0,
+        100 -
+        criticalPct -
+        highPct -
+        mediumPct,
+      );
 
   const severityCounts = [
     {
@@ -542,24 +665,26 @@ export default function DashboardPage({
   ];
 
   const distinctDataSources =
-    new Set(
-      results
-        .map(
-          (host) =>
-            host.org || host.asn,
-        )
-        .filter(Boolean),
-    ).size;
+    stats && !feedErrors.stats && typeof stats.total_data_sources === 'number'
+      ? stats.total_data_sources
+      : new Set(
+          results
+            .map((host) => host.org || host.asn)
+            .filter(Boolean),
+        ).size;
 
   const deployedHoneypotCount = useMemo(() => {
     const list = new Set(safeEvents.map((e) => e.honeypot).filter(Boolean));
     if (isPublicDemo()) {
       return Math.max(list.size, 2);
     }
-    return list.size > 0 ? list.size : results.length;
-  }, [safeEvents, results]);
+    if (typeof serverHoneypotCount === 'number') {
+      return serverHoneypotCount;
+    }
+    return list.size;
+  }, [safeEvents, serverHoneypotCount]);
 
-  const noHoneypotData = !isPublicDemo() && !hasConnectedServers && deployedHoneypotCount === 0;
+  const noHoneypotData = !isPublicDemo() && !hasConnectedServers && deployedHoneypotCount === 0 && !hostsDataUnavailable && !eventsDataUnavailable;
   const showHoneypotSkeleton = noHoneypotData && (isLoading || inventoryStatus === 'loading');
   const showHoneypotOnboarding = noHoneypotData && !showHoneypotSkeleton && inventoryStatus === 'empty';
 
@@ -622,6 +747,36 @@ export default function DashboardPage({
             onNavigateToBilling={() => onNavigate('billing')}
           />
 
+          {failedFeedLabels.length > 0 && (
+            <div
+              role="alert"
+              className="at-saas-panel mb-5 flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+              style={{
+                borderColor: 'rgba(239, 68, 68, 0.35)',
+                background: 'rgba(239, 68, 68, 0.08)',
+              }}
+            >
+              <div className="flex items-center gap-2.5 text-sm">
+                <AlertTriangle size={16} className="shrink-0 text-red-400" />
+                <div>
+                  <strong className="text-red-200">Partial telemetry failure: </strong>
+                  <span className="text-neutral-300">
+                    Unable to load {failedFeedLabels.join(', ')}. Showing available feeds only.
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="at-btn at-btn-secondary at-btn-sm"
+                onClick={() => void refresh()}
+                disabled={isLoadingEvents}
+              >
+                <RefreshCw size={12} className={isLoadingEvents ? 'at-spin' : ''} />
+                Retry
+              </button>
+            </div>
+          )}
+
           {showHoneypotSkeleton && (
             <div role="status" className="mb-5 rounded-lg border border-neutral-800 bg-neutral-900/60 p-6">
               <span className="sr-only">Loading honeypot status</span>
@@ -663,14 +818,16 @@ export default function DashboardPage({
               </div>
 
               <strong>
-                {numberFormatter.format(
-                  hostMetrics.critical,
-                )}
+                {hostsDataUnavailable
+                  ? '—'
+                  : numberFormatter.format(hostMetrics.critical)}
               </strong>
 
               <div className="at-overview-bottomline">
                 <span>
-                  {criticalPct}% of analyzed hosts
+                  {hostsDataUnavailable
+                    ? 'Host data unavailable'
+                    : `${criticalPct}% of analyzed hosts`}
                 </span>
                 <ChevronRight size={13} />
               </div>
@@ -693,14 +850,16 @@ export default function DashboardPage({
               </div>
 
               <strong>
-                {numberFormatter.format(
-                  totalEvents,
-                )}
+                {eventsDataUnavailable
+                  ? '—'
+                  : numberFormatter.format(totalEvents)}
               </strong>
 
               <div className="at-overview-bottomline">
                 <span>
-                  Observed in active window
+                  {eventsDataUnavailable
+                    ? 'Telemetry feed unavailable'
+                    : 'Last 24 hours'}
                 </span>
                 <ChevronRight size={13} />
               </div>
@@ -721,14 +880,16 @@ export default function DashboardPage({
               </div>
 
               <strong>
-                {numberFormatter.format(
-                  hostMetrics.blacklisted,
-                )}
+                {hostsDataUnavailable
+                  ? '—'
+                  : numberFormatter.format(hostMetrics.blacklisted)}
               </strong>
 
               <div className="at-overview-bottomline">
                 <span>
-                  Current blocklist matches
+                  {hostsDataUnavailable
+                    ? 'Host data unavailable'
+                    : 'Current blocklist matches'}
                 </span>
                 <ChevronRight size={13} />
               </div>
@@ -749,15 +910,16 @@ export default function DashboardPage({
               </div>
 
               <strong>
-                {numberFormatter.format(
-                  intelCount,
-                )}
+                {feedErrors.news && feedErrors.cves
+                  ? '—'
+                  : numberFormatter.format(intelCount)}
               </strong>
 
               <div className="at-overview-bottomline">
                 <span>
-                  {newsItems.length} news ·{' '}
-                  {cveFeedItems.length} CVE
+                  {feedErrors.news && feedErrors.cves
+                    ? 'Intel feeds unavailable'
+                    : `${intelNew24h} new (24h) · ${newsItems.length} news · ${cveFeedItems.length} CVE${intelIsStale ? ' · Stale' : ''}`}
                 </span>
                 <ChevronRight size={13} />
               </div>
@@ -807,9 +969,9 @@ export default function DashboardPage({
 
                   <div>
                     <strong>
-                      {numberFormatter.format(
-                        totalHighValue,
-                      )}
+                      {hostsDataUnavailable
+                        ? '—'
+                        : numberFormatter.format(totalHighValue)}
                     </strong>
 
                     <span>
@@ -873,9 +1035,9 @@ export default function DashboardPage({
                         </span>
 
                         <strong>
-                          {numberFormatter.format(
-                            item.value,
-                          )}
+                          {hostsDataUnavailable
+                            ? '—'
+                            : numberFormatter.format(item.value)}
                         </strong>
                       </button>
                     ),
@@ -889,9 +1051,9 @@ export default function DashboardPage({
                     Observed countries
                   </span>
                   <strong>
-                    {numberFormatter.format(
-                      hostMetrics.countries,
-                    )}
+                    {hostsDataUnavailable
+                      ? '—'
+                      : numberFormatter.format(hostMetrics.countries)}
                   </strong>
                 </div>
 
@@ -900,9 +1062,9 @@ export default function DashboardPage({
                     Active events
                   </span>
                   <strong>
-                    {numberFormatter.format(
-                      totalEvents,
-                    )}
+                    {eventsDataUnavailable
+                      ? '—'
+                      : numberFormatter.format(totalEvents)}
                   </strong>
                 </div>
 
@@ -911,9 +1073,9 @@ export default function DashboardPage({
                     Blocklist matches
                   </span>
                   <strong>
-                    {numberFormatter.format(
-                      hostMetrics.blacklisted,
-                    )}
+                    {hostsDataUnavailable
+                      ? '—'
+                      : numberFormatter.format(hostMetrics.blacklisted)}
                   </strong>
                 </div>
 
@@ -922,9 +1084,9 @@ export default function DashboardPage({
                     Data sources
                   </span>
                   <strong>
-                    {numberFormatter.format(
-                      distinctDataSources,
-                    )}
+                    {hostsDataUnavailable
+                      ? '—'
+                      : numberFormatter.format(distinctDataSources)}
                   </strong>
                 </div>
               </div>
@@ -970,9 +1132,9 @@ export default function DashboardPage({
                   </span>
 
                   <b>
-                    {numberFormatter.format(
-                      totalHosts,
-                    )}
+                    {hostsDataUnavailable
+                      ? '—'
+                      : numberFormatter.format(totalHosts)}
                   </b>
                 </button>
 
@@ -994,14 +1156,14 @@ export default function DashboardPage({
                     </strong>
 
                     <small>
-                      Honeypot events received
+                      Honeypot events (24h)
                     </small>
                   </span>
 
                   <b>
-                    {numberFormatter.format(
-                      totalEvents,
-                    )}
+                    {eventsDataUnavailable
+                      ? '—'
+                      : numberFormatter.format(totalEvents)}
                   </b>
                 </button>
 
@@ -1026,9 +1188,9 @@ export default function DashboardPage({
                   </span>
 
                   <b>
-                    {numberFormatter.format(
-                      hostMetrics.blacklisted,
-                    )}
+                    {hostsDataUnavailable
+                      ? '—'
+                      : numberFormatter.format(hostMetrics.blacklisted)}
                   </b>
                 </button>
 
@@ -1048,14 +1210,14 @@ export default function DashboardPage({
                     </strong>
 
                     <small>
-                      News + CVE sources
+                      News + CVE ({intelNew24h} new in 24h)
                     </small>
                   </span>
 
                   <b>
-                    {numberFormatter.format(
-                      intelCount,
-                    )}
+                    {feedErrors.news && feedErrors.cves
+                      ? '—'
+                      : numberFormatter.format(intelCount)}
                   </b>
                 </button>
               </div>
@@ -1108,7 +1270,20 @@ export default function DashboardPage({
               </div>
 
               <div className="at-chart-wrap at-chart-wrap-large">
-                {totalEvents === 0 && !isPublicDemo() && (isLoading || inventoryStatus === 'loading') ? (
+                {timelineDataUnavailable ? (
+                  <div className="at-dashboard-chart-empty" style={{ minHeight: '260px' }}>
+                    <AlertTriangle size={28} className="text-red-400" />
+                    <strong>Unable to load threat timeline</strong>
+                    <span>The timeline API failed to respond. Retry to load hourly severity activity.</span>
+                    <button
+                      type="button"
+                      className="at-btn at-btn-secondary at-btn-sm mt-2"
+                      onClick={() => void refresh()}
+                    >
+                      Retry
+                    </button>
+                  </div>
+                ) : totalEvents === 0 && !isPublicDemo() && (isLoading || inventoryStatus === 'loading') ? (
                   <div role="status" className="flex min-h-[260px] items-end gap-3 px-6 py-5">
                     <span className="sr-only">Loading honeypot activity</span>
                     {[24, 42, 34, 65, 48, 76, 56, 84].map(height => (
@@ -1245,13 +1420,53 @@ export default function DashboardPage({
                       >
                         <stop
                           offset="0%"
-                          stopColor="#f59e0b"
+                          stopColor="#f97316"
                           stopOpacity={0.14}
                         />
 
                         <stop
                           offset="100%"
-                          stopColor="#f59e0b"
+                          stopColor="#f97316"
+                          stopOpacity={0}
+                        />
+                      </linearGradient>
+
+                      <linearGradient
+                        id="atMediumFill"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                      >
+                        <stop
+                          offset="0%"
+                          stopColor="#a97816"
+                          stopOpacity={0.12}
+                        />
+
+                        <stop
+                          offset="100%"
+                          stopColor="#a97816"
+                          stopOpacity={0}
+                        />
+                      </linearGradient>
+
+                      <linearGradient
+                        id="atLowFill"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                      >
+                        <stop
+                          offset="0%"
+                          stopColor="#6e6e6e"
+                          stopOpacity={0.1}
+                        />
+
+                        <stop
+                          offset="100%"
+                          stopColor="#6e6e6e"
                           stopOpacity={0}
                         />
                       </linearGradient>
@@ -1306,37 +1521,37 @@ export default function DashboardPage({
                     <Area
                       type="monotone"
                       dataKey="low"
-                      stackId="1"
-                      stroke="#4b5563"
-                      fill="transparent"
-                      strokeWidth={1.1}
-                    />
-
-                    <Area
-                      type="monotone"
-                      dataKey="medium"
-                      stackId="1"
-                      stroke="#a97816"
-                      fill="transparent"
+                      name="Low"
+                      stroke="#6e6e6e"
+                      fill="url(#atLowFill)"
                       strokeWidth={1.2}
                     />
 
                     <Area
                       type="monotone"
+                      dataKey="medium"
+                      name="Medium"
+                      stroke="#a97816"
+                      fill="url(#atMediumFill)"
+                      strokeWidth={1.3}
+                    />
+
+                    <Area
+                      type="monotone"
                       dataKey="high"
-                      stackId="1"
-                      stroke="#f59e0b"
+                      name="High"
+                      stroke="#f97316"
                       fill="url(#atHighFill)"
-                      strokeWidth={1.35}
+                      strokeWidth={1.4}
                     />
 
                     <Area
                       type="monotone"
                       dataKey="critical"
-                      stackId="1"
+                      name="Critical"
                       stroke="#ef4444"
                       fill="url(#atCriticalFill)"
-                      strokeWidth={1.5}
+                      strokeWidth={1.6}
                     />
                   </AreaChart>
                   </ResponsiveContainer>
@@ -1386,10 +1601,7 @@ export default function DashboardPage({
                         ?.threat_score ??
                       0;
 
-                    const severity =
-                      eventSeverityFromScore(
-                        score,
-                      );
+                    const severity = eventSeverityFromEvent(event);
 
                     return (
                       <button
@@ -1444,17 +1656,27 @@ export default function DashboardPage({
                   recentHoneypot.length ===
                   0 && (
                     <div className="at-dashboard-inline-empty at-dashboard-inline-empty-large">
-                      <Activity size={18} />
+                      {feedErrors.events ? (
+                        <>
+                          <AlertTriangle size={18} className="text-red-400" />
+                          <strong>Unable to load live telemetry</strong>
+                          <span>Telemetry events endpoint failed to respond.</span>
+                        </>
+                      ) : (
+                        <>
+                          <Activity size={18} />
 
-                      <strong>
-                        No events in the current
-                        window
-                      </strong>
+                          <strong>
+                            No events in the current
+                            window
+                          </strong>
 
-                      <span>
-                        Telemetry will appear here as
-                        events arrive.
-                      </span>
+                          <span>
+                            Telemetry will appear here as
+                            events arrive.
+                          </span>
+                        </>
+                      )}
                     </div>
                   )}
               </div>
@@ -1538,17 +1760,27 @@ export default function DashboardPage({
                 {priorityHosts.length ===
                   0 && (
                     <div className="at-dashboard-inline-empty">
-                      <ShieldCheck size={18} />
+                      {feedErrors.hosts ? (
+                        <>
+                          <AlertTriangle size={18} className="text-red-400" />
+                          <strong>Unable to load host analysis</strong>
+                          <span>Host scoring endpoint failed to respond.</span>
+                        </>
+                      ) : (
+                        <>
+                          <ShieldCheck size={18} />
 
-                      <strong>
-                        No high-priority hosts
-                      </strong>
+                          <strong>
+                            No high-priority hosts
+                          </strong>
 
-                      <span>
-                        The current analysis dataset
-                        contains no critical or high-risk
-                        hosts.
-                      </span>
+                          <span>
+                            The current analysis dataset
+                            contains no critical or high-risk
+                            hosts.
+                          </span>
+                        </>
+                      )}
                     </div>
                   )}
               </div>
@@ -1631,16 +1863,26 @@ export default function DashboardPage({
                 {attackGeo.length ===
                   0 && (
                     <div className="at-dashboard-inline-empty">
-                      <Globe2 size={18} />
+                      {feedErrors.events && feedErrors.hosts ? (
+                        <>
+                          <AlertTriangle size={18} className="text-red-400" />
+                          <strong>Unable to load origin data</strong>
+                          <span>Source geo telemetry could not be retrieved.</span>
+                        </>
+                      ) : (
+                        <>
+                          <Globe2 size={18} />
 
-                      <strong>
-                        No origin data
-                      </strong>
+                          <strong>
+                            No origin data
+                          </strong>
 
-                      <span>
-                        Source geography will populate as
-                        events are enriched.
-                      </span>
+                          <span>
+                            Source geography will populate as
+                            events are enriched.
+                          </span>
+                        </>
+                      )}
                     </div>
                   )}
               </div>
@@ -1726,10 +1968,7 @@ export default function DashboardPage({
                             ?.threat_score ??
                           0;
 
-                        const severity =
-                          eventSeverityFromScore(
-                            score,
-                          );
+                        const severity = eventSeverityFromEvent(event);
 
                         return (
                           <tr
@@ -1798,16 +2037,26 @@ export default function DashboardPage({
               </div>
             ) : (
               <div className="at-dashboard-table-empty at-dashboard-table-empty-large">
-                <Activity size={20} />
+                {feedErrors.events ? (
+                  <>
+                    <AlertTriangle size={20} className="text-red-400" />
+                    <strong>Unable to load telemetry logs</strong>
+                    <span>Failed to fetch recent events from the backend. Retry to refresh.</span>
+                  </>
+                ) : (
+                  <>
+                    <Activity size={20} />
 
-                <strong>
-                  No recent telemetry
-                </strong>
+                    <strong>
+                      No recent telemetry
+                    </strong>
 
-                <span>
-                  Event records will appear here as
-                  honeypot activity is collected.
-                </span>
+                    <span>
+                      Event records will appear here as
+                      honeypot activity is collected.
+                    </span>
+                  </>
+                )}
               </div>
             )}
           </section>
@@ -1834,13 +2083,15 @@ export default function DashboardPage({
                 </small>
 
                 <strong>
-                  {numberFormatter.format(
-                    newsItems.length,
-                  )}
+                  {feedErrors.news
+                    ? '—'
+                    : numberFormatter.format(newsItems.length)}
                 </strong>
 
                 <em>
-                  News records available
+                  {feedErrors.news
+                    ? 'News feed unavailable'
+                    : `${newsFreshness.new24h} new (24h) · ${newsFreshness.label}`}
                 </em>
               </span>
 
@@ -1864,13 +2115,15 @@ export default function DashboardPage({
                 </small>
 
                 <strong>
-                  {numberFormatter.format(
-                    cveFeedItems.length,
-                  )}
+                  {feedErrors.cves
+                    ? '—'
+                    : numberFormatter.format(cveFeedItems.length)}
                 </strong>
 
                 <em>
-                  CVE intelligence records
+                  {feedErrors.cves
+                    ? 'CVE feed unavailable'
+                    : `${cveFreshness.new24h} new (24h) · ${cveFreshness.label}`}
                 </em>
               </span>
 
@@ -1894,13 +2147,15 @@ export default function DashboardPage({
                 </small>
 
                 <strong>
-                  {numberFormatter.format(
-                    topAsns.length,
-                  )}
+                  {hostsDataUnavailable && eventsDataUnavailable
+                    ? '—'
+                    : numberFormatter.format(totalAsns)}
                 </strong>
 
                 <em>
-                  Observed source ASN groups
+                  {topAsns.length > 0
+                    ? `Top ASNs: ${topAsns.slice(0, 2).map(([asn]) => asn).join(', ')}`
+                    : 'Observed source ASN groups'}
                 </em>
               </span>
 
@@ -1924,13 +2179,15 @@ export default function DashboardPage({
                 </small>
 
                 <strong>
-                  {numberFormatter.format(
-                    totalHosts,
-                  )}
+                  {hostsDataUnavailable
+                    ? '—'
+                    : numberFormatter.format(totalHosts)}
                 </strong>
 
                 <em>
-                  Analyzed hosts in workspace
+                  {hostsDataUnavailable
+                    ? 'Host data unavailable'
+                    : 'Analyzed hosts in workspace'}
                 </em>
               </span>
 

@@ -125,14 +125,20 @@ export const parseNvdCve = async (file: File): Promise<CveEntry[]> => {
     });
 };
 
-export const fetchCveUpdates = async (lastUpdate?: Date): Promise<CveEntry[]> => {
+export const fetchCveUpdates = async (
+    lastUpdate?: Date,
+    options?: { throwOnAllFailed?: boolean }
+): Promise<CveEntry[]> => {
     const cves: CveEntry[] = [];
     const seenIds = new Set<string>();
+    let kevSucceeded = false;
+    let nvdSucceeded = false;
 
     // 1. Fetch CISA KEV
     try {
         const kevData = await fetchJsonWithProxy(CISA_KEV_GITHUB_MAIN);
         if (kevData && kevData.vulnerabilities) {
+            kevSucceeded = true;
             kevData.vulnerabilities.forEach((vuln: any) => {
                 if (lastUpdate && new Date(vuln.dateAdded) <= lastUpdate) {
                     return;
@@ -196,6 +202,7 @@ export const fetchCveUpdates = async (lastUpdate?: Date): Promise<CveEntry[]> =>
         ]);
 
         if (nvdData && nvdData.vulnerabilities) {
+            nvdSucceeded = true;
             for (const item of nvdData.vulnerabilities) {
                 const entry = transformNvdCve(item);
                 if (!seenIds.has(entry.id)) {
@@ -206,6 +213,10 @@ export const fetchCveUpdates = async (lastUpdate?: Date): Promise<CveEntry[]> =>
         }
     } catch (e) {
         console.warn("Failed to fetch NVD data", e);
+    }
+
+    if (options?.throwOnAllFailed && !kevSucceeded && !nvdSucceeded) {
+        throw new Error('Failed to load CVE intelligence feeds');
     }
 
     return cves;

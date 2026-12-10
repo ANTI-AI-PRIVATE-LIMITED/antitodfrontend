@@ -678,7 +678,7 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                 )}
 
                 {activeTab === 'VULN' && (
-                    <div className="absolute inset-4 z-20 bg-[#111]/80 backdrop-blur-md border border-[#222] rounded-xl p-8 animate-fade-in flex flex-col gap-6">
+                    <div className="absolute inset-4 z-20 bg-[#111]/80 backdrop-blur-md border border-[#222] rounded-xl p-8 animate-fade-in flex flex-col gap-6 overflow-y-auto custom-scrollbar">
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 shrink-0">
                             <div className="bg-[#111]/60 border border-red-500/30 rounded-lg p-4 flex items-center gap-4 hover:bg-red-900/10 transition-colors">
                                 <div className="p-3 bg-red-900/20 rounded-full border border-red-500/30 text-red-500 animate-pulse"><Flame size={24}/></div>
@@ -753,7 +753,7 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                              </div>
                         </div>
 
-                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 flex-1 min-h-0">
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 flex-1 min-h-[360px]">
                             <div className="col-span-1 space-y-6">
                                 <div className="bg-[#111] border border-[#222] p-6 rounded-lg h-full flex flex-col">
                                     <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2"><BarChart3 className="text-red-400"/> SEVERITY DISTRIBUTION</h3>
@@ -814,7 +814,7 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                 )}
 
                 {activeTab === 'IOC' && (
-                    <div className="absolute inset-4 z-20 bg-[#111]/80 backdrop-blur-md border border-[#222] rounded-xl p-8 animate-fade-in flex flex-col gap-6">
+                    <div className="absolute inset-4 z-20 bg-[#111]/80 backdrop-blur-md border border-[#222] rounded-xl p-8 animate-fade-in flex flex-col gap-6 overflow-y-auto custom-scrollbar">
                         <div className="flex justify-between items-center mb-2">
                             <h3 className="text-2xl font-bold text-white flex items-center gap-2 font-cyber"><Database className="text-accent"/> INDICATOR ANALYTICS</h3>
                             <div className="text-xs font-mono text-[#888] animate-pulse flex items-center gap-2">

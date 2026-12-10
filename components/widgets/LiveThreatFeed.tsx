@@ -99,7 +99,6 @@ export const LiveThreatFeed: React.FC<LiveThreatFeedProps> = React.memo(({
     const [isPaused, setIsPaused] = useState(false);
     const scrollRef = useRef<HTMLDivElement>(null);
     const queueIndexRef = useRef(0);
-    const cycleCounterRef = useRef(0);
 
     // 1. Unify real customer honeypot telemetry + external intel, newest first
     const fullQueue = useMemo(() => {
@@ -115,7 +114,7 @@ export const LiveThreatFeed: React.FC<LiveThreatFeedProps> = React.memo(({
             if (ev.command) parts.push(`cmd=${String(ev.command).slice(0, 48)}`);
             items.push({
                 id: `hp-${ev.event_id || ev.id || i}`,
-                streamKey: `hp-${ev.event_id || ev.id || i}`,
+                streamKey: `hp-${ev.event_id || ev.id || i}-${i}`,
                 type: 'HONEYPOT',
                 title: `${prettyEventType(ev.event_type)} · ${ev.src_ip || 'Unknown IP'}`,
                 subtitle: parts.join(' · ') || 'Sensor telemetry event',
@@ -172,7 +171,7 @@ export const LiveThreatFeed: React.FC<LiveThreatFeedProps> = React.memo(({
         return items.sort((a, b) => b.timestamp - a.timestamp);
     }, [honeypotEvents, ransomwarePosts, threatFoxItems, cveItems]);
 
-    // 2. Sync stream cleanly whenever fullQueue updates; cycle smoothly without timer thrash (W-09)
+    // 2. Sync stream cleanly via a strictly newest-first sliding window (W-01) with stable interval deps (W-09)
     useEffect(() => {
         if (fullQueue.length === 0) {
             setStream([]);
@@ -180,25 +179,17 @@ export const LiveThreatFeed: React.FC<LiveThreatFeedProps> = React.memo(({
             return;
         }
 
-        const initialSlice = fullQueue.slice(0, 12);
-        setStream(initialSlice);
-        queueIndexRef.current = Math.min(12, fullQueue.length);
+        queueIndexRef.current = 0;
+        setStream(fullQueue.slice(0, 12));
 
         if (isPaused || fullQueue.length <= 12) return;
 
+        const maxStart = fullQueue.length - 12;
         const interval = setInterval(() => {
             if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-            if (queueIndexRef.current >= fullQueue.length) {
-                queueIndexRef.current = 0;
-            }
-            const nextItem = fullQueue[queueIndexRef.current];
-            queueIndexRef.current += 1;
-            cycleCounterRef.current += 1;
-            if (!nextItem) return;
-            setStream((prev) => [
-                { ...nextItem, streamKey: `${nextItem.id}-${cycleCounterRef.current}` },
-                ...prev,
-            ].slice(0, 40));
+            const nextOffset = queueIndexRef.current >= maxStart ? 0 : queueIndexRef.current + 1;
+            queueIndexRef.current = nextOffset;
+            setStream(fullQueue.slice(nextOffset, nextOffset + 12));
         }, 3000);
 
         return () => clearInterval(interval);

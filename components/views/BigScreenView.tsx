@@ -321,7 +321,7 @@ const IocStatTile = React.memo(({
                 <div>
                     <div className="text-[10px] font-bold text-[#888] uppercase tracking-widest mb-1">Total Indicators</div>
                     <div className="text-2xl font-semibold text-[#d7d9de]">{total.toLocaleString()}</div>
-                    {emptyFeedsCount > 0 && !isPublicDemo() && (
+                    {emptyFeedsCount > 0 && (
                         <div className="text-[9px] font-mono text-amber-400 mt-0.5">
                             {emptyFeedsCount} feed{emptyFeedsCount > 1 ? 's' : ''} empty or unavailable
                         </div>
@@ -339,14 +339,13 @@ const IocStatTile = React.memo(({
                         {counts.map((c, i) => (
                             <div key={i} className="bg-[#111]/40 border border-[#222] p-2 rounded flex flex-col justify-center">
                                 <div className="text-[9px] text-[#888] uppercase font-bold truncate" title={c.label}>{c.label}</div>
-                                <div className={`text-sm font-mono font-bold ${
-                                    c.value === 0 && !isPublicDemo() ? 'text-amber-400/80' :
+                                <div className={`text-sm font-mono font-bold ${c.value === 0 ? 'text-amber-400/80' :
                                     c.tone === 'danger' ? 'text-[#e56d72]' :
-                                    c.tone === 'warning' ? 'text-[#d49b45]' :
-                                    c.tone === 'success' ? 'text-[#7ebc8a]' :
-                                    'text-[#e4e4e7]'
-                                }`}>
-                                    {c.value === 0 && !isPublicDemo() ? '0 (Offline)' : c.value.toLocaleString()}
+                                        c.tone === 'warning' ? 'text-[#d49b45]' :
+                                            c.tone === 'success' ? 'text-[#7ebc8a]' :
+                                                'text-[#e4e4e7]'
+                                    }`}>
+                                    {c.value === 0 ? '0 (Offline)' : c.value.toLocaleString()}
                                 </div>
                             </div>
                         ))}
@@ -414,8 +413,10 @@ const VulnAnalyticsTile = React.memo(({
             <h3 className="font-bold text-white flex items-center gap-2 font-cyber tracking-wider text-xs">
                 <Target size={14} className="text-[#9da3ac]" /> VULNERABILITY ANALYTICS
             </h3>
-            {totalCves === 0 && !isPublicDemo() && (
-                <span className="text-[9px] font-mono text-amber-400">Feed empty</span>
+            {(totalCves === 0 || zdiCount === 0) && (
+                <span className="text-[9px] font-mono text-amber-400">
+                    {totalCves === 0 ? 'Feed empty' : 'ZDI offline'}
+                </span>
             )}
         </div>
         <div className="flex-1 p-4 flex flex-col gap-3 overflow-hidden">
@@ -425,7 +426,9 @@ const VulnAnalyticsTile = React.memo(({
                         <div className="text-[9px] text-red-300 font-bold uppercase">CISA KEV</div>
                         <ShieldAlert size={12} className="text-red-400" />
                     </div>
-                    <div className="text-2xl font-bold text-white z-10">{cisaCount}</div>
+                    <div className={`text-2xl font-bold z-10 ${cisaCount === 0 ? 'text-amber-400/80 text-base font-mono' : 'text-white'}`}>
+                        {cisaCount === 0 ? '0 (Offline)' : cisaCount}
+                    </div>
                     <div className="absolute right-0 bottom-0 opacity-10 group-hover:opacity-20 transition-opacity">
                         <ShieldAlert size={48} className="text-red-500" />
                     </div>
@@ -436,7 +439,9 @@ const VulnAnalyticsTile = React.memo(({
                         <div className="text-[9px] text-neutral-300 font-bold uppercase">ZDI Upcoming</div>
                         <Bug size={12} className="text-neutral-400" />
                     </div>
-                    <div className="text-2xl font-bold text-white z-10">{zdiCount}</div>
+                    <div className={`text-2xl font-bold z-10 ${zdiCount === 0 ? 'text-amber-400/80 text-base font-mono' : 'text-white'}`}>
+                        {zdiCount === 0 ? '0 (Offline)' : zdiCount}
+                    </div>
                     <div className="absolute right-0 bottom-0 opacity-10 group-hover:opacity-20 transition-opacity">
                         <Bug size={48} className="text-neutral-500" />
                     </div>
@@ -746,6 +751,16 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
         ransomwareGroups.length || new Set(ransomwarePosts.map((p) => p.group_name).filter(Boolean)).size;
     const ransomVictims = ransomwarePosts.length;
 
+    const sortedLiveEvents = useMemo(
+        () =>
+            [...liveEvents].sort((a, b) => {
+                const ta = new Date(a.timestamp || 0).getTime();
+                const tb = new Date(b.timestamp || 0).getTime();
+                return (Number.isNaN(tb) ? 0 : tb) - (Number.isNaN(ta) ? 0 : ta);
+            }),
+        [liveEvents],
+    );
+
     const mapErrorMsg = telemetryErrors.threatMap && telemetryErrors.events
         ? 'Failed to load threat map and honeypot events.'
         : null;
@@ -783,11 +798,10 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                         <button
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id as SocTab)}
-                            className={`px-3 py-1.5 rounded flex items-center gap-2 text-xs font-bold transition-all ${
-                                activeTab === tab.id
-                                    ? 'bg-accent text-white shadow-[0_6px_18px_rgb(var(--theme-accent-rgb,214_40_40)/0.20)]'
-                                    : 'text-[#777e87] hover:text-[#e5e7eb] hover:bg-[#171a20]'
-                            }`}
+                            className={`px-3 py-1.5 rounded flex items-center gap-2 text-xs font-bold transition-all ${activeTab === tab.id
+                                ? 'bg-accent text-white shadow-[0_6px_18px_rgb(var(--theme-accent-rgb,214_40_40)/0.20)]'
+                                : 'text-[#777e87] hover:text-[#e5e7eb] hover:bg-[#171a20]'
+                                }`}
                         >
                             <tab.icon size={14} /> {tab.label}
                         </button>
@@ -942,8 +956,8 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                                     <Activity className="text-white" size={20} /> Recent Honeypot Operations
                                 </h3>
                                 <div className="space-y-2.5 overflow-y-auto custom-scrollbar flex-1">
-                                    {liveEvents.length > 0 ? (
-                                        liveEvents.slice(0, 10).map((ev, i) => {
+                                    {sortedLiveEvents.length > 0 ? (
+                                        sortedLiveEvents.slice(0, 10).map((ev, i) => {
                                             const score = ev.threat_score ?? ev.threat?.threat_score ?? 0;
                                             const sev = String(ev.risk_level ?? ev.threat?.risk_level ?? ev.severity ?? (score >= 80 ? 'critical' : score >= 50 ? 'high' : 'low')).toUpperCase();
                                             return (

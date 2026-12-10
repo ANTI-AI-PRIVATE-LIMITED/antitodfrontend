@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { normalizeCountryCode, resolveCountryCoords } from '../utils/geoCountries';
+import { normalizeCountryCode, projectLonLatToPercent, resolveCountryCoords, resolveCountryPlotPosition } from '../utils/geoCountries';
 import { classifyIntelCriticality } from '../../components/views/BigScreenView';
 
 const ROOT = path.resolve(__dirname, '../../');
@@ -89,5 +89,31 @@ describe('SOC Wall QA W-01..W-10 Frontend Fixes', () => {
     expect(src).toContain('Critical Hosts');
     expect(src).toContain('High-Risk Hosts');
     expect(src).toContain("timeZoneName: 'short'");
+    expect(src).toContain('sortedLiveEvents');
+    expect(src).toContain("'0 (Offline)'");
+  });
+
+  it('calibrates /threat-map 2D coordinates, HQ target, origin count, timezone, and ViewRouter SSLBL prop', () => {
+    const usPlot = resolveCountryPlotPosition('US');
+    const inPlot = resolveCountryPlotPosition('IN');
+    const frPlot = resolveCountryPlotPosition('FR');
+    const usEastHq = projectLonLatToPercent(-77.4, 39.0);
+
+    expect(usPlot?.layout).toEqual({ left: 21.7, top: 33.6 });
+    expect(inPlot?.layout).toEqual({ left: 71.5, top: 43.6 });
+    expect(frPlot?.layout).toEqual({ left: 48.2, top: 31.1 });
+    expect(usEastHq.left).toBeLessThan(30);
+    expect(usEastHq.top).toBeLessThan(40);
+
+    const mapPageSrc = fs.readFileSync(path.join(ROOT, 'src/pages/AttackMapPage.tsx'), 'utf8');
+    const viewRouterSrc = fs.readFileSync(path.join(ROOT, 'src/components/ViewRouter.tsx'), 'utf8');
+    const feedSrc = fs.readFileSync(path.join(ROOT, 'components/widgets/LiveThreatFeed.tsx'), 'utf8');
+
+    expect(mapPageSrc).toContain('resolvedHqTarget.layout');
+    expect(mapPageSrc).not.toContain('at-map-route route-one');
+    expect(mapPageSrc).toContain('Object.keys(countryCounts).length');
+    expect(mapPageSrc).toContain("timeZoneName: 'short'");
+    expect(viewRouterSrc).toContain('sslBlItems={sslBlItems}');
+    expect(feedSrc).toContain('fullQueue.slice(nextOffset, nextOffset + 12)');
   });
 });

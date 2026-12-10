@@ -217,7 +217,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
                   placeholder="Enter your display name"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="at-input w-full"
+                  className="at-input w-full px-3 py-2"
                 />
               </div>
 
@@ -235,7 +235,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
                     placeholder="Organization name"
                     value={accountName}
                     onChange={(e) => setAccountName(e.target.value)}
-                    className="at-input w-full"
+                    className="at-input w-full px-3 py-2"
                   />
                   {!canEditOrganization && !demoMode && (
                     <p className="text-[11px] text-neutral-500 mt-1">
@@ -276,15 +276,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
               <input type="password" autoComplete="current-password" required placeholder="Current password"
                 aria-label="Current password" value={pwCurrent} onChange={(e) => setPwCurrent(e.target.value)}
                 disabled={demoMode || pwSaving}
-                className="at-input" />
+                className="at-input px-3 py-2" />
               <input type="password" autoComplete="new-password" required placeholder="New password"
                 aria-label="New password" value={pwNew} onChange={(e) => setPwNew(e.target.value)}
                 disabled={demoMode || pwSaving}
-                className="at-input" />
+                className="at-input px-3 py-2" />
               <input type="password" autoComplete="new-password" required placeholder="Confirm new password"
                 aria-label="Confirm new password" value={pwConfirm} onChange={(e) => setPwConfirm(e.target.value)}
                 disabled={demoMode || pwSaving}
-                className="at-input" />
+                className="at-input px-3 py-2" />
               <button type="submit" disabled={demoMode || pwSaving} className="at-btn at-btn-primary at-btn-sm justify-self-start">
                 {pwSaving ? <Loader2 size={13} className="animate-spin" /> : null} Change password
               </button>

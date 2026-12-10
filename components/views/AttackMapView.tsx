@@ -1,11 +1,32 @@
-import React, { useEffect, useRef, useState, Suspense } from 'react';
+import React, { useEffect, useMemo, useRef, useState, Suspense } from 'react';
 import * as d3Import from 'd3';
 import * as topojson from 'topojson-client';
 import { AnalyzedHost } from '../../types';
-import { Map as MapIcon, Target, Maximize2, Minimize2, Play, Pause, Globe, Activity, Terminal, MousePointer2, Plus, Minus, Loader2 } from 'lucide-react';
+import type { LogEventV2, ThreatMapTargetV3 } from '../../api/services';
+import {
+    Map as MapIcon,
+    Maximize2,
+    Minimize2,
+    Play,
+    Pause,
+    Globe,
+    Activity,
+    Terminal,
+    MousePointer2,
+    Plus,
+    Minus,
+    Loader2,
+    AlertTriangle,
+    Server,
+} from 'lucide-react';
 import { ThreeGlobeArc, ThreeGlobeRing, ThreeGlobePoint, ThreeGlobeLabel, ThreeGlobeViewHandle } from './ThreeGlobeView';
 import { isPublicDemo } from '../../src/utils/demoMode';
-import { COUNTRY_COORDS } from '../../src/utils/geoCountries';
+import {
+    COUNTRY_COORDS,
+    normalizeCountryCode,
+    resolveCountryCoords,
+    resolveValidFlagIsoCode,
+} from '../../src/utils/geoCountries';
 
 export { COUNTRY_COORDS };
 
@@ -18,9 +39,11 @@ export interface AttackTarget {
     lat?: number;
     lon?: number;
     country?: string;
+    countryCode?: string;
     label: string;
     subLabel?: string;
     risk: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
+    eventTimestamp?: string | number;
 }
 
 /** Maps attack severity to ANTITODE dark cyber palette colors (no corporate blue). */
@@ -40,9 +63,20 @@ export function getAttackRiskColor(risk?: string): string {
 
 interface AttackMapViewProps {
     results: AnalyzedHost[];
+    honeypotEvents?: LogEventV2[];
+    sensorTargets?: ThreatMapTargetV3[];
     globalThreats?: AttackTarget[];
     cinematic?: boolean;
     allowInteraction?: boolean;
+    isLoading?: boolean;
+    dataError?: string | null;
+}
+
+interface ResolvedSensorNode {
+    id: string;
+    label: string;
+    lat: number;
+    lon: number;
 }
 
 interface Projectile {
@@ -65,18 +99,10 @@ interface Ripple {
     color: string;
 }
 
-interface OriginPulse {
-    id: number;
-    pos: [number, number];
-    r: number;
-    alpha: number;
-    color: string;
-    label?: string;
-}
-
 interface AttackLogItem {
     id: number;
     timestamp: string;
+    isRealtime: boolean;
     srcIp: string;
     srcCountry: string;
     srcFlag?: string;
@@ -86,215 +112,377 @@ interface AttackLogItem {
     source: string;
 }
 
-interface AttackLabel {
-    id: number;
-    x: number;
-    y: number;
-    text: string;
-    subText?: string;
-    life: number;
-    maxLife: number;
-    color: string;
-}
-
-// Fixed HQ location (Default to US East / N. Virginia)
+// Demo-only fallback coordinates (used strictly in Public Demo mode when no customer sensors exist)
 export const DEFAULT_HQ: [number, number] = [-77.48, 39.04];
 
-export const AttackMapView: React.FC<AttackMapViewProps> = ({ results, globalThreats = [], cinematic = false, allowInteraction = false }) => {
+function parseUtcMs(raw?: string | number | null): number {
+    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+    if (!raw) return 0;
+    const trimmed = String(raw).trim();
+    if (!trimmed) return 0;
+    const hasZone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(trimmed);
+    const normalized =
+        /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(trimmed) && !hasZone
+            ? `${trimmed.replace(' ', 'T')}Z`
+            : trimmed;
+    const ms = new Date(normalized).getTime();
+    return Number.isNaN(ms) ? 0 : ms;
+}
+
+function formatEventTimeWithTz(raw?: string | number | null): { label: string; isRealtime: boolean } {
+    const ms = parseUtcMs(raw);
+    if (!ms) return { label: 'Unknown time', isRealtime: false };
+    const isRealtime = Math.abs(Date.now() - ms) <= 5 * 60 * 1000;
+    try {
+        const label = new Date(ms).toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false,
+            timeZoneName: 'short',
+        });
+        return { label, isRealtime };
+    } catch {
+        return { label: `${new Date(ms).toISOString().slice(11, 19)} UTC`, isRealtime };
+    }
+}
+
+function eventRiskUpper(event: LogEventV2): 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' {
+    const raw = String(event.risk_level ?? event.threat?.risk_level ?? event.severity ?? '')
+        .trim()
+        .toUpperCase();
+    if (raw === 'CRITICAL' || raw === 'HIGH' || raw === 'MEDIUM' || raw === 'LOW') {
+        return raw;
+    }
+    const score = event.threat_score ?? event.threat?.threat_score ?? 0;
+    if (score >= 80) return 'CRITICAL';
+    if (score >= 50) return 'HIGH';
+    if (score >= 20) return 'MEDIUM';
+    return 'LOW';
+}
+
+export const AttackMapView: React.FC<AttackMapViewProps> = React.memo(({
+    results,
+    honeypotEvents = [],
+    sensorTargets = [],
+    globalThreats = [],
+    cinematic = false,
+    allowInteraction = false,
+    isLoading = false,
+    dataError = null,
+}) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const globeHandleRef = useRef<ThreeGlobeViewHandle>(null);
 
     const [worldData, setWorldData] = useState<any>(null);
-    const [hq] = useState<[number, number]>(DEFAULT_HQ);
     const [stats, setStats] = useState({ active: 0, total: 0, peak: 0 });
     const [isPaused, setIsPaused] = useState(false);
     const [projectionType, setProjectionType] = useState<'ORTHO' | 'MERCATOR'>('ORTHO');
     const [isFullscreen, setIsFullscreen] = useState(false);
-    
+    const [unmappedCount, setUnmappedCount] = useState(0);
+
     const [attackLog, setAttackLog] = useState<AttackLogItem[]>([]);
     const transformRef = useRef({ k: 1, x: 0, y: 0, rotate: [0, -30] as [number, number] });
-    const isDraggingRef = useRef(false);
+
+    // Resolve real customer sensor targets (demo-only fallback in Public Demo)
+    const activeSensors = useMemo<ResolvedSensorNode[]>(() => {
+        const resolved = (sensorTargets || [])
+            .map((t, idx): ResolvedSensorNode | null => {
+                const lat = t.geo_lat ?? t.lat;
+                const lon = t.geo_lon ?? t.lon;
+                if (typeof lat !== 'number' || typeof lon !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+                    return null;
+                }
+                return {
+                    id: t.id || `sensor-${idx}`,
+                    label: t.label || t.honeypot || `Sensor ${idx + 1}`,
+                    lat,
+                    lon,
+                };
+            })
+            .filter((s): s is ResolvedSensorNode => s !== null);
+
+        if (resolved.length > 0) return resolved;
+        if (isPublicDemo()) {
+            return [{ id: 'demo-hq', label: 'DEMO SENSOR HUB (US-EAST)', lat: DEFAULT_HQ[1], lon: DEFAULT_HQ[0] }];
+        }
+        return [];
+    }, [sensorTargets]);
+
+    const primarySensor = activeSensors[0] ?? null;
 
     // 3D Globe States
     const [globeArcs, setGlobeArcs] = useState<ThreeGlobeArc[]>([]);
-    const [globeRings, setGlobeRings] = useState<ThreeGlobeRing[]>([
-        { id: 'hq-base-pulse', lat: DEFAULT_HQ[1], lng: DEFAULT_HQ[0], color: '#38bdf8', maxR: 3.8, speed: 2.0, repeat: 1400 }
-    ]);
-    const [globePoints, setGlobePoints] = useState<ThreeGlobePoint[]>([
-        { id: 'hq-point', lat: DEFAULT_HQ[1], lng: DEFAULT_HQ[0], color: '#38bdf8', radius: 0.65, altitude: 0.02, label: 'COLLECTION INFRASTRUCTURE' }
-    ]);
-    const [globeLabels] = useState<ThreeGlobeLabel[]>([
-        { id: 'hq-label', lat: DEFAULT_HQ[1], lng: DEFAULT_HQ[0], text: 'COLLECTION HQ', color: '#38bdf8', size: 1.1 }
-    ]);
+    const [globeRings, setGlobeRings] = useState<ThreeGlobeRing[]>([]);
+    const [globePoints, setGlobePoints] = useState<ThreeGlobePoint[]>([]);
+    const globeLabels = useMemo<ThreeGlobeLabel[]>(
+        () =>
+            activeSensors.map((s) => ({
+                id: `hq-label-${s.id}`,
+                lat: s.lat,
+                lng: s.lon,
+                text: s.label,
+                color: '#38bdf8',
+                size: 1.05,
+            })),
+        [activeSensors],
+    );
 
     const reqRef = useRef<number>(0);
     const projectilesRef = useRef<Projectile[]>([]);
     const ripplesRef = useRef<Ripple[]>([]);
-    const originPulsesRef = useRef<OriginPulse[]>([]);
-    const labelsRef = useRef<AttackLabel[]>([]);
     const attackQueueRef = useRef<AttackTarget[]>([]);
-    const lastLogTimeRef = useRef(0);
+    const queueCursorRef = useRef(0);
     const arcCounterRef = useRef(0);
 
     // Load local map data with no external CDN dependency
     useEffect(() => {
         fetch('/data/countries-110m.json')
-            .then(res => res.json())
-            .then(data => {
+            .then((res) => res.json())
+            .then((data) => {
                 const countries = topojson.feature(data, data.objects.countries);
                 setWorldData(countries);
             })
-            .catch(err => {
+            .catch((err) => {
                 console.error('Failed to load local map data:', err);
             });
     }, []);
 
-    // Initialize Attack Queue (Real local honeypot targets; globalThreats only in public demo mode)
+    // Seed sensor base rings/points cleanly whenever sensors change
     useEffect(() => {
-        const localTargets: AttackTarget[] = results
-            .map(h => {
-                const code = (h.countryCode || h.country || '').toUpperCase();
-                const coords = COUNTRY_COORDS[code];
-                const lat = h.enrichmentData?.latitude ?? coords?.[1] ?? (h as any).geo_lat ?? 0;
-                const lon = h.enrichmentData?.longitude ?? coords?.[0] ?? (h as any).geo_lon ?? 0;
-                return {
-                    type: 'LOCAL' as const,
+        if (activeSensors.length === 0) {
+            setGlobeRings([]);
+            setGlobePoints([]);
+            return;
+        }
+        setGlobeRings(
+            activeSensors.map((s) => ({
+                id: `hq-base-pulse-${s.id}`,
+                lat: s.lat,
+                lng: s.lon,
+                color: '#38bdf8',
+                maxR: 3.6,
+                speed: 2.0,
+                repeat: 1400,
+            })),
+        );
+        setGlobePoints(
+            activeSensors.map((s) => ({
+                id: `hq-point-${s.id}`,
+                lat: s.lat,
+                lng: s.lon,
+                color: '#38bdf8',
+                radius: 0.65,
+                altitude: 0.02,
+                label: s.label,
+            })),
+        );
+    }, [activeSensors]);
+
+    // Build chronological attack queue from real honeypot events first, then host summaries (W-01, W-06)
+    useEffect(() => {
+        const hostByIp = new Map<string, AnalyzedHost>();
+        for (const h of results) {
+            if (h.ip) hostByIp.set(h.ip, h);
+        }
+
+        let unmapped = 0;
+        const targets: AttackTarget[] = [];
+
+        if (honeypotEvents.length > 0) {
+            const ordered = [...honeypotEvents].sort(
+                (a, b) => parseUtcMs(b.timestamp) - parseUtcMs(a.timestamp),
+            );
+            for (const ev of ordered) {
+                const host = ev.src_ip ? hostByIp.get(ev.src_ip) : undefined;
+                const rawCountry = ev.country || ev.geo_country || host?.countryCode || host?.country;
+                const rawLat = (ev as any).geo_lat ?? host?.enrichmentData?.latitude ?? (host as any)?.geo_lat;
+                const rawLon = (ev as any).geo_lon ?? host?.enrichmentData?.longitude ?? (host as any)?.geo_lon;
+                const hasDirectCoords =
+                    typeof rawLat === 'number' &&
+                    typeof rawLon === 'number' &&
+                    Number.isFinite(rawLat) &&
+                    Number.isFinite(rawLon) &&
+                    (rawLat !== 0 || rawLon !== 0);
+                const centroid = !hasDirectCoords ? resolveCountryCoords(rawCountry) : null;
+                if (!hasDirectCoords && !centroid) {
+                    unmapped += 1;
+                    continue;
+                }
+                const lat = hasDirectCoords ? rawLat : centroid![1];
+                const lon = hasDirectCoords ? rawLon : centroid![0];
+                const iso = normalizeCountryCode(rawCountry);
+                targets.push({
+                    type: 'LOCAL',
                     lat,
                     lon,
-                    country: h.country,
+                    country: rawCountry || iso || undefined,
+                    countryCode: iso || undefined,
+                    label: ev.event_type ? ev.event_type.replace(/[._]/g, ' ') : 'Honeypot Activity',
+                    subLabel: ev.src_ip || undefined,
+                    risk: eventRiskUpper(ev),
+                    eventTimestamp: ev.timestamp,
+                });
+            }
+        } else {
+            const orderedHosts = [...results].sort(
+                (a, b) => parseUtcMs(b.lastSeen) - parseUtcMs(a.lastSeen),
+            );
+            for (const h of orderedHosts) {
+                const rawCountry = h.countryCode || h.country;
+                const rawLat = h.enrichmentData?.latitude ?? (h as any).geo_lat;
+                const rawLon = h.enrichmentData?.longitude ?? (h as any).geo_lon;
+                const hasDirectCoords =
+                    typeof rawLat === 'number' &&
+                    typeof rawLon === 'number' &&
+                    Number.isFinite(rawLat) &&
+                    Number.isFinite(rawLon) &&
+                    (rawLat !== 0 || rawLon !== 0);
+                const centroid = !hasDirectCoords ? resolveCountryCoords(rawCountry) : null;
+                if (!hasDirectCoords && !centroid) {
+                    unmapped += 1;
+                    continue;
+                }
+                const lat = hasDirectCoords ? rawLat : centroid![1];
+                const lon = hasDirectCoords ? rawLon : centroid![0];
+                const iso = normalizeCountryCode(rawCountry);
+                targets.push({
+                    type: 'LOCAL',
+                    lat,
+                    lon,
+                    country: h.country || iso || undefined,
+                    countryCode: iso || undefined,
                     label: h.signatures?.[0]?.name || 'Suspicious Activity',
                     subLabel: h.ip,
-                    risk: h.riskLevel
-                };
-            })
-            .filter(t => t.lat !== 0 || t.lon !== 0);
-        
-        const combined = isPublicDemo() ? [...localTargets, ...globalThreats] : localTargets;
-        attackQueueRef.current = combined.sort(() => Math.random() - 0.5);
-    }, [results, globalThreats]);
+                    risk: h.riskLevel,
+                    eventTimestamp: h.lastSeen,
+                });
+            }
+        }
 
-    // Spawning timer for 3D Globe attacks
+        const combined = isPublicDemo()
+            ? [
+                ...targets,
+                ...globalThreats.filter(
+                    (g) => (typeof g.lat === 'number' && typeof g.lon === 'number') || Boolean(resolveCountryCoords(g.country)),
+                ),
+              ]
+            : targets;
+
+        setUnmappedCount(unmapped);
+        attackQueueRef.current = combined;
+        queueCursorRef.current = 0;
+
+        if (combined.length === 0) {
+            setGlobeArcs([]);
+            setAttackLog([]);
+            setStats({ active: 0, total: 0, peak: 0 });
+        }
+    }, [results, honeypotEvents, globalThreats]);
+
+    // Sequential deterministic replay for 3D Globe attacks (pauses when tab hidden — W-01, W-09)
     useEffect(() => {
         if (isPaused) return;
 
-        const interval = setInterval(() => {
-            if (attackQueueRef.current.length === 0) return;
+        const spawnNext = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+            const queue = attackQueueRef.current;
+            if (queue.length === 0) return;
 
-            const target = attackQueueRef.current[Math.floor(Math.random() * attackQueueRef.current.length)];
+            if (queueCursorRef.current >= queue.length) {
+                queueCursorRef.current = 0;
+            }
+            const target = queue[queueCursorRef.current];
+            queueCursorRef.current += 1;
+            if (!target) return;
+
             let start: [number, number] | null = null;
-
-            if (target.lat && target.lon) {
+            if (typeof target.lat === 'number' && typeof target.lon === 'number' && (target.lat !== 0 || target.lon !== 0)) {
                 start = [target.lon, target.lat];
-            } else if (target.country) {
-                const code = target.country.toUpperCase();
-                if (COUNTRY_COORDS[code]) {
-                    const [lon, lat] = COUNTRY_COORDS[code];
-                    start = [lon + (Math.random() - 0.5) * 4, lat + (Math.random() - 0.5) * 4];
-                }
+            } else {
+                start = resolveCountryCoords(target.countryCode || target.country);
             }
+            if (!start) return;
 
-            // If coordinates cannot be mapped to real location, do not pick random synthetic coordinates
-            if (!start) {
-                return;
-            }
-
+            const seqId = ++arcCounterRef.current;
             const color = getAttackRiskColor(target.risk);
 
-            const newArc: ThreeGlobeArc = {
-                id: Math.random(),
-                startLat: start[1],
-                startLng: start[0],
-                endLat: hq[1] + (Math.random() - 0.5) * 0.5,
-                endLng: hq[0] + (Math.random() - 0.5) * 0.5,
-                color,
-                risk: target.risk,
-                signature: target.label,
-                ip: target.subLabel,
-                country: target.country,
-                order: arcCounterRef.current++
-            };
-
-            // Keep rolling window of active arcs
-            setGlobeArcs(prev => {
-                const next = [...prev, newArc];
-                return next.slice(-22);
-            });
-
-            // Target ring pulse in attacker's risk color
-            const newTargetRing: ThreeGlobeRing = {
-                id: Math.random(),
-                lat: hq[1],
-                lng: hq[0],
-                color,
-                maxR: target.risk === 'CRITICAL' ? 5.2 : 3.8,
-                speed: 2.8,
-                repeat: 900
-            };
-
-            setGlobeRings(prev => {
-                const hqBase = prev.find(r => r.id === 'hq-base-pulse') || {
-                    id: 'hq-base-pulse',
-                    lat: hq[1],
-                    lng: hq[0],
-                    color: '#38bdf8',
-                    maxR: 3.8,
-                    speed: 2.0,
-                    repeat: 1400
+            if (primarySensor) {
+                const newArc: ThreeGlobeArc = {
+                    id: `arc-${seqId}`,
+                    startLat: start[1],
+                    startLng: start[0],
+                    endLat: primarySensor.lat,
+                    endLng: primarySensor.lon,
+                    targetLabel: primarySensor.label,
+                    color,
+                    risk: target.risk,
+                    signature: target.label,
+                    ip: target.subLabel,
+                    country: target.country,
+                    order: seqId,
                 };
-                return [hqBase, newTargetRing, ...prev.filter(r => r.id !== 'hq-base-pulse').slice(0, 3)];
-            });
+                setGlobeArcs((prev) => [...prev, newArc].slice(-20));
 
-            // Origin pin for active attack
+                const newTargetRing: ThreeGlobeRing = {
+                    id: `ring-${seqId}`,
+                    lat: primarySensor.lat,
+                    lng: primarySensor.lon,
+                    color,
+                    maxR: target.risk === 'CRITICAL' ? 5.0 : 3.6,
+                    speed: 2.6,
+                    repeat: 900,
+                };
+                setGlobeRings((prev) => {
+                    const baseRings = prev.filter((r) => String(r.id).startsWith('hq-base-pulse'));
+                    const transient = prev.filter((r) => !String(r.id).startsWith('hq-base-pulse')).slice(-3);
+                    return [...baseRings, ...transient, newTargetRing];
+                });
+            }
+
             const newOriginPoint: ThreeGlobePoint = {
-                id: Math.random(),
+                id: `origin-${seqId}`,
                 lat: start[1],
                 lng: start[0],
                 color,
                 radius: target.risk === 'CRITICAL' ? 0.6 : 0.45,
                 altitude: 0.02,
-                label: `${target.country || 'Host'}: ${target.label}`
+                label: `${target.country || 'Host'}: ${target.label}`,
             };
 
-            setGlobePoints(prev => {
-                const hqPoint = prev.find(p => p.id === 'hq-point') || {
-                    id: 'hq-point',
-                    lat: hq[1],
-                    lng: hq[0],
-                    color: '#38bdf8',
-                    radius: 0.65,
-                    altitude: 0.02,
-                    label: 'COLLECTION INFRASTRUCTURE'
-                };
-                return [hqPoint, newOriginPoint, ...prev.filter(p => p.id !== 'hq-point').slice(0, 8)];
+            setGlobePoints((prev) => {
+                const basePoints = prev.filter((p) => String(p.id).startsWith('hq-point'));
+                const origins = prev.filter((p) => !String(p.id).startsWith('hq-point')).slice(-9);
+                return [...basePoints, ...origins, newOriginPoint];
             });
 
-            // Update stats & log
-            setStats(prev => ({
-                active: Math.min(prev.active + 1, 22),
+            setStats((prev) => ({
+                active: Math.min(queue.length, 20),
                 total: prev.total + 1,
-                peak: Math.max(prev.peak, prev.active + 1)
+                peak: Math.max(prev.peak, Math.min(queue.length, 20)),
             }));
 
-            if (Date.now() - lastLogTimeRef.current > 700) {
-                lastLogTimeRef.current = Date.now();
-                const newLogItem: AttackLogItem = {
-                    id: Math.random(),
-                    timestamp: new Date().toLocaleTimeString(),
-                    srcIp: target.subLabel || `${Math.floor(Math.random() * 200 + 20)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`,
-                    srcCountry: target.country || 'XX',
-                    srcFlag: target.country ? `https://flagcdn.com/w20/${target.country.toLowerCase()}.png` : undefined,
-                    signature: target.label,
-                    payload: target.type === 'LOCAL' ? 'Raw Payload' : target.type,
-                    risk: target.risk,
-                    source: target.type
-                };
-                setAttackLog(prev => [newLogItem, ...prev].slice(0, 20));
-            }
-        }, cinematic ? 650 : 800);
+            const timeInfo = formatEventTimeWithTz(target.eventTimestamp);
+            const flagIso = resolveValidFlagIsoCode(target.countryCode || target.country);
+            const newLogItem: AttackLogItem = {
+                id: seqId,
+                timestamp: timeInfo.label,
+                isRealtime: timeInfo.isRealtime,
+                srcIp: target.subLabel || 'IP unavailable',
+                srcCountry: target.country || 'Unknown',
+                srcFlag: flagIso ? `https://flagcdn.com/w20/${flagIso}.png` : undefined,
+                signature: target.label,
+                payload: target.type === 'LOCAL' ? 'Honeypot Event' : target.type,
+                risk: target.risk,
+                source: timeInfo.isRealtime ? 'LIVE' : 'REPLAY',
+            };
+            setAttackLog((prev) => [newLogItem, ...prev].slice(0, 20));
+        };
 
+        const interval = setInterval(spawnNext, cinematic ? 850 : 950);
         return () => clearInterval(interval);
-    }, [isPaused, hq, cinematic]);
+    }, [isPaused, primarySensor, cinematic]);
 
     // 2D Mercator D3 Canvas setup
     useEffect(() => {
@@ -317,7 +505,7 @@ export const AttackMapView: React.FC<AttackMapViewProps> = ({ results, globalThr
         }
     }, [projectionType, cinematic, allowInteraction]);
 
-    // 2D Canvas Animation Loop (only active when projectionType is MERCATOR)
+    // 2D Canvas Animation Loop (only active when projectionType is MERCATOR & tab is visible)
     useEffect(() => {
         if (projectionType !== 'MERCATOR' || !worldData || !canvasRef.current) return;
 
@@ -325,12 +513,19 @@ export const AttackMapView: React.FC<AttackMapViewProps> = ({ results, globalThr
         const ctx = canvas.getContext('2d', { alpha: false });
         if (!ctx) return;
 
+        let lastSpawnMs = 0;
+
         const render = (time: number) => {
             if (!containerRef.current) return;
-            
+
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                reqRef.current = requestAnimationFrame(render);
+                return;
+            }
+
             const width = containerRef.current.offsetWidth;
             const height = containerRef.current.offsetHeight;
-            
+
             if (canvas.width !== width || canvas.height !== height) {
                 canvas.width = width;
                 canvas.height = height;
@@ -343,11 +538,9 @@ export const AttackMapView: React.FC<AttackMapViewProps> = ({ results, globalThr
 
             const path = d3.geoPath(projection, ctx);
 
-            // Background
             ctx.fillStyle = '#06080b';
             ctx.fillRect(0, 0, width, height);
 
-            // Land
             ctx.beginPath();
             path(worldData);
             ctx.fillStyle = '#111822';
@@ -356,65 +549,63 @@ export const AttackMapView: React.FC<AttackMapViewProps> = ({ results, globalThr
             ctx.lineWidth = 0.5;
             ctx.stroke();
 
-            // HQ Marker
-            const hqProj = projection(hq);
-            if (hqProj) {
-                ctx.beginPath();
-                ctx.arc(hqProj[0], hqProj[1], 4, 0, 2 * Math.PI);
-                ctx.fillStyle = '#38bdf8';
-                ctx.fill();
-                
-                const pingSize = (Math.sin(time / 200) + 1) * 6 + 2;
-                ctx.beginPath();
-                ctx.arc(hqProj[0], hqProj[1], pingSize, 0, 2 * Math.PI);
-                ctx.strokeStyle = `rgba(56, 189, 248, ${0.8 - (pingSize / 16)})`;
-                ctx.lineWidth = 1.5;
-                ctx.stroke();
-            }
+            for (const s of activeSensors) {
+                const hqProj = projection([s.lon, s.lat]);
+                if (hqProj) {
+                    ctx.beginPath();
+                    ctx.arc(hqProj[0], hqProj[1], 4, 0, 2 * Math.PI);
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.fill();
 
-            // Spawn 2D Projectiles
-            if (!isPaused && attackQueueRef.current.length > 0 && Math.random() > 0.93) {
-                const target = attackQueueRef.current[Math.floor(Math.random() * attackQueueRef.current.length)];
-                let start: [number, number] | null = null;
-
-                if (target.lat && target.lon) {
-                    start = [target.lon, target.lat];
-                } else if (target.country && COUNTRY_COORDS[target.country.toUpperCase()]) {
-                    const [lon, lat] = COUNTRY_COORDS[target.country.toUpperCase()];
-                    start = [lon + (Math.random() - 0.5) * 5, lat + (Math.random() - 0.5) * 5];
+                    const pingSize = (Math.sin(time / 200) + 1) * 6 + 2;
+                    ctx.beginPath();
+                    ctx.arc(hqProj[0], hqProj[1], pingSize, 0, 2 * Math.PI);
+                    ctx.strokeStyle = `rgba(56, 189, 248, ${0.8 - (pingSize / 16)})`;
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
                 }
-
-                if (!start) start = [(Math.random() * 360) - 180, (Math.random() * 120) - 60];
-
-                const color = getAttackRiskColor(target.risk);
-
-                projectilesRef.current.push({
-                    id: Math.random(),
-                    from: start,
-                    to: [hq[0] + (Math.random() - 0.5), hq[1] + (Math.random() - 0.5)],
-                    progress: 0,
-                    speed: 0.003 + Math.random() * 0.003,
-                    color,
-                    risk: target.risk,
-                    signature: target.label
-                });
             }
 
-            // Draw Projectiles
+            // Deterministic sequential spawning on 2D map when sensors & events exist
+            if (!isPaused && primarySensor && attackQueueRef.current.length > 0 && time - lastSpawnMs > 900) {
+                lastSpawnMs = time;
+                const queue = attackQueueRef.current;
+                const target = queue[queueCursorRef.current % queue.length];
+                const start: [number, number] | null =
+                    typeof target?.lat === 'number' && typeof target?.lon === 'number' && (target.lat !== 0 || target.lon !== 0)
+                        ? [target.lon, target.lat]
+                        : resolveCountryCoords(target?.countryCode || target?.country);
+
+                if (start && projectilesRef.current.length < 25) {
+                    projectilesRef.current.push({
+                        id: ++arcCounterRef.current,
+                        from: start,
+                        to: [primarySensor.lon, primarySensor.lat],
+                        progress: 0,
+                        speed: 0.004,
+                        color: getAttackRiskColor(target.risk),
+                        risk: target.risk,
+                        signature: target.label,
+                    });
+                }
+            }
+
             ctx.lineCap = 'round';
             for (let i = projectilesRef.current.length - 1; i >= 0; i--) {
                 const p = projectilesRef.current[i];
                 if (!isPaused) p.progress += p.speed;
 
                 if (p.progress >= 1) {
-                    ripplesRef.current.push({
-                        id: Math.random(),
-                        pos: p.to,
-                        r: 1,
-                        maxR: p.risk === 'CRITICAL' ? 28 : 16,
-                        alpha: 1,
-                        color: p.color
-                    });
+                    if (ripplesRef.current.length < 25) {
+                        ripplesRef.current.push({
+                            id: ++arcCounterRef.current,
+                            pos: p.to,
+                            r: 1,
+                            maxR: p.risk === 'CRITICAL' ? 28 : 16,
+                            alpha: 1,
+                            color: p.color,
+                        });
+                    }
                     projectilesRef.current.splice(i, 1);
                     continue;
                 }
@@ -430,7 +621,7 @@ export const AttackMapView: React.FC<AttackMapViewProps> = ({ results, globalThr
                     const grad = ctx.createLinearGradient(p2[0], p2[1], p1[0], p1[1]);
                     grad.addColorStop(0, 'rgba(0,0,0,0)');
                     grad.addColorStop(1, p.color);
-                    
+
                     ctx.beginPath();
                     ctx.moveTo(p2[0], p2[1]);
                     ctx.lineTo(p1[0], p1[1]);
@@ -445,7 +636,6 @@ export const AttackMapView: React.FC<AttackMapViewProps> = ({ results, globalThr
                 }
             }
 
-            // Draw Impact Ripples
             for (let i = ripplesRef.current.length - 1; i >= 0; i--) {
                 const r = ripplesRef.current[i];
                 if (!isPaused) {
@@ -474,7 +664,7 @@ export const AttackMapView: React.FC<AttackMapViewProps> = ({ results, globalThr
 
         reqRef.current = requestAnimationFrame(render);
         return () => cancelAnimationFrame(reqRef.current);
-    }, [projectionType, worldData, isPaused, hq]);
+    }, [projectionType, worldData, isPaused, activeSensors, primarySensor]);
 
     const toggleFullscreen = () => {
         if (!containerRef.current) return;
@@ -495,52 +685,88 @@ export const AttackMapView: React.FC<AttackMapViewProps> = ({ results, globalThr
         }
     };
 
+    const hasTelemetry = results.length > 0 || honeypotEvents.length > 0 || (isPublicDemo() && globalThreats.length > 0);
+
     return (
         <div ref={containerRef} className="w-full h-full bg-[#06080b] relative overflow-hidden flex flex-col select-none">
+            {isPublicDemo() && (!cinematic || allowInteraction) && (
+                <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
+                    <span className="px-2.5 py-1 rounded border border-amber-500/40 bg-amber-950/70 text-[10px] font-mono font-bold uppercase tracking-widest text-amber-300">
+                        Simulated Demo Telemetry
+                    </span>
+                </div>
+            )}
+
+            {!isPublicDemo() && !isLoading && !hasTelemetry && (
+                <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
+                    <div className="bg-[#0b0f17]/90 border border-white/10 rounded-lg px-5 py-4 text-center max-w-sm">
+                        {dataError ? (
+                            <>
+                                <AlertTriangle className="mx-auto mb-2 text-red-400" size={22} />
+                                <div className="text-xs font-bold text-red-200 uppercase tracking-wider">Threat map unavailable</div>
+                                <div className="text-[11px] text-neutral-400 mt-1">{dataError}</div>
+                            </>
+                        ) : (
+                            <>
+                                <Server className="mx-auto mb-2 text-neutral-400" size={22} />
+                                <div className="text-xs font-bold text-neutral-200 uppercase tracking-wider">No Honeypot Telemetry Yet</div>
+                                <div className="text-[11px] text-neutral-400 mt-1">
+                                    Connect a honeypot sensor to plot live inbound attack origins against your server region.
+                                </div>
+                            </>
+                        )}
+                    </div>
+                </div>
+            )}
+
             {/* Header HUD / Threat Map Card */}
             {!cinematic && (
                 <div className="absolute top-4 left-4 z-20 flex flex-col gap-4 pointer-events-none">
                     <div className="bg-[#0b0f17]/85 backdrop-blur-md border border-cyan-500/30 p-4 rounded-lg pointer-events-auto shadow-[0_0_25px_rgba(56,189,248,0.1)]">
                         <div className="flex items-center gap-2 mb-3 border-b border-white/10 pb-2">
-                            <Target className="text-cyan-400 animate-pulse" size={20}/>
+                            <Activity className="text-cyan-400 animate-pulse" size={20} />
                             <div>
                                 <h2 className="text-white font-cyber font-bold text-lg leading-none tracking-wide">THREAT MAP</h2>
-                                <span className="text-[10px] text-cyan-400 font-mono">GLOBAL REALTIME MONITORING</span>
+                                <span className="text-[10px] text-cyan-400 font-mono">
+                                    {primarySensor ? primarySensor.label.toUpperCase() : 'ORIGIN TELEMETRY'}
+                                </span>
                             </div>
                         </div>
                         <div className="space-y-2 font-mono text-xs">
                             <div className="flex justify-between gap-8">
-                                <span className="text-[#888]">ACTIVE THREATS</span>
+                                <span className="text-[#888]">ACTIVE SOURCES</span>
                                 <span className="text-cyan-400 font-bold">{stats.active}</span>
                             </div>
                             <div className="flex justify-between gap-8">
-                                <span className="text-[#888]">TOTAL IMPACTS</span>
+                                <span className="text-[#888]">REPLAYED EVENTS</span>
                                 <span className="text-white font-bold">{stats.total}</span>
                             </div>
-                            <div className="flex justify-between gap-8">
-                                <span className="text-[#888]">PEAK LOAD</span>
-                                <span className="text-white font-bold">{stats.peak}</span>
-                            </div>
+                            {unmappedCount > 0 && (
+                                <div className="flex justify-between gap-8">
+                                    <span className="text-[#888]">NO GEO COORDS</span>
+                                    <span className="text-amber-400 font-bold">{unmappedCount}</span>
+                                </div>
+                            )}
                         </div>
                     </div>
 
                     <div className="bg-[#0b0f17]/85 backdrop-blur-md border border-white/10 p-2 rounded-lg pointer-events-auto flex flex-col gap-2">
-                        <button onClick={() => setProjectionType(p => p === 'ORTHO' ? 'MERCATOR' : 'ORTHO')} className="flex items-center gap-2 px-3 py-2 rounded hover:bg-white/10 text-xs font-bold text-neutral-300 transition-colors">
-                            {projectionType === 'ORTHO' ? <MapIcon size={14} className="text-cyan-400"/> : <Globe size={14} className="text-cyan-400"/>} {projectionType === 'ORTHO' ? '2D MAP' : '3D GLOBE'}
+                        <button onClick={() => setProjectionType((p) => (p === 'ORTHO' ? 'MERCATOR' : 'ORTHO'))} className="flex items-center gap-2 px-3 py-2 rounded hover:bg-white/10 text-xs font-bold text-neutral-300 transition-colors">
+                            {projectionType === 'ORTHO' ? <MapIcon size={14} className="text-cyan-400" /> : <Globe size={14} className="text-cyan-400" />} {projectionType === 'ORTHO' ? '2D MAP' : '3D GLOBE'}
                         </button>
                         <div className="h-px bg-white/10 mx-2"></div>
                         <button onClick={() => handleZoom(0.5)} className="flex items-center gap-2 px-3 py-2 rounded hover:bg-white/10 text-xs font-bold text-neutral-300 transition-colors">
-                            <Plus size={14}/> ZOOM IN
+                            <Plus size={14} /> ZOOM IN
                         </button>
                         <button onClick={() => handleZoom(-0.5)} className="flex items-center gap-2 px-3 py-2 rounded hover:bg-white/10 text-xs font-bold text-neutral-300 transition-colors">
-                            <Minus size={14}/> ZOOM OUT
+                            <Minus size={14} /> ZOOM OUT
                         </button>
                         <div className="h-px bg-white/10 mx-2"></div>
                         <button onClick={() => setIsPaused(!isPaused)} className="flex items-center gap-2 px-3 py-2 rounded hover:bg-white/10 text-xs font-bold text-neutral-300 transition-colors">
-                            {isPaused ? <Play size={14} className="text-emerald-400"/> : <Pause size={14} className="text-amber-400"/>} {isPaused ? 'RESUME' : 'PAUSE'}
+                            {isPaused ? <Play size={14} className="text-emerald-400" /> : <Pause size={14} className="text-amber-400" />} {isPaused ? 'RESUME' : 'PAUSE'}
                         </button>
                         <button onClick={toggleFullscreen} className="flex items-center gap-2 px-3 py-2 rounded hover:bg-white/10 text-xs font-bold text-neutral-300 transition-colors">
-                            {isFullscreen ? <Minimize2 size={14}/> : <Maximize2 size={14}/>} FULLSCREEN
+                            {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />} FULLSCREEN
                         </button>
                     </div>
                 </div>
@@ -551,36 +777,45 @@ export const AttackMapView: React.FC<AttackMapViewProps> = ({ results, globalThr
                 <div className="absolute top-4 bottom-4 right-4 z-20 w-80 bg-[#0b0f17]/85 backdrop-blur-md border border-white/10 rounded-lg pointer-events-auto flex flex-col shadow-2xl overflow-hidden">
                     <div className="p-3 border-b border-white/10 bg-[#06080b]/90 flex items-center justify-between">
                         <div className="flex items-center gap-2 text-white font-bold text-xs font-cyber tracking-wider">
-                            <Terminal size={14} className="text-cyan-400"/> INTERCEPT LOG
+                            <Terminal size={14} className="text-cyan-400" /> INTERCEPT LOG
                         </div>
                         <div className="flex items-center gap-1.5">
                             <span className="w-2 h-2 bg-accent rounded-full animate-pulse shadow-[0_0_8px_var(--theme-accent)]"></span>
-                            <span className="text-[10px] text-accent font-mono font-bold">LIVE</span>
+                            <span className="text-[10px] text-accent font-mono font-bold">EVENT TIME</span>
                         </div>
                     </div>
-                    
+
                     <div className="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-2 relative">
                         {attackLog.length === 0 ? (
                             <div className="text-center text-neutral-500 text-xs font-mono mt-10 flex flex-col items-center">
-                                <Activity className="animate-spin mb-2 opacity-30 text-cyan-400" size={24}/>
-                                Intercepting telemetry...
+                                {isLoading ? (
+                                    <>
+                                        <Activity className="animate-spin mb-2 opacity-30 text-cyan-400" size={24} />
+                                        Loading telemetry...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Server className="mb-2 opacity-30 text-neutral-400" size={24} />
+                                        No mapped events yet
+                                    </>
+                                )}
                             </div>
                         ) : (
-                            attackLog.map(log => (
+                            attackLog.map((log) => (
                                 <div key={log.id} className="bg-[#0b0f17] border border-white/5 hover:border-cyan-500/40 p-2.5 rounded transition-all group animate-fade-in shadow-sm">
                                     <div className="flex justify-between items-start mb-1.5">
                                         <div className="flex items-center gap-2">
-                                            {log.srcFlag ? <img src={log.srcFlag} alt="flag" className="w-4 h-3 rounded-sm object-cover"/> : <Globe size={12} className="text-[#888]"/>}
+                                            {log.srcFlag ? <img src={log.srcFlag} alt="flag" className="w-4 h-3 rounded-sm object-cover" /> : <Globe size={12} className="text-[#888]" />}
                                             <span className="text-[10px] text-neutral-200 font-bold uppercase tracking-wider">{log.srcCountry}</span>
                                         </div>
                                         <span className="text-[10px] text-[#888] font-mono">{log.timestamp}</span>
                                     </div>
-                                    
+
                                     <div className="flex items-center justify-between mb-1">
                                         <span className="text-[11px] font-mono text-cyan-300 truncate max-w-[140px]" title={log.srcIp}>{log.srcIp}</span>
                                         <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                                            log.risk === 'CRITICAL' ? 'bg-red-950/60 text-red-400 border border-red-500/40' : 
-                                            log.risk === 'HIGH' ? 'bg-orange-950/60 text-orange-400 border border-orange-500/40' : 
+                                            log.risk === 'CRITICAL' ? 'bg-red-950/60 text-red-400 border border-red-500/40' :
+                                            log.risk === 'HIGH' ? 'bg-orange-950/60 text-orange-400 border border-orange-500/40' :
                                             'bg-amber-950/60 text-amber-300 border border-amber-500/40'
                                         }`}>
                                             {log.risk}
@@ -602,7 +837,7 @@ export const AttackMapView: React.FC<AttackMapViewProps> = ({ results, globalThr
                         )}
                         <div className="h-4"></div>
                     </div>
-                    
+
                     <div className="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-black via-black/80 to-transparent pointer-events-none"></div>
                 </div>
             )}
@@ -626,33 +861,33 @@ export const AttackMapView: React.FC<AttackMapViewProps> = ({ results, globalThr
                         </div>
                         <div className="flex items-center gap-2">
                             <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#38bdf8]"></span>
-                            <span className="text-cyan-300 font-bold">LOW/COLLECTION</span>
+                            <span className="text-cyan-300 font-bold">SENSOR NODE</span>
                         </div>
                     </div>
                     <div className="mt-3 pt-2 border-t border-white/10 text-[9px] text-[#888] flex items-center gap-1.5 font-mono">
-                        <MousePointer2 size={11} className="text-cyan-400"/> <span className="opacity-80">DRAG TO ORBIT / SCROLL TO ZOOM</span>
+                        <MousePointer2 size={11} className="text-cyan-400" /> <span className="opacity-80">DRAG TO ORBIT / SCROLL TO ZOOM</span>
                     </div>
                 </div>
             )}
 
             {/* Cinematic overlay controls (SOC Wall) */}
             {cinematic && allowInteraction && (
-                <div className="absolute bottom-6 right-6 z-30 flex items-center gap-3 pointer-events-auto bg-[#0b0f17]/80 backdrop-blur-md border border-white/15 px-3 py-2 rounded-lg shadow-2xl">
-                    <button 
-                        onClick={() => setIsPaused(!isPaused)} 
+                <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 pointer-events-auto bg-[#0b0f17]/80 backdrop-blur-md border border-white/15 px-3 py-2 rounded-lg shadow-2xl">
+                    <button
+                        onClick={() => setIsPaused(!isPaused)}
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-white/5 hover:bg-white/15 text-neutral-200 hover:text-white rounded border border-white/10 text-xs font-mono font-bold transition-all"
-                        title={isPaused ? "Resume Globe Rotation" : "Pause Globe Rotation"}
+                        title={isPaused ? 'Resume Globe Rotation' : 'Pause Globe Rotation'}
                     >
-                        {isPaused ? <Play size={14} className="text-emerald-400"/> : <Pause size={14} className="text-amber-400"/>}
+                        {isPaused ? <Play size={14} className="text-emerald-400" /> : <Pause size={14} className="text-amber-400" />}
                         <span>{isPaused ? 'RESUME' : 'PAUSE'}</span>
                     </button>
                     <div className="w-px h-5 bg-white/15"></div>
-                    <button 
-                        onClick={() => setProjectionType(p => p === 'ORTHO' ? 'MERCATOR' : 'ORTHO')} 
+                    <button
+                        onClick={() => setProjectionType((p) => (p === 'ORTHO' ? 'MERCATOR' : 'ORTHO'))}
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-white/5 hover:bg-white/15 text-neutral-200 hover:text-white rounded border border-white/10 text-xs font-mono font-bold transition-all"
-                        title={projectionType === 'ORTHO' ? "Switch to 2D Map" : "Switch to 3D Globe"}
+                        title={projectionType === 'ORTHO' ? 'Switch to 2D Map' : 'Switch to 3D Globe'}
                     >
-                        {projectionType === 'ORTHO' ? <MapIcon size={14} className="text-cyan-400"/> : <Globe size={14} className="text-cyan-400"/>}
+                        {projectionType === 'ORTHO' ? <MapIcon size={14} className="text-cyan-400" /> : <Globe size={14} className="text-cyan-400" />}
                         <span>{projectionType === 'ORTHO' ? '2D MAP' : '3D GLOBE'}</span>
                     </button>
                 </div>
@@ -663,7 +898,7 @@ export const AttackMapView: React.FC<AttackMapViewProps> = ({ results, globalThr
                 <div className="w-full h-full relative cursor-grab active:cursor-grabbing">
                     <Suspense fallback={
                         <div className="w-full h-full flex flex-col items-center justify-center text-cyan-400 gap-3">
-                            <Loader2 className="animate-spin" size={36}/>
+                            <Loader2 className="animate-spin" size={36} />
                             <span className="font-mono text-xs tracking-widest uppercase">INITIALIZING 3D EARTH TELEMETRY...</span>
                         </div>
                     }>
@@ -686,4 +921,6 @@ export const AttackMapView: React.FC<AttackMapViewProps> = ({ results, globalThr
             )}
         </div>
     );
-};
+});
+
+AttackMapView.displayName = 'AttackMapView';

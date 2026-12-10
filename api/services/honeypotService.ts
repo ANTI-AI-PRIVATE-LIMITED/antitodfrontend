@@ -303,9 +303,13 @@ export interface ThreatMapPointV3 {
 }
 
 export interface ThreatMapTargetV3 {
-    honeypot: string;
-    geo_lat: number;
-    geo_lon: number;
+    id?: string;
+    label?: string;
+    lat?: number;
+    lon?: number;
+    honeypot?: string;
+    geo_lat?: number;
+    geo_lon?: number;
 }
 
 export interface ThreatMapV3Response {

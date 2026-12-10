@@ -75,7 +75,58 @@ const SVG_ANCHOR_LAYOUT: Record<string, { left: number; top: number }> = {
 
 const COUNTRY_ALIASES: Record<string, string> = {
   UK: 'GB',
+  USA: 'US',
+  'U.S.': 'US',
+  'U.S.A.': 'US',
+  'UNITED STATES': 'US',
+  'UNITED STATES OF AMERICA': 'US',
+  'UNITED KINGDOM': 'GB',
+  'GREAT BRITAIN': 'GB',
+  RUSSIA: 'RU',
+  'RUSSIAN FEDERATION': 'RU',
+  'SOUTH KOREA': 'KR',
+  'REPUBLIC OF KOREA': 'KR',
+  'NORTH KOREA': 'KP',
+  'DEMOCRATIC PEOPLES REPUBLIC OF KOREA': 'KP',
+  IRAN: 'IR',
+  'ISLAMIC REPUBLIC OF IRAN': 'IR',
+  VIETNAM: 'VN',
+  'VIET NAM': 'VN',
+  TAIWAN: 'TW',
+  UAE: 'AE',
+  'UNITED ARAB EMIRATES': 'AE',
+  'CZECH REPUBLIC': 'CZ',
+  CZECHIA: 'CZ',
+  TURKIYE: 'TR',
+  TURKEY: 'TR',
+  NETHERLANDS: 'NL',
+  'THE NETHERLANDS': 'NL',
+  SYRIA: 'SY',
+  VENEZUELA: 'VE',
+  BOLIVIA: 'BO',
+  TANZANIA: 'TZ',
+  MOLDOVA: 'MD',
+  LAOS: 'LA',
+  BRUNEI: 'BN',
+  'HONG KONG': 'HK',
+  PALESTINE: 'PS',
 };
+
+const COUNTRY_NAME_TO_ISO: Record<string, string> = (() => {
+  const map: Record<string, string> = { ...COUNTRY_ALIASES };
+  try {
+    const display = new Intl.DisplayNames(['en'], { type: 'region' });
+    for (const code of Object.keys(COUNTRY_COORDS)) {
+      const name = display.of(code);
+      if (name) {
+        map[name.trim().toUpperCase()] = code;
+      }
+    }
+  } catch {
+    // Intl.DisplayNames fallback keeps static aliases
+  }
+  return map;
+})();
 
 function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
@@ -84,7 +135,18 @@ function clamp(val: number, min: number, max: number): number {
 export function normalizeCountryCode(countryCode?: string): string {
   const raw = String(countryCode || '').trim().toUpperCase();
   if (!raw) return '';
-  return COUNTRY_ALIASES[raw] ?? raw;
+  if (COUNTRY_ALIASES[raw]) return COUNTRY_ALIASES[raw];
+  if (COUNTRY_COORDS[raw]) return raw;
+  return COUNTRY_NAME_TO_ISO[raw] ?? raw;
+}
+
+/**
+ * Resolves [lon, lat] coordinates for any ISO-2 code or country name worldwide.
+ */
+export function resolveCountryCoords(countryOrCode?: string | null): [number, number] | null {
+  if (!countryOrCode) return null;
+  const code = normalizeCountryCode(countryOrCode);
+  return code ? (COUNTRY_COORDS[code] ?? null) : null;
 }
 
 /**

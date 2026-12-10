@@ -32,6 +32,7 @@ import {
   type HostTimelineV3Response,
   type HostFiltersV3,
   type StatsV3,
+  type GetStatsV3Params,
   type ActivityTimelineV3Response,
   type GetActivityTimelineV3Params,
   type ThreatMapV3Params,
@@ -47,21 +48,30 @@ import {
   type IocFiltersResponse,
 } from '../../api/services';
 
-import type { AnalyzedHost } from '../../types';
+import type { AnalyzedHost, CveFeedItem } from '../../types';
 
 export { isPublicDemo };
 export const DEMO_MODE = false;
+
+export interface DataFetchOptions {
+  throwOnError?: boolean;
+}
+
+const REPUTATION_BLOCKLIST_REGEX = /ipsum|abuseipdb|otx|blocklist|spamhaus/i;
 
 /**
  * Transforms a backend HostV3 object into an AnalyzedHost compatible with existing views.
  */
 export function transformHostV3ToAnalyzedHost(host: HostV3): AnalyzedHost {
+  const labels = host.detection_labels || [];
+  const isReputationListed = labels.some((label) => REPUTATION_BLOCKLIST_REGEX.test(label));
+
   return {
     ip: host.src_ip,
     country: host.geo_country || 'Unknown',
     countryCode: (host as any).geo_country_code || undefined,
     totalScore: host.threat_score || 0,
-    signatures: (host.detection_labels || []).map((label) => ({
+    signatures: labels.map((label) => ({
       name: label,
       category: 'Honeypot Detection',
       severity: (host.risk_level?.toUpperCase() as any) || 'MEDIUM',
@@ -82,6 +92,8 @@ export function transformHostV3ToAnalyzedHost(host: HostV3): AnalyzedHost {
     total_commands: host.total_commands,
     isCloud: host.ip_is_cloud,
     isTor: host.ip_is_tor,
+    isBlacklisted: isReputationListed,
+    rblStatus: isReputationListed ? 'LISTED' : 'CLEAN',
     enrichmentData: {
       latitude: (host as any).geo_lat,
       longitude: (host as any).geo_lon,
@@ -183,15 +195,19 @@ export const dataProvider = {
   /**
    * Fetch attacking hosts. Returns AnalyzedHost array for existing UI views.
    */
-  getHosts: async (params?: GetHostsV3Params): Promise<AnalyzedHost[]> => {
+  getHosts: async (params?: GetHostsV3Params, opts?: DataFetchOptions): Promise<AnalyzedHost[]> => {
     if (isPublicDemo()) return DEMO_HOSTS;
     try {
       const resp = await honeypotServiceV3.getHosts(params);
       if (resp && Array.isArray(resp.hosts)) {
         return resp.hosts.map(transformHostV3ToAnalyzedHost);
       }
+      if (opts?.throwOnError) {
+        throw new Error('Invalid hosts response from server');
+      }
     } catch (err) {
       console.warn('[dataProvider] Failed to fetch live hosts:', err);
+      if (opts?.throwOnError) throw err;
     }
     return [];
   },
@@ -272,11 +288,36 @@ export const dataProvider = {
   /**
    * High-level threat statistics.
    */
-  getStats: async (): Promise<StatsV3> => {
+  getStats: async (params?: GetStatsV3Params, opts?: DataFetchOptions): Promise<StatsV3> => {
     if (isPublicDemo()) {
+      const asnCounts = new Map<string, number>();
+      const countries = new Set<string>();
+      const sources = new Set<string>();
+      let blacklistedHosts = 0;
+
+      for (const h of DEMO_HOSTS) {
+        if (h.country) countries.add(h.country);
+        const src = h.org || h.asn;
+        if (src) {
+          sources.add(src);
+          asnCounts.set(src, (asnCounts.get(src) ?? 0) + 1);
+        }
+        if (h.rblStatus === 'LISTED' || h.isBlacklisted) blacklistedHosts += 1;
+      }
+
+      const topAsns = Array.from(asnCounts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([asn, count]) => ({ asn, count }));
+
       return {
         total_hosts: DEMO_HOSTS.length,
         total_events: DEMO_EVENTS.length,
+        total_countries: countries.size,
+        total_data_sources: sources.size,
+        blacklisted_hosts: blacklistedHosts,
+        total_asns: asnCounts.size,
+        unknown_asn_events: 0,
         hosts_by_risk: [
           { risk_level: 'critical', count: DEMO_HOSTS.filter((h) => h.riskLevel === 'CRITICAL').length },
           { risk_level: 'high', count: DEMO_HOSTS.filter((h) => h.riskLevel === 'HIGH').length },
@@ -288,12 +329,14 @@ export const dataProvider = {
           { country: 'Russia', count: 35 },
           { country: 'United States', count: 28 },
         ],
+        top_asns: topAsns,
       };
     }
     try {
-      return await honeypotServiceV3.getStats();
+      return await honeypotServiceV3.getStats(params);
     } catch (err) {
       console.warn('[dataProvider] Failed to fetch live stats:', err);
+      if (opts?.throwOnError) throw err;
       return { total_hosts: 0, total_events: 0, hosts_by_risk: [], top_countries: [] };
     }
   },
@@ -301,7 +344,10 @@ export const dataProvider = {
   /**
    * Aggregate activity timeline for charts.
    */
-  getActivityTimeline: async (params?: GetActivityTimelineV3Params): Promise<ActivityTimelineV3Response> => {
+  getActivityTimeline: async (
+    params?: GetActivityTimelineV3Params,
+    opts?: DataFetchOptions,
+  ): Promise<ActivityTimelineV3Response> => {
     if (isPublicDemo()) {
       return {
         granularity: params?.granularity || 'hour',
@@ -313,6 +359,7 @@ export const dataProvider = {
       return await honeypotServiceV3.getActivityTimeline(params);
     } catch (err) {
       console.warn('[dataProvider] Failed to fetch live activity timeline:', err);
+      if (opts?.throwOnError) throw err;
       return { granularity: params?.granularity || 'hour', total_events: 0, buckets: [] };
     }
   },
@@ -416,15 +463,19 @@ export const dataProvider = {
   /**
    * Attack events for Honeypot Logs and real-time feeds.
    */
-  getAttackEvents: async (params?: GetLogEventsV2Params): Promise<LogEventV2[]> => {
+  getAttackEvents: async (params?: GetLogEventsV2Params, opts?: DataFetchOptions): Promise<LogEventV2[]> => {
     if (isPublicDemo()) return DEMO_EVENTS;
     try {
       const resp = await honeypotServiceV2.getLogEvents(params);
       if (resp && Array.isArray(resp.events)) {
         return normalizeLogEvents(resp.events);
       }
+      if (opts?.throwOnError) {
+        throw new Error('Invalid log events response from server');
+      }
     } catch (err) {
       console.warn('[dataProvider] Failed to fetch live attack events:', err);
+      if (opts?.throwOnError) throw err;
     }
     return [];
   },
@@ -611,29 +662,51 @@ export const dataProvider = {
    * OPEN-SOURCE FEEDS (LIVE PUBLIC DATA)
    * ======================================================================== */
 
-  getCveFeeds: async () => {
+  getCveFeeds: async (opts?: DataFetchOptions): Promise<CveFeedItem[]> => {
     if (isPublicDemo()) return DEMO_CVE_FEED_ITEMS;
-    return [];
+    try {
+      const cves = await fetchCveUpdates(undefined, { throwOnAllFailed: opts?.throwOnError });
+      return (cves || []).map((cve): CveFeedItem => ({
+        title: cve.id,
+        link: `https://nvd.nist.gov/vuln/detail/${cve.id}`,
+        description: cve.description,
+        pubDate: cve.published || cve.lastModified || '',
+        source:
+          cve.isKev || cve.sourceIdentifier === 'CISA'
+            ? 'CISA'
+            : cve.sourceIdentifier === 'ZDI'
+              ? 'ZDI'
+              : 'CVEFeed',
+        category: (cve.cvssScore || 0) >= 7 || cve.isKev ? 'High Sev' : 'Latest',
+        cveIds: [cve.id],
+      }));
+    } catch (e) {
+      console.warn('Failed to fetch live CVE feeds:', e);
+      if (opts?.throwOnError) throw e;
+      return [];
+    }
   },
 
-  getNews: async () => {
+  getNews: async (opts?: DataFetchOptions) => {
     if (isPublicDemo()) return DEMO_NEWS;
     try {
-      const data = await fetchThreatNews();
+      const data = await fetchThreatNews({ throwOnAllFailed: opts?.throwOnError });
       if (data && data.length > 0) return data;
     } catch (e) {
       console.warn('Failed to fetch live news:', e);
+      if (opts?.throwOnError) throw e;
     }
     return [];
   },
 
-  getCves: async () => {
+  getCves: async (opts?: DataFetchOptions) => {
     if (isPublicDemo()) return DEMO_CVES;
     try {
-      const data = await fetchCveUpdates();
+      const data = await fetchCveUpdates(undefined, { throwOnAllFailed: opts?.throwOnError });
       if (data && data.length > 0) return data;
     } catch (e) {
       console.warn('Failed to fetch live CVEs:', e);
+      if (opts?.throwOnError) throw e;
     }
     return [];
   },

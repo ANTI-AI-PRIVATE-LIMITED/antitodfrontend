@@ -303,9 +303,13 @@ export interface ThreatMapPointV3 {
 }
 
 export interface ThreatMapTargetV3 {
-    honeypot: string;
-    geo_lat: number;
-    geo_lon: number;
+    id?: string;
+    label?: string;
+    lat?: number;
+    lon?: number;
+    honeypot?: string;
+    geo_lat?: number;
+    geo_lon?: number;
 }
 
 export interface ThreatMapV3Response {
@@ -415,6 +419,11 @@ export interface GetHostCommandsV3Response {
 export interface StatsV3 {
     total_hosts: number;
     total_events: number;
+    total_countries?: number;
+    total_data_sources?: number;
+    blacklisted_hosts?: number;
+    total_asns?: number;
+    unknown_asn_events?: number;
     hosts_by_risk: Array<{
         risk_level: 'low' | 'medium' | 'high' | 'critical';
         count: number;
@@ -423,6 +432,16 @@ export interface StatsV3 {
         country: string;
         count: number;
     }>;
+    top_asns?: Array<{
+        asn: string;
+        count: number;
+    }>;
+}
+
+export interface GetStatsV3Params {
+    start_time?: string;
+    end_time?: string;
+    exclude_private?: boolean;
 }
 
 // ── V3 Filters ──────────────────────────────────────────────────────────────
@@ -444,6 +463,10 @@ export interface HostFiltersV3 {
 export interface TimelineBucket {
     time: string;
     total_events: number;
+    critical?: number;
+    high?: number;
+    medium?: number;
+    low?: number;
     event_types?: string[];
     honeypots?: string[];
 }
@@ -591,8 +614,8 @@ export const honeypotServiceV3 = {
     /**
      * Get dashboard statistics (V3)
      */
-    async getStats(): Promise<StatsV3> {
-        const response = await api.get<StatsV3>(API_ENDPOINTS.GET_STATS_V3);
+    async getStats(params?: GetStatsV3Params): Promise<StatsV3> {
+        const response = await api.get<StatsV3>(API_ENDPOINTS.GET_STATS_V3, { params });
         return response.data;
     },
 

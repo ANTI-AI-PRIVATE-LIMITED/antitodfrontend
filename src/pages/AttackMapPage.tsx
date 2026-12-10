@@ -149,7 +149,7 @@ export default function AttackMapPage({
             (tMap?.points || []).forEach((p: any) => { if (p?.src_ip) byIp.set(p.src_ip, p); });
             let names: Intl.DisplayNames | null = null;
             try { names = new Intl.DisplayNames(['en'], { type: 'region' }); } catch { /* unsupported */ }
-            const sev = (n: number) => (n >= 80 ? 'critical' : n >= 60 ? 'high' : n >= 40 ? 'medium' : 'low');
+            const sev = (n: number) => (n >= 80 ? 'critical' : n >= 50 ? 'high' : n >= 20 ? 'medium' : 'low');
             const filled = (evts || []).map((e: any) => {
                 const hp = byIp.get(e?.src_ip);
                 const rawCode = e?.geo_country || hp?.geo_country;
@@ -298,7 +298,7 @@ export default function AttackMapPage({
                             }
 
                             const resolved = resolveCountryPlotPosition(
-                                event.countryCode,
+                                event.countryCode || event.country,
                                 (event as any).geoLat,
                                 (event as any).geoLon,
                             );
@@ -362,45 +362,80 @@ export default function AttackMapPage({
 
     const globeData = useMemo(() => {
         const arcs: ThreeGlobeArc[] = [];
-        const points: ThreeGlobePoint[] = [
-            {
+        const points: ThreeGlobePoint[] = [];
+        const rings: ThreeGlobeRing[] = [];
+        const labels: ThreeGlobeLabel[] = [];
+
+        const firstTarget = threatMapData?.targets?.[0];
+        const hasLiveTarget = Boolean(
+            firstTarget &&
+            typeof (firstTarget.geo_lat ?? firstTarget.lat) === 'number' &&
+            typeof (firstTarget.geo_lon ?? firstTarget.lon) === 'number',
+        );
+        const targetLat = hasLiveTarget
+            ? (firstTarget!.geo_lat ?? firstTarget!.lat)!
+            : isPublicDemo()
+              ? DEFAULT_HQ[1]
+              : null;
+        const targetLng = hasLiveTarget
+            ? (firstTarget!.geo_lon ?? firstTarget!.lon)!
+            : isPublicDemo()
+              ? DEFAULT_HQ[0]
+              : null;
+        const targetLabel = hasLiveTarget
+            ? (firstTarget!.label || firstTarget!.honeypot || 'Honeypot Sensor')
+            : isPublicDemo()
+              ? 'DEMO SENSOR HUB (US-EAST)'
+              : null;
+
+        if (targetLat !== null && targetLng !== null && targetLabel) {
+            points.push({
                 id: 'hq-collection',
-                lat: DEFAULT_HQ[1],
-                lng: DEFAULT_HQ[0],
+                lat: targetLat,
+                lng: targetLng,
                 color: '#38bdf8',
                 radius: 0.65,
                 altitude: 0.02,
-                label: 'COLLECTION INFRASTRUCTURE'
-            }
-        ];
-        const rings: ThreeGlobeRing[] = [
-            {
+                label: targetLabel,
+            });
+            rings.push({
                 id: 'hq-pulse',
-                lat: DEFAULT_HQ[1],
-                lng: DEFAULT_HQ[0],
+                lat: targetLat,
+                lng: targetLng,
                 color: '#38bdf8',
                 maxR: 3.8,
                 speed: 2.0,
-                repeat: 1400
-            }
-        ];
+                repeat: 1400,
+            });
+            labels.push({
+                id: 'hq-label',
+                lat: targetLat,
+                lng: targetLng,
+                text: targetLabel,
+                color: '#38bdf8',
+                size: 1.1,
+            });
+        }
 
         plottedCountries.forEach((c, idx) => {
             const coords = c.coords || COUNTRY_COORDS[c.countryCode?.toUpperCase()];
             if (coords) {
                 const color = severityColor(c.severity || 'low');
                 const sevUpper = (c.severity?.toUpperCase() || 'MEDIUM') as 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
-                arcs.push({
-                    id: `arc-${c.countryCode}-${idx}`,
-                    startLat: coords[1],
-                    startLng: coords[0],
-                    endLat: DEFAULT_HQ[1],
-                    endLng: DEFAULT_HQ[0],
-                    color,
-                    risk: sevUpper === 'CRITICAL' || sevUpper === 'HIGH' || sevUpper === 'MEDIUM' || sevUpper === 'LOW' ? sevUpper : 'HIGH',
-                    country: c.country,
-                    order: idx
-                });
+                if (targetLat !== null && targetLng !== null) {
+                    arcs.push({
+                        id: `arc-${c.countryCode}-${idx}`,
+                        startLat: coords[1],
+                        startLng: coords[0],
+                        endLat: targetLat,
+                        endLng: targetLng,
+                        targetLabel: targetLabel || undefined,
+                        color,
+                        risk: sevUpper === 'CRITICAL' || sevUpper === 'HIGH' || sevUpper === 'MEDIUM' || sevUpper === 'LOW' ? sevUpper : 'HIGH',
+                        country: c.country,
+                        order: idx
+                    });
+                }
                 points.push({
                     id: `pt-${c.countryCode}`,
                     lat: coords[1],
@@ -424,25 +459,25 @@ export default function AttackMapPage({
 
         // Add live threat map points from V3 threat-map endpoint
         if (threatMapData?.points && threatMapData.points.length > 0) {
-            const targetLat = threatMapData.targets?.[0]?.geo_lat ?? DEFAULT_HQ[1];
-            const targetLng = threatMapData.targets?.[0]?.geo_lon ?? DEFAULT_HQ[0];
-
             threatMapData.points.forEach((p, idx) => {
                 if (typeof p.geo_lat === 'number' && typeof p.geo_lon === 'number' && (p.geo_lat !== 0 || p.geo_lon !== 0)) {
                     const color = severityColor((p.risk_level?.toLowerCase() || 'medium') as any);
                     const riskUpper = (p.risk_level?.toUpperCase() || 'MEDIUM') as 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
 
-                    arcs.push({
-                        id: `arc-threat-${p.src_ip}-${idx}`,
-                        startLat: p.geo_lat,
-                        startLng: p.geo_lon,
-                        endLat: targetLat,
-                        endLng: targetLng,
-                        color,
-                        risk: riskUpper,
-                        country: p.geo_country || 'Unknown',
-                        order: idx + 100,
-                    });
+                    if (targetLat !== null && targetLng !== null) {
+                        arcs.push({
+                            id: `arc-threat-${p.src_ip}-${idx}`,
+                            startLat: p.geo_lat,
+                            startLng: p.geo_lon,
+                            endLat: targetLat,
+                            endLng: targetLng,
+                            targetLabel: targetLabel || undefined,
+                            color,
+                            risk: riskUpper,
+                            country: p.geo_country || 'Unknown',
+                            order: idx + 100,
+                        });
+                    }
 
                     points.push({
                         id: `pt-threat-${p.src_ip}`,
@@ -466,17 +501,6 @@ export default function AttackMapPage({
                 }
             });
         }
-
-        const labels: ThreeGlobeLabel[] = [
-            {
-                id: 'hq-label',
-                lat: DEFAULT_HQ[1],
-                lng: DEFAULT_HQ[0],
-                text: 'COLLECTION HQ',
-                color: '#38bdf8',
-                size: 1.1
-            }
-        ];
 
         return { arcs, points, rings, labels };
     }, [plottedCountries, threatMapData]);

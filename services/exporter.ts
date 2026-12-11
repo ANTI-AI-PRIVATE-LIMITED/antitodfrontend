@@ -1,5 +1,6 @@
 
 import { AnalyzedHost, WebCheckResult, StrideThreat } from '../types';
+import { escapeCsv, neutralizeCsvFormula } from '../src/utils/exportHelpers';
 import type { HostV3 } from '../api/services';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -40,7 +41,7 @@ export const generateCSV = (data: AnalyzedHost[]): string => {
         multiSourceBonus: 0
     };
     
-    const safeStr = (str: string) => `"${str.replace(/"/g, '""')}"`;
+    const safeStr = (str: string) => escapeCsv(str);
 
     return [
       host.ip,
@@ -103,7 +104,7 @@ export const generateSTIX = (data: AnalyzedHost[]): string => {
 const csvEscape = (v: string | number | boolean | null | undefined): string => {
   if (v === null || v === undefined) return '';
   if (typeof v === 'number' || typeof v === 'boolean') return String(v);
-  const s = String(v);
+  const s = neutralizeCsvFormula(String(v));
   if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 };

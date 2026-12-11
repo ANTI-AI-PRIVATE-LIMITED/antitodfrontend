@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback, useImperativeHandle, forwardRef } from 'react';
 import Globe, { GlobeMethods } from 'react-globe.gl';
 import * as THREE from 'three';
+import { formatGlobeArcLabel, formatGlobePointLabel } from '../../src/utils/globeLabels';
 
 export interface ThreeGlobeArc {
     id: string | number;
@@ -216,14 +217,14 @@ export const ThreeGlobeView = forwardRef<ThreeGlobeViewHandle, ThreeGlobeViewPro
                     arcDashAnimateTime={2200}
                     arcLabel={(d: any) => {
                         const arc = d as ThreeGlobeArc;
-                        return `
-                            <div style="background: rgba(10,12,16,0.92); border: 1px solid ${arc.color}; padding: 6px 10px; border-radius: 6px; font-family: monospace; font-size: 11px; color: #fff; box-shadow: 0 0 15px rgba(0,0,0,0.8); pointer-events: none;">
-                                <div style="font-weight: bold; color: ${arc.color}; margin-bottom: 2px;">${arc.risk} THREAT</div>
-                                <div><strong>Target:</strong> ${arc.targetLabel || 'Honeypot Sensor'}</div>
-                                <div><strong>Origin:</strong> ${arc.country || 'Unknown'} (${arc.ip || 'N/A'})</div>
-                                <div style="color: #bbb; margin-top: 2px;">${arc.signature || 'Suspicious Traffic'}</div>
-                            </div>
-                        `;
+                        return formatGlobeArcLabel({
+                            targetLabel: arc.targetLabel,
+                            color: arc.color,
+                            risk: arc.risk,
+                            country: arc.country,
+                            ip: arc.ip,
+                            signature: arc.signature,
+                        });
                     }}
                     ringsData={rings}
                     ringLat={(d: any) => (d as ThreeGlobeRing).lat}
@@ -244,15 +245,7 @@ export const ThreeGlobeView = forwardRef<ThreeGlobeViewHandle, ThreeGlobeViewPro
                     pointColor={(d: any) => (d as ThreeGlobePoint).color}
                     pointRadius={(d: any) => (d as ThreeGlobePoint).radius}
                     pointAltitude={(d: any) => (d as ThreeGlobePoint).altitude ?? 0.015}
-                    pointLabel={(d: any) => {
-                        const pt = d as ThreeGlobePoint;
-                        if (!pt.label) return '';
-                        return `
-                            <div style="background: rgba(10,12,16,0.92); border: 1px solid ${pt.color}; padding: 4px 8px; border-radius: 4px; font-family: monospace; font-size: 10px; color: #fff; pointer-events: none;">
-                                ${pt.label}
-                            </div>
-                        `;
-                    }}
+                    pointLabel={(d: any) => formatGlobePointLabel(d as ThreeGlobePoint)}
                     labelsData={labels}
                     labelLat={(d: any) => (d as ThreeGlobeLabel).lat}
                     labelLng={(d: any) => (d as ThreeGlobeLabel).lng}

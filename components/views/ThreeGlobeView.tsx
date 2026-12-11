@@ -1,6 +1,12 @@
 import React, { useEffect, useRef, useState, useCallback, useImperativeHandle, forwardRef } from 'react';
 import Globe, { GlobeMethods } from 'react-globe.gl';
 import * as THREE from 'three';
+// VAPT-R-04: arcLabel/pointLabel below return raw HTML strings that react-globe.gl sets via
+// innerHTML for the hover tooltip. The interpolated values (target label, country, ip,
+// signature, point label) all come from honeypot telemetry, which an attacker controls, so an
+// unescaped value here runs as script when the tooltip is shown. Every value must go through
+// escapeHtml before it is put inside the template literal.
+import { escapeHtml } from '../../utils/escapeHtml';
 
 export interface ThreeGlobeArc {
     id: string | number;
@@ -215,12 +221,14 @@ export const ThreeGlobeView = forwardRef<ThreeGlobeViewHandle, ThreeGlobeViewPro
                     arcDashAnimateTime={2200}
                     arcLabel={(d: any) => {
                         const arc = d as ThreeGlobeArc;
+                        // VAPT-R-04: every attacker-reachable field is escaped; color/risk come
+                        // from our own fixed enums/palette, not from honeypot telemetry.
                         return `
                             <div style="background: rgba(10,12,16,0.92); border: 1px solid ${arc.color}; padding: 6px 10px; border-radius: 6px; font-family: monospace; font-size: 11px; color: #fff; box-shadow: 0 0 15px rgba(0,0,0,0.8); pointer-events: none;">
-                                <div style="font-weight: bold; color: ${arc.color}; margin-bottom: 2px;">${arc.risk} THREAT</div>
+                                <div style="font-weight: bold; color: ${arc.color}; margin-bottom: 2px;">${escapeHtml(arc.risk)} THREAT</div>
                                 <div><strong>Target:</strong> Collection HQ</div>
-                                <div><strong>Origin:</strong> ${arc.country || 'Unknown'} (${arc.ip || 'N/A'})</div>
-                                <div style="color: #bbb; margin-top: 2px;">${arc.signature || 'Suspicious Traffic'}</div>
+                                <div><strong>Origin:</strong> ${escapeHtml(arc.country || 'Unknown')} (${escapeHtml(arc.ip || 'N/A')})</div>
+                                <div style="color: #bbb; margin-top: 2px;">${escapeHtml(arc.signature || 'Suspicious Traffic')}</div>
                             </div>
                         `;
                     }}
@@ -246,9 +254,10 @@ export const ThreeGlobeView = forwardRef<ThreeGlobeViewHandle, ThreeGlobeViewPro
                     pointLabel={(d: any) => {
                         const pt = d as ThreeGlobePoint;
                         if (!pt.label) return '';
+                        // VAPT-R-04: pt.label comes from honeypot telemetry.
                         return `
                             <div style="background: rgba(10,12,16,0.92); border: 1px solid ${pt.color}; padding: 4px 8px; border-radius: 4px; font-family: monospace; font-size: 10px; color: #fff; pointer-events: none;">
-                                ${pt.label}
+                                ${escapeHtml(pt.label)}
                             </div>
                         `;
                     }}

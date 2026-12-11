@@ -27,7 +27,7 @@ import { dataProvider } from '../services/dataProvider';
 import { useAppData } from '../contexts/AppDataContext';
 import { isPublicDemo } from '../utils/demoMode';
 import { DEFAULT_HQ } from '../../components/views/AttackMapView';
-import { COUNTRY_COORDS, resolveCountryPlotPosition } from '../utils/geoCountries';
+import { COUNTRY_COORDS, projectLonLatToPercent, resolveCountryPlotPosition } from '../utils/geoCountries';
 import type { ThreeGlobeArc, ThreeGlobeRing, ThreeGlobePoint, ThreeGlobeLabel } from '../../components/views/ThreeGlobeView';
 
 const ThreeGlobeView = React.lazy(() =>
@@ -91,15 +91,20 @@ function formatTime(timestamp: string): string {
         return '—';
     }
 
-    return date.toLocaleTimeString(
-        'en-US',
-        {
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-            hour12: false,
-        },
-    );
+    try {
+        return date.toLocaleTimeString(
+            'en-US',
+            {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false,
+                timeZoneName: 'short',
+            },
+        );
+    } catch {
+        return date.toISOString().slice(11, 19) + ' UTC';
+    }
 }
 
 function formatDate(timestamp: string): string {
@@ -149,7 +154,7 @@ export default function AttackMapPage({
             (tMap?.points || []).forEach((p: any) => { if (p?.src_ip) byIp.set(p.src_ip, p); });
             let names: Intl.DisplayNames | null = null;
             try { names = new Intl.DisplayNames(['en'], { type: 'region' }); } catch { /* unsupported */ }
-            const sev = (n: number) => (n >= 80 ? 'critical' : n >= 60 ? 'high' : n >= 40 ? 'medium' : 'low');
+            const sev = (n: number) => (n >= 80 ? 'critical' : n >= 50 ? 'high' : n >= 20 ? 'medium' : 'low');
             const filled = (evts || []).map((e: any) => {
                 const hp = byIp.get(e?.src_ip);
                 const rawCode = e?.geo_country || hp?.geo_country;
@@ -298,7 +303,7 @@ export default function AttackMapPage({
                             }
 
                             const resolved = resolveCountryPlotPosition(
-                                event.countryCode,
+                                event.countryCode || event.country,
                                 (event as any).geoLat,
                                 (event as any).geoLon,
                             );
@@ -360,47 +365,90 @@ export default function AttackMapPage({
         });
     };
 
+    const resolvedHqTarget = useMemo(() => {
+        const firstTarget = threatMapData?.targets?.[0];
+        const hasLiveTarget = Boolean(
+            firstTarget &&
+            typeof (firstTarget.geo_lat ?? firstTarget.lat) === 'number' &&
+            typeof (firstTarget.geo_lon ?? firstTarget.lon) === 'number',
+        );
+        const targetLat = hasLiveTarget
+            ? (firstTarget!.geo_lat ?? firstTarget!.lat)!
+            : isPublicDemo()
+              ? DEFAULT_HQ[1]
+              : null;
+        const targetLng = hasLiveTarget
+            ? (firstTarget!.geo_lon ?? firstTarget!.lon)!
+            : isPublicDemo()
+              ? DEFAULT_HQ[0]
+              : null;
+        const targetLabel = hasLiveTarget
+            ? (firstTarget!.label || firstTarget!.honeypot || 'Honeypot Sensor')
+            : isPublicDemo()
+              ? 'DEMO SENSOR HUB (US-EAST)'
+              : null;
+        const layout = targetLat !== null && targetLng !== null
+            ? projectLonLatToPercent(targetLng, targetLat)
+            : null;
+        return { targetLat, targetLng, targetLabel, layout };
+    }, [threatMapData]);
+
     const globeData = useMemo(() => {
         const arcs: ThreeGlobeArc[] = [];
-        const points: ThreeGlobePoint[] = [
-            {
+        const points: ThreeGlobePoint[] = [];
+        const rings: ThreeGlobeRing[] = [];
+        const labels: ThreeGlobeLabel[] = [];
+
+        const { targetLat, targetLng, targetLabel } = resolvedHqTarget;
+
+        if (targetLat !== null && targetLng !== null && targetLabel) {
+            points.push({
                 id: 'hq-collection',
-                lat: DEFAULT_HQ[1],
-                lng: DEFAULT_HQ[0],
+                lat: targetLat,
+                lng: targetLng,
                 color: '#38bdf8',
                 radius: 0.65,
                 altitude: 0.02,
-                label: 'COLLECTION INFRASTRUCTURE'
-            }
-        ];
-        const rings: ThreeGlobeRing[] = [
-            {
+                label: targetLabel,
+            });
+            rings.push({
                 id: 'hq-pulse',
-                lat: DEFAULT_HQ[1],
-                lng: DEFAULT_HQ[0],
+                lat: targetLat,
+                lng: targetLng,
                 color: '#38bdf8',
                 maxR: 3.8,
                 speed: 2.0,
-                repeat: 1400
-            }
-        ];
+                repeat: 1400,
+            });
+            labels.push({
+                id: 'hq-label',
+                lat: targetLat,
+                lng: targetLng,
+                text: targetLabel,
+                color: '#38bdf8',
+                size: 1.1,
+            });
+        }
 
         plottedCountries.forEach((c, idx) => {
             const coords = c.coords || COUNTRY_COORDS[c.countryCode?.toUpperCase()];
             if (coords) {
                 const color = severityColor(c.severity || 'low');
                 const sevUpper = (c.severity?.toUpperCase() || 'MEDIUM') as 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
-                arcs.push({
-                    id: `arc-${c.countryCode}-${idx}`,
-                    startLat: coords[1],
-                    startLng: coords[0],
-                    endLat: DEFAULT_HQ[1],
-                    endLng: DEFAULT_HQ[0],
-                    color,
-                    risk: sevUpper === 'CRITICAL' || sevUpper === 'HIGH' || sevUpper === 'MEDIUM' || sevUpper === 'LOW' ? sevUpper : 'HIGH',
-                    country: c.country,
-                    order: idx
-                });
+                if (targetLat !== null && targetLng !== null) {
+                    arcs.push({
+                        id: `arc-${c.countryCode}-${idx}`,
+                        startLat: coords[1],
+                        startLng: coords[0],
+                        endLat: targetLat,
+                        endLng: targetLng,
+                        targetLabel: targetLabel || undefined,
+                        color,
+                        risk: sevUpper === 'CRITICAL' || sevUpper === 'HIGH' || sevUpper === 'MEDIUM' || sevUpper === 'LOW' ? sevUpper : 'HIGH',
+                        country: c.country,
+                        order: idx
+                    });
+                }
                 points.push({
                     id: `pt-${c.countryCode}`,
                     lat: coords[1],
@@ -424,25 +472,25 @@ export default function AttackMapPage({
 
         // Add live threat map points from V3 threat-map endpoint
         if (threatMapData?.points && threatMapData.points.length > 0) {
-            const targetLat = threatMapData.targets?.[0]?.geo_lat ?? DEFAULT_HQ[1];
-            const targetLng = threatMapData.targets?.[0]?.geo_lon ?? DEFAULT_HQ[0];
-
             threatMapData.points.forEach((p, idx) => {
                 if (typeof p.geo_lat === 'number' && typeof p.geo_lon === 'number' && (p.geo_lat !== 0 || p.geo_lon !== 0)) {
                     const color = severityColor((p.risk_level?.toLowerCase() || 'medium') as any);
                     const riskUpper = (p.risk_level?.toUpperCase() || 'MEDIUM') as 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
 
-                    arcs.push({
-                        id: `arc-threat-${p.src_ip}-${idx}`,
-                        startLat: p.geo_lat,
-                        startLng: p.geo_lon,
-                        endLat: targetLat,
-                        endLng: targetLng,
-                        color,
-                        risk: riskUpper,
-                        country: p.geo_country || 'Unknown',
-                        order: idx + 100,
-                    });
+                    if (targetLat !== null && targetLng !== null) {
+                        arcs.push({
+                            id: `arc-threat-${p.src_ip}-${idx}`,
+                            startLat: p.geo_lat,
+                            startLng: p.geo_lon,
+                            endLat: targetLat,
+                            endLng: targetLng,
+                            targetLabel: targetLabel || undefined,
+                            color,
+                            risk: riskUpper,
+                            country: p.geo_country || 'Unknown',
+                            order: idx + 100,
+                        });
+                    }
 
                     points.push({
                         id: `pt-threat-${p.src_ip}`,
@@ -467,19 +515,8 @@ export default function AttackMapPage({
             });
         }
 
-        const labels: ThreeGlobeLabel[] = [
-            {
-                id: 'hq-label',
-                lat: DEFAULT_HQ[1],
-                lng: DEFAULT_HQ[0],
-                text: 'COLLECTION HQ',
-                color: '#38bdf8',
-                size: 1.1
-            }
-        ];
-
         return { arcs, points, rings, labels };
-    }, [plottedCountries, threatMapData]);
+    }, [plottedCountries, threatMapData, resolvedHqTarget]);
 
     const severityTotal = Math.max(
         eventCount,
@@ -622,7 +659,7 @@ export default function AttackMapPage({
                             </span>
 
                             <strong>
-                                {rankedCountries.length}
+                                {Object.keys(countryCounts).length}
                             </strong>
 
                             <small>
@@ -688,7 +725,10 @@ export default function AttackMapPage({
                                             display: 'inline-flex',
                                             alignItems: 'center',
                                             gap: '5px',
-                                            padding: '4px 8px',
+                                            width: 'auto',
+                                            minHeight: '30px',
+                                            padding: '4px 10px',
+                                            whiteSpace: 'nowrap',
                                             fontSize: '11px',
                                             fontWeight: 'bold',
                                             fontFamily: 'monospace',
@@ -706,14 +746,13 @@ export default function AttackMapPage({
                                     <button
                                         type="button"
                                         title="Refresh telemetry"
-                                        onClick={() =>
-                                            onNavigate(
-                                                'honeypot_logs',
-                                            )
-                                        }
+                                        onClick={() => {
+                                            void fetchEvents();
+                                        }}
                                     >
                                         <RefreshCw
                                             size={14}
+                                            className={isLoading ? 'animate-spin' : ''}
                                         />
                                     </button>
 
@@ -761,25 +800,56 @@ export default function AttackMapPage({
 
                                         <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.25, backgroundImage: 'url(/world-map.svg)', backgroundSize: '100% 100%', backgroundRepeat: 'no-repeat', backgroundPosition: 'center', filter: 'invert(1)', pointerEvents: 'none', zIndex: 0 }} />
 
-                                        <div className="at-map-route route-one" />
-                                        <div className="at-map-route route-two" />
-                                        <div className="at-map-route route-three" />
+                                        {resolvedHqTarget.layout && plottedCountries.length > 0 && (
+                                            <svg
+                                                viewBox="0 0 100 100"
+                                                preserveAspectRatio="none"
+                                                style={{
+                                                    position: 'absolute',
+                                                    inset: 0,
+                                                    width: '100%',
+                                                    height: '100%',
+                                                    pointerEvents: 'none',
+                                                    zIndex: 2,
+                                                }}
+                                            >
+                                                {plottedCountries.map((c) => (
+                                                    <line
+                                                        key={`route-${c.countryCode}`}
+                                                        x1={c.layout.left}
+                                                        y1={c.layout.top}
+                                                        x2={resolvedHqTarget.layout!.left}
+                                                        y2={resolvedHqTarget.layout!.top}
+                                                        stroke={severityColor(c.severity || 'low')}
+                                                        strokeWidth="0.22"
+                                                        strokeOpacity="0.45"
+                                                        strokeDasharray="1.1 0.9"
+                                                    />
+                                                ))}
+                                            </svg>
+                                        )}
 
-                                        <div className="at-map-hq">
-                                            <span className="at-map-hq-ring" />
+                                        {resolvedHqTarget.layout && resolvedHqTarget.targetLabel && (
+                                            <div
+                                                className="at-map-hq"
+                                                style={{
+                                                    left: `${resolvedHqTarget.layout.left}%`,
+                                                    top: `${resolvedHqTarget.layout.top}%`,
+                                                }}
+                                            >
+                                                <span className="at-map-hq-ring" />
 
-                                            <span className="at-map-hq-core">
-                                                <Crosshair
-                                                    size={16}
-                                                />
-                                            </span>
+                                                <span className="at-map-hq-core">
+                                                    <Crosshair
+                                                        size={16}
+                                                    />
+                                                </span>
 
-                                            <span>
-                                                COLLECTION
-                                                <br />
-                                                INFRASTRUCTURE
-                                            </span>
-                                        </div>
+                                                <span>
+                                                    {resolvedHqTarget.targetLabel}
+                                                </span>
+                                            </div>
+                                        )}
 
                                         {plottedCountries.map(
                                             (country) => {

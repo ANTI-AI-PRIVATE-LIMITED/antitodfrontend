@@ -22,11 +22,11 @@ describe('ThreeGlobeView tooltip XSS (VAPT-R-04)', () => {
 
   test('every attacker-controlled field in arcLabel is passed through escapeHtml', () => {
     const arcLabelBlock = src.slice(src.indexOf('arcLabel={'), src.indexOf('ringsData={'));
-    for (const field of ['arc.risk', 'arc.country', 'arc.ip', 'arc.signature']) {
+    for (const field of ['arc.risk', 'arc.targetLabel', 'arc.country', 'arc.ip', 'arc.signature']) {
       expect(arcLabelBlock).toContain(`escapeHtml(${field}`);
     }
     // None of these fields may appear directly interpolated without escapeHtml wrapping them.
-    for (const field of ['${arc.risk}', '${arc.country', '${arc.ip', '${arc.signature']) {
+    for (const field of ['${arc.risk}', '${arc.targetLabel', '${arc.country', '${arc.ip', '${arc.signature']) {
       expect(arcLabelBlock).not.toContain(field);
     }
   });

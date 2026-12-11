@@ -268,6 +268,7 @@ export default function ViewRouter({
           feodoItems={feodoItems}
           malwareBazaarItems={malwareBazaarItems}
           threatFoxItems={threatFoxItems}
+          sslBlItems={sslBlItems}
           ja3Items={ja3Items}
           ransomwarePosts={ransomwarePosts}
           ransomwareGroups={ransomwareGroups}

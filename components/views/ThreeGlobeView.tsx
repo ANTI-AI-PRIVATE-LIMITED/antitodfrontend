@@ -14,6 +14,7 @@ export interface ThreeGlobeArc {
     startLng: number;
     endLat: number;
     endLng: number;
+    targetLabel?: string;
     color: string;
     risk: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
     signature?: string;
@@ -226,7 +227,7 @@ export const ThreeGlobeView = forwardRef<ThreeGlobeViewHandle, ThreeGlobeViewPro
                         return `
                             <div style="background: rgba(10,12,16,0.92); border: 1px solid ${arc.color}; padding: 6px 10px; border-radius: 6px; font-family: monospace; font-size: 11px; color: #fff; box-shadow: 0 0 15px rgba(0,0,0,0.8); pointer-events: none;">
                                 <div style="font-weight: bold; color: ${arc.color}; margin-bottom: 2px;">${escapeHtml(arc.risk)} THREAT</div>
-                                <div><strong>Target:</strong> Collection HQ</div>
+                                <div><strong>Target:</strong> ${escapeHtml(arc.targetLabel || 'Honeypot Sensor')}</div>
                                 <div><strong>Origin:</strong> ${escapeHtml(arc.country || 'Unknown')} (${escapeHtml(arc.ip || 'N/A')})</div>
                                 <div style="color: #bbb; margin-top: 2px;">${escapeHtml(arc.signature || 'Suspicious Traffic')}</div>
                             </div>

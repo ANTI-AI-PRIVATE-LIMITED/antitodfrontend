@@ -9501,10 +9501,10 @@
   left: 56%;
   top: 50%;
   z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 11px;
+  width: 34px;
+  height: 34px;
   transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 
 .at-map-hq-core {
@@ -9526,6 +9526,7 @@
 .at-map-hq-ring {
   position: absolute;
   left: 0;
+  top: 0;
   width: 34px;
   height: 34px;
   border: 1px dashed rgba(229, 72, 77, 0.24);
@@ -9534,6 +9535,11 @@
 }
 
 .at-map-hq > span:last-child {
+  position: absolute;
+  left: 42px;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
   color: #898989;
   font-size: 8px;
   font-weight: 650;

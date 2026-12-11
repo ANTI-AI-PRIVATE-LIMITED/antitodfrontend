@@ -55,27 +55,78 @@ export const COUNTRY_COORDS: Record<string, [number, number]> = {
   YE: [48.5, 15.6], YT: [45.2, -12.8], ZA: [22.9, -30.5], ZM: [27.8, -13.1], ZW: [29.2, -19.0],
 };
 
-// Calibrated 2D percentage overrides for the /world-map.svg illustration
+// Calibrated 2D percentage overrides matched to /world-map.svg (viewBox 0 0 950 620)
 const SVG_ANCHOR_LAYOUT: Record<string, { left: number; top: number }> = {
-  CN: { left: 70, top: 42 },
-  RU: { left: 61, top: 26 },
-  US: { left: 19, top: 43 },
-  DE: { left: 50, top: 39 },
-  NL: { left: 49, top: 36 },
-  BR: { left: 30, top: 68 },
-  IN: { left: 63, top: 54 },
-  VN: { left: 74, top: 55 },
-  KR: { left: 79, top: 44 },
-  IR: { left: 58, top: 51 },
-  KP: { left: 78, top: 41 },
-  UA: { left: 54, top: 36 },
-  FR: { left: 47, top: 43 },
-  JP: { left: 84, top: 43 },
+  CN: { left: 75.5, top: 32.9 },
+  RU: { left: 68.5, top: 18.1 },
+  US: { left: 21.7, top: 33.6 },
+  DE: { left: 50.5, top: 28.7 },
+  NL: { left: 49.1, top: 27.9 },
+  BR: { left: 31.7, top: 61.6 },
+  IN: { left: 71.5, top: 43.6 },
+  VN: { left: 78.7, top: 45.9 },
+  KR: { left: 83.2, top: 33.3 },
+  IR: { left: 62.8, top: 38.4 },
+  KP: { left: 82.5, top: 30.8 },
+  UA: { left: 56.0, top: 29.8 },
+  FR: { left: 48.2, top: 31.1 },
+  JP: { left: 85.9, top: 32.1 },
 };
 
 const COUNTRY_ALIASES: Record<string, string> = {
   UK: 'GB',
+  USA: 'US',
+  'U.S.': 'US',
+  'U.S.A.': 'US',
+  'UNITED STATES': 'US',
+  'UNITED STATES OF AMERICA': 'US',
+  'UNITED KINGDOM': 'GB',
+  'GREAT BRITAIN': 'GB',
+  RUSSIA: 'RU',
+  'RUSSIAN FEDERATION': 'RU',
+  'SOUTH KOREA': 'KR',
+  'REPUBLIC OF KOREA': 'KR',
+  'NORTH KOREA': 'KP',
+  'DEMOCRATIC PEOPLES REPUBLIC OF KOREA': 'KP',
+  IRAN: 'IR',
+  'ISLAMIC REPUBLIC OF IRAN': 'IR',
+  VIETNAM: 'VN',
+  'VIET NAM': 'VN',
+  TAIWAN: 'TW',
+  UAE: 'AE',
+  'UNITED ARAB EMIRATES': 'AE',
+  'CZECH REPUBLIC': 'CZ',
+  CZECHIA: 'CZ',
+  TURKIYE: 'TR',
+  TURKEY: 'TR',
+  NETHERLANDS: 'NL',
+  'THE NETHERLANDS': 'NL',
+  SYRIA: 'SY',
+  VENEZUELA: 'VE',
+  BOLIVIA: 'BO',
+  TANZANIA: 'TZ',
+  MOLDOVA: 'MD',
+  LAOS: 'LA',
+  BRUNEI: 'BN',
+  'HONG KONG': 'HK',
+  PALESTINE: 'PS',
 };
+
+const COUNTRY_NAME_TO_ISO: Record<string, string> = (() => {
+  const map: Record<string, string> = { ...COUNTRY_ALIASES };
+  try {
+    const display = new Intl.DisplayNames(['en'], { type: 'region' });
+    for (const code of Object.keys(COUNTRY_COORDS)) {
+      const name = display.of(code);
+      if (name) {
+        map[name.trim().toUpperCase()] = code;
+      }
+    }
+  } catch {
+    // Intl.DisplayNames fallback keeps static aliases
+  }
+  return map;
+})();
 
 function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
@@ -84,7 +135,18 @@ function clamp(val: number, min: number, max: number): number {
 export function normalizeCountryCode(countryCode?: string): string {
   const raw = String(countryCode || '').trim().toUpperCase();
   if (!raw) return '';
-  return COUNTRY_ALIASES[raw] ?? raw;
+  if (COUNTRY_ALIASES[raw]) return COUNTRY_ALIASES[raw];
+  if (COUNTRY_COORDS[raw]) return raw;
+  return COUNTRY_NAME_TO_ISO[raw] ?? raw;
+}
+
+/**
+ * Resolves [lon, lat] coordinates for any ISO-2 code or country name worldwide.
+ */
+export function resolveCountryCoords(countryOrCode?: string | null): [number, number] | null {
+  if (!countryOrCode) return null;
+  const code = normalizeCountryCode(countryOrCode);
+  return code ? (COUNTRY_COORDS[code] ?? null) : null;
 }
 
 /**
@@ -102,8 +164,8 @@ export function resolveValidFlagIsoCode(rawCountry?: string): string | null {
 /** Projects geographic [longitude, latitude] onto clamped (left%, top%) overlay positions for world-map.svg. */
 export function projectLonLatToPercent(lon: number, lat: number): { left: number; top: number } {
   return {
-    left: Math.round(clamp(0.2541 * lon + 44.77, 4, 96) * 10) / 10,
-    top: Math.round(clamp(-0.5165 * lat + 62.7, 6, 92) * 10) / 10,
+    left: Math.round(clamp(0.2815 * lon + 47.593, 4, 96) * 10) / 10,
+    top: Math.round(clamp(-0.5244 * lat + 54.204, 6, 92) * 10) / 10,
   };
 }
 

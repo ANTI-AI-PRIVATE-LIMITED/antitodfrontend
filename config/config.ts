@@ -55,6 +55,10 @@ export const API_ENDPOINTS = {
     SUPER_ADMIN_CUSTOMERS: '/SuperAdminRoutes/customers',
     SUPER_ADMIN_CUSTOMER: '/SuperAdminRoutes/customers/:customerId',
 
+    // Marketing / launch campaigns (SuperAdmin)
+    MARKETING_CAMPAIGNS: '/MarketingRoutes/campaigns',
+    MARKETING_CAMPAIGN_STATUS: '/MarketingRoutes/campaigns/:campaignId/status',
+
     // V1 HoneyPot endpoints (legacy)
     INGEST_LOGS_V1: '/HoneyPotRoutes/ingestHoneyPotLogs',
     GET_LOGS_V1: '/HoneyPotRoutes/getHoneyPotLogs',

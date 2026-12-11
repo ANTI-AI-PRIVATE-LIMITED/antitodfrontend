@@ -201,9 +201,21 @@ export const authService = {
     },
 
     /**
-     * Logout client-side trigger.
+     * Logout. VAPT-005: this used to only clear local storage, so a captured token stayed valid
+     * server-side for its full TTL after the user clicked "Logout". Best-effort notify the backend
+     * to revoke the token too, but never let that block clearing local state - a slow or failed
+     * request should not leave the UI looking signed in.
      */
     logout(): void {
+        const token =
+            localStorage.getItem(AUTH_CONFIG.TOKEN_KEY) || sessionStorage.getItem(AUTH_CONFIG.TOKEN_KEY);
+        if (token) {
+            api
+                .post(API_ENDPOINTS.ADMIN_LOGOUT, {}, { headers: { [AUTH_CONFIG.TOKEN_HEADER]: token } })
+                .catch(() => {
+                    /* best effort - local state is cleared below regardless */
+                });
+        }
         clearAllUserBrowserData();
         localStorage.removeItem(AUTH_CONFIG.TOKEN_KEY);
         localStorage.removeItem(AUTH_CONFIG.TOKEN_EXPIRES_KEY);

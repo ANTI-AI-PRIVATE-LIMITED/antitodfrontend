@@ -35,11 +35,10 @@ export default function PageHeader({
           {(timeRange || actions) && (
             <div className="at-page-actions">
               {timeRange && (
-                <button type="button" className="at-range-control">
+                <div className="at-range-control" style={{ cursor: 'default' }} title="Telemetry window">
                   <Calendar size={13} />
                   <span>{timeRange}</span>
-                  <ChevronRight size={12} />
-                </button>
+                </div>
               )}
               {actions}
             </div>

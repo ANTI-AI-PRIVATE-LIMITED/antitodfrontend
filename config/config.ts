@@ -15,6 +15,7 @@ export const API_ENDPOINTS = {
     // Admin endpoints
     ADMIN_LOGIN: '/AdminRoutes/adminLogin',
     ADMIN_VERIFY_OTP: '/AdminRoutes/adminVerifyOtp',
+    ADMIN_LOGOUT: '/AdminRoutes/logout',
     VERIFY_ADMIN_TOKEN: '/AdminRoutes/verifyAdminAuthToken',
     ADMIN_ME: '/AdminRoutes/me',
     ADMIN_CHANGE_PASSWORD: '/AdminRoutes/me/password',

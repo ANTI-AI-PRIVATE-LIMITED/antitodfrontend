@@ -3,6 +3,7 @@ import { API_ENDPOINTS } from '../../config/config';
 
 const SESSION_KEY = 'at_campaign_session_id';
 const PAGEVIEW_FIRED_KEY = 'at_campaign_pageview_fired';
+const REF_KEY = 'at_campaign_ref';
 
 /** One id per browser tab session, so a refresh doesn't look like a new visitor. */
 const getSessionId = (): string => {
@@ -14,8 +15,19 @@ const getSessionId = (): string => {
   return id;
 };
 
-/** The campaign redirect appends `ref=<slug>`; absent for direct/organic traffic. */
-export const getCampaignRef = (): string | null => new URLSearchParams(window.location.search).get('ref');
+/** The campaign redirect appends `ref=<slug>`; persisted across tab navigation so login/signup steps never lose attribution. */
+export const getCampaignRef = (): string | null => {
+  try {
+    const fromUrl = new URLSearchParams(window.location.search).get('ref');
+    if (fromUrl) {
+      sessionStorage.setItem(REF_KEY, fromUrl);
+      return fromUrl;
+    }
+    return sessionStorage.getItem(REF_KEY);
+  } catch {
+    return new URLSearchParams(window.location.search).get('ref');
+  }
+};
 
 const sendCampaignEvent = (slug: string, eventType: 'pageview' | 'signup'): void => {
   api

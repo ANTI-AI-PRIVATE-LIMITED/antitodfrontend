@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Joyride, type CallBackProps, type Step, STATUS } from 'react-joyride';
+import { Joyride, type CallBackProps, type Step, ACTIONS, STATUS } from 'react-joyride';
 import { useAuth } from '../../../contexts/AuthContext';
 import { isPublicDemo } from '../../utils/demoMode';
 import TourTooltip from './TourTooltip';
@@ -49,18 +49,21 @@ const RAW_STEPS: Step[] = [
 // the tooltip appears at all — not what a continuous, auto-advancing tour should do.
 const CANDIDATE_STEPS: Step[] = RAW_STEPS.map((step) => ({ ...step, skipBeacon: true }));
 
-function storageKey(adminId: string): string {
-  return `at_product_tour_seen_${TOUR_VERSION}_${adminId}`;
-}
+// Set by SignupView right after a successful signup. Its presence is what decides
+// "auto-show the tour" for a real account — not "have we shown it before" — so that
+// it only ever runs on the very first login right after signup, and a later, regular
+// login never triggers it, even if the signup session's tour was never dismissed.
+const PENDING_SIGNUP_KEY = 'at_tour_pending_signup';
 
 // Demo visitors have no stable AdminID to key off, and a persistent localStorage flag
 // would mean a shared/public demo link only ever shows the walkthrough once. Use a
 // per-tab sessionStorage flag instead, so every fresh demo session sees it once.
 const DEMO_SEEN_KEY = `at_product_tour_seen_${TOUR_VERSION}_demo`;
 
-/** Self-serve first-run product tour. Shown once per admin account (localStorage), and
- *  replayable any time via the "Replay product tour" button in the Help view, which
- *  dispatches `antitode-restart-tour`. */
+/** First-run guided walkthrough: auto-starts once, on the first login right after
+ *  signup (real accounts), or once per tab in a demo session. Replayable any time via
+ *  the "Replay Guided Walkthrough" button in the Help view, which dispatches
+ *  `antitode-restart-tour`. */
 export default function ProductTour() {
   const { admin, isDemo } = useAuth();
   const [run, setRun] = useState(false);
@@ -90,15 +93,15 @@ export default function ProductTour() {
     const demoSession = isDemo || isPublicDemo();
     if (!demoSession && !adminId) return;
 
-    let seen = false;
+    let shouldShow = false;
     try {
-      seen = demoSession
-        ? sessionStorage.getItem(DEMO_SEEN_KEY) === '1'
-        : localStorage.getItem(storageKey(adminId as string)) === '1';
+      shouldShow = demoSession
+        ? sessionStorage.getItem(DEMO_SEEN_KEY) !== '1'
+        : localStorage.getItem(PENDING_SIGNUP_KEY) === '1';
     } catch {
       /* ignore storage access errors */
     }
-    if (seen) return;
+    if (!shouldShow) return;
 
     // Let the sidebar finish its first render before checking which targets exist.
     const timer = window.setTimeout(() => {
@@ -112,15 +115,20 @@ export default function ProductTour() {
   }, [adminId, isDemo]);
 
   const handleCallback = (data: CallBackProps) => {
-    const { status } = data;
-    if (status === STATUS.FINISHED || status === STATUS.SKIPPED) {
+    const { status, action } = data;
+    // The tooltip's X button fires action: 'close' without ever changing `status`
+    // away from 'running', so it has to be treated as a dismissal explicitly, or
+    // closing it that way (the most natural way to dismiss it) would never mark
+    // the tour as seen and it would pop back up on every reload/relogin.
+    const dismissed = status === STATUS.FINISHED || status === STATUS.SKIPPED || action === ACTIONS.CLOSE;
+    if (dismissed) {
       setRun(false);
       const demoSession = isDemo || isPublicDemo();
       try {
         if (demoSession) {
           sessionStorage.setItem(DEMO_SEEN_KEY, '1');
-        } else if (adminId) {
-          localStorage.setItem(storageKey(adminId), '1');
+        } else {
+          localStorage.removeItem(PENDING_SIGNUP_KEY);
         }
       } catch {
         /* ignore storage access errors */

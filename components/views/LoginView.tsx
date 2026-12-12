@@ -273,7 +273,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
             alt=""
             width={64}
             height={64}
-            className="mx-auto mb-2.5 h-16 w-16 object-contain drop-shadow-[0_0_18px_rgba(214,40,40,0.35)]"
+            className="mx-auto mb-2.5 h-16 w-16 object-contain drop-shadow-[0_0_18px_var(--theme-accent-glow)]"
           />
           <h1 className="text-3xl font-cyber font-bold text-white tracking-wider mb-1">
             ANTITODE
@@ -358,12 +358,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
               <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-2">
                 {step === "password" ? (
                   <>
-                    <Lock className="w-6 h-6 text-red-500" />
+                    <Lock className="w-6 h-6 text-accent" />
                     Admin Login
                   </>
                 ) : (
                   <>
-                    <KeyRound className="w-6 h-6 text-red-500" />
+                    <KeyRound className="w-6 h-6 text-accent" />
                     Verify Identity
                   </>
                 )}
@@ -523,7 +523,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
                         window.location.href = '/signup';
                       }
                     }}
-                    className="text-red-400 hover:text-red-300 font-bold hover:underline"
+                    className="text-accent hover:opacity-80 font-bold hover:underline"
                   >
                     Create an account →
                   </button>
@@ -537,7 +537,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
                 <p className="text-xs text-neutral-400 font-mono">
                   6-digit verification code dispatched to:
                 </p>
-                <p className="text-sm text-red-400 font-mono font-bold truncate">
+                <p className="text-sm text-accent font-mono font-bold truncate">
                   {email}
                 </p>
                 <div className="flex items-center justify-between text-xs text-neutral-500 font-mono pt-1">
@@ -546,7 +546,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
                     type="button"
                     onClick={handleResendOtp}
                     disabled={isLoading}
-                    className="text-red-400 hover:text-red-300 flex items-center gap-1 disabled:opacity-50"
+                    className="text-accent hover:opacity-80 flex items-center gap-1 disabled:opacity-50"
                   >
                     <RotateCcw className="w-3 h-3" /> Resend
                   </button>
@@ -611,7 +611,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
                   setAdminId(null);
                   setError(null);
                 }}
-                className="w-full text-sm text-neutral-500 hover:text-red-400 font-mono transition-colors text-center block"
+                className="w-full text-sm text-neutral-500 hover:text-accent font-mono transition-colors text-center block"
               >
                 ← Back to password
               </button>

@@ -267,7 +267,7 @@ export const WebCheckView: React.FC<WebCheckViewProps> = ({ logoUrl }) => {
                     </div>
 
                     {/* 3. DNS Firewall (DoT) */}
-                    <Card title="DNS Firewall Analysis" icon={Shield} color="text-red-400" loading={loading && result.dnsSecurity.length === 0}>
+                    <Card title="DNS Firewall Analysis" icon={Shield} color="text-accent" loading={loading && result.dnsSecurity.length === 0}>
                         <div className="space-y-3">
                             {result.dnsSecurity && result.dnsSecurity.length > 0 ? (
                                 result.dnsSecurity.map((res, i) => (

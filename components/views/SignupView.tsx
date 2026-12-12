@@ -157,7 +157,7 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
             alt=""
             width={64}
             height={64}
-            className="mx-auto mb-2.5 h-16 w-16 object-contain drop-shadow-[0_0_18px_rgba(214,40,40,0.35)]"
+            className="mx-auto mb-2.5 h-16 w-16 object-contain drop-shadow-[0_0_18px_var(--theme-accent-glow)]"
           />
           <h1 className="text-2xl sm:text-3xl font-cyber font-bold text-white tracking-wider mb-1">ANTITODE</h1>
           <p className="text-neutral-400 font-mono text-xs">
@@ -486,7 +486,7 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
                 <button
                   type="button"
                   onClick={goToLogin}
-                  className="text-red-400 hover:text-red-300 font-bold hover:underline cursor-pointer"
+                  className="text-accent hover:opacity-80 font-bold hover:underline cursor-pointer"
                 >
                   Sign in here →
                 </button>

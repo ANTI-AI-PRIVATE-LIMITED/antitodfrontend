@@ -59,12 +59,19 @@ export const HelpView: React.FC = () => {
                 <div className="p-3 bg-[#111] rounded-lg border border-neutral-500/30 text-accent">
                     <HelpCircle size={28}/>
                 </div>
-                <div>
+                <div className="flex-1">
                     <h2 className="text-2xl font-bold text-white font-cyber flex items-center gap-2">
                         SYSTEM <span className="text-accent">GUIDE</span>
                     </h2>
                     <p className="text-sm text-[#888] font-mono mt-1">ANTITODE Platform Operations Manual & Architecture Reference</p>
                 </div>
+                <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new Event('antitode-restart-tour'))}
+                    className="px-3 py-2 rounded-lg border border-accent/30 text-accent text-xs font-mono hover:bg-accent/10 transition-colors shrink-0"
+                >
+                    Replay Guided Walkthrough
+                </button>
             </div>
 
             <div className="flex-1 overflow-y-auto custom-scrollbar p-6 md:p-8">

@@ -47,7 +47,10 @@ function SidebarItem({ item, active, collapsed, favorite, onNavigate, onToggleFa
   const preview = isPreview(item);
 
   return (
-    <div className={`at-sidebar-item-wrap ${active ? 'is-active' : ''} ${preview ? 'is-preview' : ''}`}>
+    <div
+      className={`at-sidebar-item-wrap ${active ? 'is-active' : ''} ${preview ? 'is-preview' : ''}`}
+      data-tour={`nav-${item.id}`}
+    >
       <button
         type="button"
         className={`at-sidebar-item ${active ? 'is-active' : ''}`}

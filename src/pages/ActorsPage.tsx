@@ -2,6 +2,7 @@ import React from 'react';
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ChangeEvent,
 } from 'react';
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react';
 
 import PlanExportButton from '../components/common/PlanExportButton';
+import { escapeCsv } from '../utils/exportHelpers';
 import { dataProvider } from '../services/dataProvider';
 import {
   extractTargetSectors,
@@ -60,8 +62,7 @@ function formatDate(value: string | undefined): string {
 }
 
 function escapeCsvValue(value: unknown): string {
-  const normalized = String(value ?? '');
-  return `"${normalized.replace(/"/g, '""')}"`;
+  return escapeCsv(value);
 }
 
 function downloadCsv(
@@ -189,6 +190,37 @@ export default function ActorsPage() {
   >('Profile');
 
   const [showFilterMenu, setShowFilterMenu] = useState(false);
+  const filterPanelRef = useRef<HTMLDivElement | null>(null);
+  const filterToggleBtnRef = useRef<HTMLButtonElement | null>(null);
+  const addFilterBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!showFilterMenu) return;
+
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (filterPanelRef.current?.contains(target)) return;
+      if (filterToggleBtnRef.current?.contains(target)) return;
+      if (addFilterBtnRef.current?.contains(target)) return;
+      setShowFilterMenu(false);
+    };
+
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowFilterMenu(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('touchstart', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('touchstart', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showFilterMenu]);
 
   /* ------------------------------------------------------------------------ */
   /*                          Derived filter options                           */
@@ -626,6 +658,7 @@ export default function ActorsPage() {
           </button>
 
           <button
+            ref={filterToggleBtnRef}
             type="button"
             className={`at-actors-filter-placeholder ${showFilterMenu ? 'active' : ''
               }`}
@@ -653,6 +686,7 @@ export default function ActorsPage() {
 
         {showFilterMenu && (
           <div
+            ref={filterPanelRef}
             className="at-actors-filter-panel"
             role="region"
             aria-label="Actor filters"
@@ -763,10 +797,11 @@ export default function ActorsPage() {
           )}
 
           <button
+            ref={addFilterBtnRef}
             type="button"
             className="at-actors-filter-placeholder"
             onClick={() =>
-              setShowFilterMenu(true)
+              setShowFilterMenu((current) => !current)
             }
           >
             + Filter
@@ -868,7 +903,7 @@ export default function ActorsPage() {
                       <tr
                         key={actor.id || `actor-${index}`}
                         className={
-                          selected ? 'active' : ''
+                          selected ? 'selected active' : ''
                         }
                         tabIndex={0}
                         aria-selected={selected}

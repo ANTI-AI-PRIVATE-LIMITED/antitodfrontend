@@ -6,6 +6,8 @@ import {
   type KeyboardEvent,
 } from 'react';
 
+import { escapeCsv } from '../utils/exportHelpers';
+
 import {
   Activity,
   ArrowUpRight,
@@ -236,10 +238,7 @@ function typeLabel(
 function escapeCsvValue(
   value: unknown,
 ): string {
-  return `"${String(value ?? '').replace(
-    /"/g,
-    '""',
-  )}"`;
+  return escapeCsv(value);
 }
 
 function downloadFile(

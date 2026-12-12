@@ -15,6 +15,7 @@ export const API_ENDPOINTS = {
     // Admin endpoints
     ADMIN_LOGIN: '/AdminRoutes/adminLogin',
     ADMIN_VERIFY_OTP: '/AdminRoutes/adminVerifyOtp',
+    ADMIN_LOGOUT: '/AdminRoutes/logout',
     VERIFY_ADMIN_TOKEN: '/AdminRoutes/verifyAdminAuthToken',
     ADMIN_ME: '/AdminRoutes/me',
     ADMIN_CHANGE_PASSWORD: '/AdminRoutes/me/password',
@@ -54,6 +55,14 @@ export const API_ENDPOINTS = {
     SUPER_ADMIN_VERIFY_OTP: '/SuperAdminRoutes/SuperAdminVerifyOtp',
     SUPER_ADMIN_CUSTOMERS: '/SuperAdminRoutes/customers',
     SUPER_ADMIN_CUSTOMER: '/SuperAdminRoutes/customers/:customerId',
+
+    // Marketing / launch campaigns (SuperAdmin)
+    MARKETING_CAMPAIGNS: '/MarketingRoutes/campaigns',
+    MARKETING_CAMPAIGN: '/MarketingRoutes/campaigns/:campaignId',
+    MARKETING_CAMPAIGN_STATUS: '/MarketingRoutes/campaigns/:campaignId/status',
+
+    // Marketing / launch campaigns (public tracking beacon — no auth, mounted at root)
+    TRACK_CAMPAIGN_EVENT: '/track/campaign-event',
 
     // V1 HoneyPot endpoints (legacy)
     INGEST_LOGS_V1: '/HoneyPotRoutes/ingestHoneyPotLogs',

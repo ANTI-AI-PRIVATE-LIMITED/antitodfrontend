@@ -15,7 +15,6 @@ import {
   DEMO_ADMIN_PROFILE,
   DEMO_READONLY_PERMISSIONS,
 } from "../src/utils/demoMode";
-import { clearAllUserBrowserData } from "../src/utils/userStorage";
 
 type AdminIdentity = {
   AdminID: string;
@@ -123,7 +122,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   const removeToken = useCallback(() => {
-    clearAllUserBrowserData();
+    // VAPT-005: revoke the session token server-side too, not just the local copy, so a token
+    // captured before logout can't keep working for the rest of its TTL.
+    authService.logout();
     exitDemoMode();
     setToken(null);
     clearMeta();

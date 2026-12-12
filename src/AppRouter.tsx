@@ -36,6 +36,11 @@ const ResetPasswordView = lazyWithRetry(() =>
     default: m.ResetPasswordView,
   })),
 );
+const BetaLandingView = lazyWithRetry(() =>
+  import('../components/views/BetaLandingView').then((m) => ({
+    default: m.BetaLandingView,
+  })),
+);
 
 const BootScreen = ({ status }: { status: string }) => (
   <div className="at-boot-screen" role="status" aria-live="polite">
@@ -55,7 +60,7 @@ const BootScreen = ({ status }: { status: string }) => (
   </div>
 );
 
-const PUBLIC_LOGGED_OUT_PATHS = ['/login', '/signup', '/verify-email', '/reset-password', ...Object.keys(LEGAL_PAGES)];
+const PUBLIC_LOGGED_OUT_PATHS = ['/login', '/signup', '/verify-email', '/reset-password', '/beta', ...Object.keys(LEGAL_PAGES)];
 
 export default function AppRouter() {
   const { isAuthenticated, initialized } = useAuth();
@@ -128,6 +133,19 @@ export default function AppRouter() {
       window.history.pushState({ view: 'login' }, '', '/login');
       setCurrentPath('/login');
     };
+
+    if (currentPath === '/beta') {
+      const goSignup = () => {
+        const target = '/signup' + window.location.search;
+        window.history.pushState({ view: 'signup' }, '', target);
+        setCurrentPath('/signup');
+      };
+      return (
+        <Suspense fallback={<BootScreen status="Loading page" />}>
+          <BetaLandingView onGetStarted={goSignup} onNavigateToLogin={goLogin} />
+        </Suspense>
+      );
+    }
 
     if (currentPath === '/signup' || currentPath === '/verify-email' || currentPath === '/reset-password') {
       return (

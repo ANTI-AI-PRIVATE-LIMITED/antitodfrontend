@@ -78,6 +78,7 @@ import { IntegrationsView } from '../../components/views/IntegrationsView';
 import { ExploitView } from '../../components/views/ExploitView';
 import { AccessControlView } from '../../components/views/AccessControlView';
 import { AccountsView } from '../../components/views/AccountsView';
+import { CampaignsView } from '../../components/views/CampaignsView';
 import { BillingView } from '../../components/views/BillingView';
 import { SettingsView } from '../../components/views/SettingsView';
 import { useAuth } from '../../contexts/AuthContext';
@@ -434,6 +435,38 @@ export default function ViewRouter({
             </div>
           ) : (
             <AccountsView />
+          )}
+        </LegacyWrapper>
+      );
+      break;
+
+    case 'campaigns':
+      renderedView = (
+        <LegacyWrapper>
+          {!demoMode && !permissionsLoaded ? (
+            <div className="min-h-[500px] flex items-center justify-center p-6 text-neutral-400">
+              <div className="flex items-center gap-3">
+                <div className="w-5 h-5 rounded-full border-2 border-accent border-t-transparent animate-spin" />
+                <span className="text-xs font-mono">Verifying permissions…</span>
+              </div>
+            </div>
+          ) : !isPlatformStaff ? (
+            <div className="min-h-[500px] flex items-center justify-center p-6">
+              <div className="max-w-md w-full p-8 rounded-2xl border border-neutral-800 bg-[#0c0d10] text-center shadow-2xl">
+                <div className="w-12 h-12 mx-auto rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mb-4">
+                  <Lock size={22} />
+                </div>
+                <h2 className="text-lg font-bold text-white mb-2">Access Restricted</h2>
+                <p className="text-xs text-neutral-400 mb-6">
+                  Launch Campaigns is restricted to authenticated platform administrator accounts.
+                </p>
+                <div className="p-3 rounded-lg bg-neutral-900 border border-neutral-800 text-[11px] text-neutral-400 font-mono">
+                  Required: Platform staff login + SuperAdmin unlock
+                </div>
+              </div>
+            </div>
+          ) : (
+            <CampaignsView />
           )}
         </LegacyWrapper>
       );

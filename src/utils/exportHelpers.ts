@@ -1,9 +1,16 @@
-﻿/**
+/**
  * Shared client-side export utilities for ANTITODE.
  */
 
+const CSV_FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+
+export function neutralizeCsvFormula(raw: string): string {
+  return CSV_FORMULA_PREFIX_RE.test(raw) ? `'${raw}` : raw;
+}
+
 export function escapeCsv(value: unknown): string {
-  return `"${String(value ?? '').replace(/"/g, '""')}"`;
+  const safe = neutralizeCsvFormula(String(value ?? ''));
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 export function buildCsv(

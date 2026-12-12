@@ -13,28 +13,29 @@ import { escapeHtml } from '../../utils/escapeHtml';
  */
 
 const SRC_PATH = path.resolve(__dirname, '../../components/views/ThreeGlobeView.tsx');
+const LABELS_PATH = path.resolve(__dirname, '../utils/globeLabels.ts');
 const src = fs.readFileSync(SRC_PATH, 'utf8');
+const labelsSrc = fs.readFileSync(LABELS_PATH, 'utf8');
 
 describe('ThreeGlobeView tooltip XSS (VAPT-R-04)', () => {
-  test('imports the shared escapeHtml helper', () => {
-    expect(src).toMatch(/import\s*\{\s*escapeHtml\s*\}\s*from\s*['"]\.\.\/\.\.\/utils\/escapeHtml['"]/);
+  test('delegates globe tooltips to formatGlobeArcLabel / formatGlobePointLabel using escapeHtml', () => {
+    expect(src).toContain('formatGlobeArcLabel');
+    expect(src).toContain('formatGlobePointLabel');
+    expect(labelsSrc).toMatch(/import\s*\{\s*escapeHtml\s*\}\s*from\s*['"]\.\/externalLinks['"]/);
   });
 
-  test('every attacker-controlled field in arcLabel is passed through escapeHtml', () => {
-    const arcLabelBlock = src.slice(src.indexOf('arcLabel={'), src.indexOf('ringsData={'));
+  test('every attacker-controlled field in formatGlobeArcLabel is passed through escapeHtml', () => {
     for (const field of ['arc.risk', 'arc.targetLabel', 'arc.country', 'arc.ip', 'arc.signature']) {
-      expect(arcLabelBlock).toContain(`escapeHtml(${field}`);
+      expect(labelsSrc).toContain(`escapeHtml(${field}`);
     }
-    // None of these fields may appear directly interpolated without escapeHtml wrapping them.
     for (const field of ['${arc.risk}', '${arc.targetLabel', '${arc.country', '${arc.ip', '${arc.signature']) {
-      expect(arcLabelBlock).not.toContain(field);
+      expect(labelsSrc).not.toContain(field);
     }
   });
 
-  test('pointLabel escapes pt.label before interpolating it', () => {
-    const pointLabelBlock = src.slice(src.indexOf('pointLabel={'), src.indexOf('labelsData={'));
-    expect(pointLabelBlock).toContain('escapeHtml(pt.label)');
-    expect(pointLabelBlock).not.toContain('${pt.label}');
+  test('formatGlobePointLabel escapes pt.label before interpolating it', () => {
+    expect(labelsSrc).toContain('escapeHtml(pt.label)');
+    expect(labelsSrc).not.toContain('${pt.label}');
   });
 
   test('escapeHtml neutralizes script tags, event handlers and quotes', () => {

@@ -6,6 +6,8 @@ import {
 } from 'react';
 
 import PlanExportButton from '../components/common/PlanExportButton';
+import { escapeCsv } from '../utils/exportHelpers';
+import { safeExternalHttpUrl } from '../utils/externalLinks';
 import type { CveEntry } from '../../types';
 
 import {
@@ -130,7 +132,7 @@ function cvssClass(score: number): string {
 }
 
 function escapeCsvValue(value: unknown): string {
-  return `"${String(value ?? '').replace(/"/g, '""')}"`;
+  return escapeCsv(value);
 }
 
 function downloadTextFile(
@@ -1535,11 +1537,12 @@ export default function CvePage() {
                     <div className="flex flex-col gap-2">
                       {selectedCve.references.map((ref: any, idx: number) => {
                         const url = typeof ref === 'string' ? ref : ref.url;
+                        const safeHref = safeExternalHttpUrl(url);
                         const tags = typeof ref === 'object' && Array.isArray(ref.tags) ? ref.tags : [];
-                        return (
+                        return safeHref ? (
                           <a
                             key={idx}
-                            href={url}
+                            href={safeHref}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="flex items-center justify-between p-2.5 rounded bg-[#111] hover:bg-[#1a1a1a] border border-[#222] transition-colors group"
@@ -1556,6 +1559,22 @@ export default function CvePage() {
                               <ExternalLink size={12} className="text-[#666] group-hover:text-white" />
                             </div>
                           </a>
+                        ) : (
+                          <div
+                            key={idx}
+                            className="flex items-center justify-between p-2.5 rounded bg-[#111] border border-[#222]"
+                          >
+                            <span className="text-xs text-neutral-400 truncate max-w-[400px]">
+                              {url}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              {tags.map((tag: string, tIdx: number) => (
+                                <span key={tIdx} className="text-[10px] px-1.5 py-0.5 rounded bg-[#222] text-[#888]">
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
                         );
                       })}
                     </div>

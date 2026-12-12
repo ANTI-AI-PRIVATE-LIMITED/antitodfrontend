@@ -1,0 +1,144 @@
+/* ==========================================================================
+   ANTITODE /beta — Editorial Studio Styles (strictly scoped to .at-beta-*)
+   Leaves the authenticated dark workspace and /login /signup routes untouched.
+   ========================================================================== */
+
+html.at-beta-doc,
+html.at-beta-doc body,
+html.at-beta-doc #root {
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+  height: auto !important;
+  min-height: 100% !important;
+  background-color: #ffffff !important;
+  color: #141413 !important;
+  color-scheme: light !important;
+  scroll-behavior: smooth;
+}
+
+.at-beta-root {
+  --beta-white: #ffffff;
+  --beta-stone: #f7f6f2;
+  --beta-stone-warm: #efece5;
+  --beta-obsidian: #121110;
+  --beta-obsidian-soft: #1a1917;
+  --beta-ink: #141413;
+  --beta-muted: #5e5b53;
+  --beta-subtle: #87837a;
+  --beta-hairline: #e2dfd7;
+  --beta-red: #d62828;
+  --beta-red-ink: #b91c1c;
+
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--beta-ink);
+  background-color: var(--beta-white);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.at-beta-root section[id] {
+  scroll-margin-top: 80px;
+}
+
+.at-beta-root *:focus-visible {
+  outline: 2px solid var(--beta-red);
+  outline-offset: 2px;
+}
+
+.at-hairline-red {
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, #d62828 35%, #b91c1c 65%, transparent 100%);
+}
+
+/* Editorial scrollbar strictly when /beta is active */
+html.at-beta-doc::-webkit-scrollbar {
+  width: 6px;
+}
+html.at-beta-doc::-webkit-scrollbar-track {
+  background: #f7f6f2;
+}
+html.at-beta-doc::-webkit-scrollbar-thumb {
+  background: #c9c4b9;
+}
+html.at-beta-doc::-webkit-scrollbar-thumb:hover {
+  background: #141413;
+}
+
+/* Masked studio image settle (GSAP drives the clip/scale, CSS adds gentle hover zoom) */
+.at-media-frame img {
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.group:hover .at-media-frame img {
+  transform: scale(1.03);
+}
+
+/* Smooth FAQ accordion panel */
+.at-accordion-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.at-accordion-body[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.at-accordion-inner {
+  overflow: hidden;
+}
+
+/* Studio image skeleton shimmer (muted monochrome slate matching #0F0E13 screens) */
+@keyframes at-skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.at-skeleton-surface {
+  background: linear-gradient(
+    90deg,
+    #141319 0%,
+    #1d1b24 38%,
+    #25232e 50%,
+    #1d1b24 62%,
+    #141319 100%
+  );
+  background-size: 200% 100%;
+  animation: at-skeleton-shimmer 1.75s ease-in-out infinite;
+}
+
+/* Floating & Layered product showcase elevation shadows (zero bulky outer box) */
+.at-float-light {
+  box-shadow:
+    0 28px 60px -14px rgba(18, 17, 16, 0.24),
+    0 12px 24px -10px rgba(18, 17, 16, 0.14);
+}
+
+.at-float-dark {
+  box-shadow:
+    0 32px 72px -12px rgba(0, 0, 0, 0.72),
+    0 12px 28px -8px rgba(0, 0, 0, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.at-beta-doc {
+    scroll-behavior: auto;
+  }
+
+  .at-skeleton-surface {
+    animation: none !important;
+  }
+
+  .at-media-frame img,
+  .group:hover .at-media-frame img {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .at-accordion-body {
+    transition: none !important;
+  }
+}

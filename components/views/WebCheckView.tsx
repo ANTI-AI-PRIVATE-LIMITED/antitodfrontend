@@ -4,6 +4,7 @@ import { Search, Globe, Server, Shield, Lock, Code, Leaf, Activity, ArrowRight, 
 import { WebCheckResult } from '../../types';
 import { performWebCheck } from '../../services/webcheck';
 import { downloadFile, generateWebCheckPDF } from '../../services/exporter';
+import { safeExternalHttpUrl } from '../../src/utils/externalLinks';
 
 const Card: React.FC<{ title: string, icon: any, children: React.ReactNode, color?: string, className?: string, loading?: boolean, badge?: string }> = ({ title, icon: Icon, children, color = "text-accent", className = "", loading = false, badge }) => (
     <div className={`bg-[#111] border border-[#222] rounded-lg p-5 backdrop-blur-sm flex flex-col h-full hover:border-[#333] transition-colors ${className}`}>
@@ -464,9 +465,9 @@ export const WebCheckView: React.FC<WebCheckViewProps> = ({ logoUrl }) => {
                                                 <span className={Number(result.archive.status) >= 400 ? 'text-red-400' : 'text-accent'}>{result.archive.status}</span>
                                             </div>
                                         </div>
-                                        {result.archive.url && (
+                                        {safeExternalHttpUrl(result.archive.url) && (
                                             <a
-                                                href={result.archive.url}
+                                                href={safeExternalHttpUrl(result.archive.url) || '#'}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="block w-full py-2 bg-neutral-600/20 hover:bg-neutral-600/40 text-white border border-neutral-500/50 rounded text-center text-xs font-bold transition-colors flex items-center justify-center gap-2"

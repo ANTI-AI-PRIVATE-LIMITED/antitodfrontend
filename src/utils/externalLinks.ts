@@ -1,3 +1,17 @@
+import { safeExternalHttpUrl } from './onboardingCall';
+
+export { safeExternalHttpUrl };
+
+/** Escapes HTML special characters before interpolating telemetry into raw HTML strings (VAPT-R-04). */
+export function escapeHtml(raw: unknown): string {
+  return String(raw ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export interface ExternalTargetInspection {
   valid: boolean;
   href: string;

@@ -7,6 +7,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import PlanExportButton from '../components/common/PlanExportButton';
+import { escapeCsv } from '../utils/exportHelpers';
 import { isPublicDemo } from '../utils/demoMode';
 
 import {
@@ -141,10 +142,7 @@ function prettyEventType(
 function escapeCsvValue(
   value: unknown,
 ): string {
-  return `"${String(value ?? '').replace(
-    /"/g,
-    '""',
-  )}"`;
+  return escapeCsv(value);
 }
 
 function downloadFile(

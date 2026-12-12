@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { RansomWatchPost, ThreatFoxEntry, CveFeedItem } from '../../types';
 import type { LogEventV2 } from '../../api/services';
+import { safeExternalHttpUrl } from '../../src/utils/externalLinks';
 
 interface LiveThreatFeedProps {
     honeypotEvents?: LogEventV2[];
@@ -297,9 +298,9 @@ export const LiveThreatFeed: React.FC<LiveThreatFeedProps> = React.memo(({
                                         {item.subtitle}
                                     </div>
                                 </div>
-                                {item.link && (
+                                {safeExternalHttpUrl(item.link) && (
                                     <a
-                                        href={item.link}
+                                        href={safeExternalHttpUrl(item.link) || '#'}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="opacity-0 group-hover:opacity-100 transition-opacity p-1.5 bg-neutral-800 text-neutral-300 rounded hover:bg-accent hover:text-black"

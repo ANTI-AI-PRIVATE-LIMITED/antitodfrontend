@@ -7,6 +7,7 @@ import {
     FileText, List, Bookmark, Layout, CheckCircle, Table
 } from 'lucide-react';
 import { searchThreatIntelligence } from '../../services/aiConverter';
+import { safeExternalHttpUrl } from '../../src/utils/externalLinks';
 import {
     getAiCapabilities,
     GeminiProxyError,
@@ -437,21 +438,34 @@ export const IntelSearchView: React.FC<IntelSearchViewProps> = ({ initialQuery }
                                             <Link size={16} className="text-at-accent"/> TECHNICAL REFERENCES
                                         </h3>
                                         <div className="space-y-3">
-                                            {result.sources.map((source, i) => (
-                                                <a 
-                                                    key={i} 
-                                                    href={source.uri} 
-                                                    target="_blank" 
-                                                    rel="noopener noreferrer"
-                                                    className="flex items-center justify-between p-4 bg-at-bg border border-at-border rounded-xl hover:border-neutral-500/50 hover:bg-at-surface-raised transition-all group"
-                                                >
-                                                    <div className="flex-1 min-w-0 mr-4">
-                                                        <div className="text-xs font-bold text-neutral-200 group-hover:text-at-accent truncate mb-1">{source.title}</div>
-                                                        <div className="text-[10px] text-neutral-600 truncate font-mono">{source.uri}</div>
+                                            {result.sources.map((source, i) => {
+                                                const safeHref = safeExternalHttpUrl(source.uri);
+                                                return safeHref ? (
+                                                    <a
+                                                        key={i}
+                                                        href={safeHref}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="flex items-center justify-between p-4 bg-at-bg border border-at-border rounded-xl hover:border-neutral-500/50 hover:bg-at-surface-raised transition-all group"
+                                                    >
+                                                        <div className="flex-1 min-w-0 mr-4">
+                                                            <div className="text-xs font-bold text-neutral-200 group-hover:text-at-accent truncate mb-1">{source.title}</div>
+                                                            <div className="text-[10px] text-neutral-600 truncate font-mono">{source.uri}</div>
+                                                        </div>
+                                                        <ExternalLink size={14} className="text-neutral-700 group-hover:text-at-accent shrink-0"/>
+                                                    </a>
+                                                ) : (
+                                                    <div
+                                                        key={i}
+                                                        className="flex items-center justify-between p-4 bg-at-bg border border-at-border rounded-xl"
+                                                    >
+                                                        <div className="flex-1 min-w-0 mr-4">
+                                                            <div className="text-xs font-bold text-neutral-200 truncate mb-1">{source.title}</div>
+                                                            <div className="text-[10px] text-neutral-600 truncate font-mono">{source.uri}</div>
+                                                        </div>
                                                     </div>
-                                                    <ExternalLink size={14} className="text-neutral-700 group-hover:text-at-accent shrink-0"/>
-                                                </a>
-                                            ))}
+                                                );
+                                            })}
                                             {result.sources.length === 0 && <p className="text-[11px] text-neutral-700 italic font-mono">No direct references logged for this query.</p>}
                                         </div>
                                     </div>

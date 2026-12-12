@@ -85,4 +85,23 @@ export const campaignService = {
     );
     return response.data;
   },
+
+  /** The Slug is intentionally not editable here — it's the public link, already posted externally. */
+  async updateCampaign(
+    campaignId: string,
+    payload: { Name?: string; Platform?: CampaignPlatform; LandingUrl?: string }
+  ): Promise<{ campaign: CampaignRow }> {
+    assertNotDemo();
+    const url = API_ENDPOINTS.MARKETING_CAMPAIGN.replace(':campaignId', encodeURIComponent(campaignId));
+    const response = await axios.put<{ campaign: CampaignRow }>(`${BACKEND_URL}${url}`, payload, {
+      headers: superAdminHeaders(),
+    });
+    return response.data;
+  },
+
+  async deleteCampaign(campaignId: string): Promise<void> {
+    assertNotDemo();
+    const url = API_ENDPOINTS.MARKETING_CAMPAIGN.replace(':campaignId', encodeURIComponent(campaignId));
+    await axios.delete(`${BACKEND_URL}${url}`, { headers: superAdminHeaders() });
+  },
 };

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { escapeCsv } from '../../src/utils/exportHelpers';
 import {
   AlertTriangle,
   BarChart2,
@@ -1251,10 +1252,7 @@ export const XyberahReconView: React.FC = () => {
 
   const handleExportTargetsCsv = useCallback(() => {
     const headers = ['id', 'value', 'type', 'status', 'totalAssetServices', 'lastDiscoveredAt'];
-    const esc = (c: unknown) => {
-      const s = String(c ?? '').replace(/"/g, '""');
-      return `"${s}"`;
-    };
+    const esc = (c: unknown) => escapeCsv(c);
     const rows = targets.map((t) =>
       [t.id, t.value, t.type, t.status ?? '', t.totalAssetServices ?? 0, t.lastDiscoveredAt ?? ''].map(esc).join(','),
     );

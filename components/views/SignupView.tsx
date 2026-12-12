@@ -16,6 +16,7 @@ import {
 import { authService } from '../../api/services';
 import { handleApiError } from '../../api/client';
 import { PLAN_TIERS, FREE_PLAN_DAYS, formatInr } from '../../src/data/planTiering';
+import { trackCampaignPageview, trackCampaignSignup } from '../../api/services/campaignTracking';
 
 interface SignupViewProps {
   onNavigateToLogin?: () => void;
@@ -48,6 +49,11 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
   };
 
   const isPasswordValid = Object.values(passwordCriteria).every(Boolean);
+
+  // Idempotent per tab session — safe whether this page was reached directly or via the beta landing page.
+  React.useEffect(() => {
+    trackCampaignPageview();
+  }, []);
 
   const handleResendVerification = async () => {
     if (!email.trim() || resendCooldown > 0) return;
@@ -97,6 +103,7 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
 
       // Show the unverified email state on successful registration
       setIsSuccessUnverified(true);
+      trackCampaignSignup();
     } catch (err) {
       const response = (err as { response?: { status?: number; data?: { code?: string; pendingVerification?: boolean } } })
         ?.response;
@@ -443,7 +450,7 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
                 </div>
                 {plan === 'free' && (
                   <p className="text-[10px] font-mono text-neutral-500 leading-snug">
-                    Free keeps 7 days of logs. Older events are deleted and cannot be recovered by upgrading.
+                    Free keeps {FREE_PLAN_DAYS} days of logs. Older events are deleted and cannot be recovered by upgrading.
                   </p>
                 )}
               </div>

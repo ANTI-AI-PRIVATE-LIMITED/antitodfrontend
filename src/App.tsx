@@ -97,6 +97,7 @@ import {
 import Header from './components/layout/Header';
 import Sidebar from './components/layout/Sidebar';
 import CommandPalette from './components/layout/CommandPalette';
+import ProductTour from './components/onboarding/ProductTour';
 import { canonicalViewId } from './data/navigation';
 import { routeForView, viewForPath } from './data/routes';
 
@@ -1826,6 +1827,7 @@ const THEME_PALETTES: Record<
 
     return (
         <div className="at-app-shell">
+            <ProductTour />
             <Sidebar
                 activeView={activeView}
                 collapsed={sidebarCollapsed}

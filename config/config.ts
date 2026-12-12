@@ -58,7 +58,11 @@ export const API_ENDPOINTS = {
 
     // Marketing / launch campaigns (SuperAdmin)
     MARKETING_CAMPAIGNS: '/MarketingRoutes/campaigns',
+    MARKETING_CAMPAIGN: '/MarketingRoutes/campaigns/:campaignId',
     MARKETING_CAMPAIGN_STATUS: '/MarketingRoutes/campaigns/:campaignId/status',
+
+    // Marketing / launch campaigns (public tracking beacon — no auth, mounted at root)
+    TRACK_CAMPAIGN_EVENT: '/track/campaign-event',
 
     // V1 HoneyPot endpoints (legacy)
     INGEST_LOGS_V1: '/HoneyPotRoutes/ingestHoneyPotLogs',

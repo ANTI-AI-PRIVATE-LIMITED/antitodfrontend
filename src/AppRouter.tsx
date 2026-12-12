@@ -81,10 +81,21 @@ export default function AppRouter() {
 
     if (!isAuthenticated) {
       if (!PUBLIC_LOGGED_OUT_PATHS.includes(pathname)) {
+        const search = window.location.search || '';
+        const hasRef = Boolean(new URLSearchParams(search).get('ref'));
+        if (pathname === '/' && hasRef) {
+          window.history.replaceState(
+            { view: 'beta' },
+            '',
+            '/beta' + search,
+          );
+          setCurrentPath('/beta');
+          return;
+        }
         window.history.replaceState(
           { view: 'login' },
           '',
-          '/login',
+          '/login' + search,
         );
         setCurrentPath('/login');
       }
@@ -130,13 +141,16 @@ export default function AppRouter() {
 
   if (!isAuthenticated) {
     const goLogin = () => {
-      window.history.pushState({ view: 'login' }, '', '/login');
+      window.history.pushState({ view: 'login' }, '', '/login' + window.location.search);
       setCurrentPath('/login');
     };
 
     if (currentPath === '/beta') {
-      const goSignup = () => {
-        const target = '/signup' + window.location.search;
+      const goSignup = (planId?: 'free' | 'basic') => {
+        const params = new URLSearchParams(window.location.search);
+        if (planId) params.set('plan', planId);
+        const qs = params.toString();
+        const target = '/signup' + (qs ? `?${qs}` : '');
         window.history.pushState({ view: 'signup' }, '', target);
         setCurrentPath('/signup');
       };
@@ -164,7 +178,7 @@ export default function AppRouter() {
     return (
       <LoginView
         onNavigateToSignup={() => {
-          window.history.pushState({ view: 'signup' }, '', '/signup');
+          window.history.pushState({ view: 'signup' }, '', '/signup' + window.location.search);
           setCurrentPath('/signup');
         }}
       />

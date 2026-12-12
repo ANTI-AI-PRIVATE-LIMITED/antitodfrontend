@@ -26,7 +26,13 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
   const [accountName, setAccountName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [plan, setPlan] = useState<'free' | 'basic'>('free');
+  const [plan, setPlan] = useState<'free' | 'basic'>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('plan') === 'basic' ? 'basic' : 'free';
+    } catch {
+      return 'free';
+    }
+  });
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -185,11 +191,10 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
 
               {resendStatus && (
                 <div
-                  className={`p-3 rounded-lg text-xs border ${
-                    resendStatus.toLowerCase().includes('sent')
-                      ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
-                      : 'bg-red-950/40 border-red-500/40 text-red-300'
-                  }`}
+                  className={`p-3 rounded-lg text-xs border ${resendStatus.toLowerCase().includes('sent')
+                    ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
+                    : 'bg-red-950/40 border-red-500/40 text-red-300'
+                    }`}
                 >
                   {resendStatus}
                 </div>
@@ -266,8 +271,8 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
                             {isResending
                               ? 'Sending link...'
                               : resendCooldown > 0
-                              ? `Resend in ${resendCooldown}s`
-                              : 'Resend verification email'}
+                                ? `Resend in ${resendCooldown}s`
+                                : 'Resend verification email'}
                           </button>
                         )}
                       </div>
@@ -361,41 +366,36 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
                   </div>
                   <div className="grid grid-cols-2 gap-1 text-[10px]">
                     <span
-                      className={`flex items-center gap-1.5 transition-colors ${
-                        passwordCriteria.length ? 'text-emerald-400 font-medium' : 'text-neutral-500'
-                      }`}
+                      className={`flex items-center gap-1.5 transition-colors ${passwordCriteria.length ? 'text-emerald-400 font-medium' : 'text-neutral-500'
+                        }`}
                     >
                       {passwordCriteria.length ? <CheckCircle2 size={12} className="shrink-0 text-emerald-400" /> : <XCircle size={12} className="shrink-0" />}
                       12+ Characters
                     </span>
                     <span
-                      className={`flex items-center gap-1.5 transition-colors ${
-                        passwordCriteria.hasUpper ? 'text-emerald-400 font-medium' : 'text-neutral-500'
-                      }`}
+                      className={`flex items-center gap-1.5 transition-colors ${passwordCriteria.hasUpper ? 'text-emerald-400 font-medium' : 'text-neutral-500'
+                        }`}
                     >
                       {passwordCriteria.hasUpper ? <CheckCircle2 size={12} className="shrink-0 text-emerald-400" /> : <XCircle size={12} className="shrink-0" />}
                       Uppercase (A-Z)
                     </span>
                     <span
-                      className={`flex items-center gap-1.5 transition-colors ${
-                        passwordCriteria.hasLower ? 'text-emerald-400 font-medium' : 'text-neutral-500'
-                      }`}
+                      className={`flex items-center gap-1.5 transition-colors ${passwordCriteria.hasLower ? 'text-emerald-400 font-medium' : 'text-neutral-500'
+                        }`}
                     >
                       {passwordCriteria.hasLower ? <CheckCircle2 size={12} className="shrink-0 text-emerald-400" /> : <XCircle size={12} className="shrink-0" />}
                       Lowercase (a-z)
                     </span>
                     <span
-                      className={`flex items-center gap-1.5 transition-colors ${
-                        passwordCriteria.hasNumber ? 'text-emerald-400 font-medium' : 'text-neutral-500'
-                      }`}
+                      className={`flex items-center gap-1.5 transition-colors ${passwordCriteria.hasNumber ? 'text-emerald-400 font-medium' : 'text-neutral-500'
+                        }`}
                     >
                       {passwordCriteria.hasNumber ? <CheckCircle2 size={12} className="shrink-0 text-emerald-400" /> : <XCircle size={12} className="shrink-0" />}
                       Number (0-9)
                     </span>
                     <span
-                      className={`col-span-2 flex items-center gap-1.5 transition-colors ${
-                        passwordCriteria.hasSymbol ? 'text-emerald-400 font-medium' : 'text-neutral-500'
-                      }`}
+                      className={`col-span-2 flex items-center gap-1.5 transition-colors ${passwordCriteria.hasSymbol ? 'text-emerald-400 font-medium' : 'text-neutral-500'
+                        }`}
                     >
                       {passwordCriteria.hasSymbol ? <CheckCircle2 size={12} className="shrink-0 text-emerald-400" /> : <XCircle size={12} className="shrink-0" />}
                       Special Symbol (!@#$%...)
@@ -414,11 +414,10 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
                     type="button"
                     onClick={() => setPlan('free')}
                     aria-pressed={plan === 'free'}
-                    className={`p-3 rounded-lg border text-left transition-all font-mono cursor-pointer ${
-                      plan === 'free'
-                        ? 'border-accent/80 bg-accent/15 text-white shadow-[0_0_15px_var(--theme-accent-muted)] ring-1 ring-accent/40'
-                        : 'border-neutral-800 bg-neutral-900/40 text-neutral-400 hover:border-neutral-700 hover:text-neutral-300'
-                    }`}
+                    className={`p-3 rounded-lg border text-left transition-all font-mono cursor-pointer ${plan === 'free'
+                      ? 'border-accent/80 bg-accent/15 text-white shadow-[0_0_15px_var(--theme-accent-muted)] ring-1 ring-accent/40'
+                      : 'border-neutral-800 bg-neutral-900/40 text-neutral-400 hover:border-neutral-700 hover:text-neutral-300'
+                      }`}
                   >
                     <div className="text-xs font-bold text-white flex items-center justify-between gap-2">
                       <span>Free</span>
@@ -433,11 +432,10 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
                     type="button"
                     onClick={() => setPlan('basic')}
                     aria-pressed={plan === 'basic'}
-                    className={`p-3 rounded-lg border text-left transition-all font-mono cursor-pointer ${
-                      plan === 'basic'
-                        ? 'border-accent/80 bg-accent/15 text-white shadow-[0_0_15px_var(--theme-accent-muted)] ring-1 ring-accent/40'
-                        : 'border-neutral-800 bg-neutral-900/40 text-neutral-400 hover:border-neutral-700 hover:text-neutral-300'
-                    }`}
+                    className={`p-3 rounded-lg border text-left transition-all font-mono cursor-pointer ${plan === 'basic'
+                      ? 'border-accent/80 bg-accent/15 text-white shadow-[0_0_15px_var(--theme-accent-muted)] ring-1 ring-accent/40'
+                      : 'border-neutral-800 bg-neutral-900/40 text-neutral-400 hover:border-neutral-700 hover:text-neutral-300'
+                      }`}
                   >
                     <div className="text-xs font-bold text-white flex items-center justify-between gap-2">
                       <span>Basic trial</span>

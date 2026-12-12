@@ -111,4 +111,13 @@ describe('campaign tracking beacons', () => {
     expect(() => trackCampaignPageview()).not.toThrow();
     await new Promise((r) => setTimeout(r, 0));
   });
+
+  it('retains campaign attribution in sessionStorage across internal navigation', () => {
+    setSearch('?ref=hn-show');
+    expect(getCampaignRef()).toBe('hn-show');
+
+    // Simulate navigating to /login or /signup after query string is cleared
+    setSearch('');
+    expect(getCampaignRef()).toBe('hn-show');
+  });
 });

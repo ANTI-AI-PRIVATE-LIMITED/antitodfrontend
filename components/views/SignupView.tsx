@@ -97,6 +97,14 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
 
       // Show the unverified email state on successful registration
       setIsSuccessUnverified(true);
+      // Flags this browser so the guided walkthrough auto-starts on the very next
+      // login (the one right after verifying), and never again on a later, regular
+      // login. Consumed and cleared by ProductTour once shown/dismissed.
+      try {
+        localStorage.setItem('at_tour_pending_signup', '1');
+      } catch {
+        /* ignore storage access errors */
+      }
     } catch (err) {
       const response = (err as { response?: { status?: number; data?: { code?: string; pendingVerification?: boolean } } })
         ?.response;

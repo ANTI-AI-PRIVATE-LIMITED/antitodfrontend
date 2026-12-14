@@ -636,7 +636,7 @@ export const NetworkToolsView: React.FC = () => {
                                     {ipApiResult.abuse && (
                                         <div className="mt-2 pt-2 border-t border-[#222]">
                                             <div className="text-[#888] mb-1">Abuse Contact</div>
-                                            <div className="text-red-400">{ipApiResult.abuse.email}</div>
+                                            <div className="text-accent">{ipApiResult.abuse.email}</div>
                                             <div className="text-[#888]">{ipApiResult.abuse.phone}</div>
                                         </div>
                                     )}
@@ -660,7 +660,7 @@ export const NetworkToolsView: React.FC = () => {
                     <div className="space-y-6">
                         <div className="bg-[#111]/40 border border-[#222] rounded-lg p-5">
                             <h3 className="text-sm font-bold text-white mb-4 uppercase flex items-center gap-2">
-                                <Globe size={16} className="text-red-400" /> Domain Registration (RDAP)
+                                <Globe size={16} className="text-accent" /> Domain Registration (RDAP)
                             </h3>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs font-mono text-neutral-300">
                                 <div className="space-y-2">
@@ -871,7 +871,7 @@ export const NetworkToolsView: React.FC = () => {
                                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                                     {/* Domain Info */}
                                     <div className="bg-[#111]/40 border border-[#222] rounded-lg p-5">
-                                        <h3 className="text-sm font-bold text-red-400 uppercase mb-4 flex items-center gap-2">
+                                        <h3 className="text-sm font-bold text-accent uppercase mb-4 flex items-center gap-2">
                                             <Globe size={16} /> Domain Intelligence
                                         </h3>
                                         {whoisResult ? (
@@ -912,7 +912,7 @@ export const NetworkToolsView: React.FC = () => {
                                             <div className="text-[10px] font-mono text-[#AAA] space-y-1">
                                                 {dnsResults.google?.slice(0, 5).map((r, i) => (
                                                     <div key={i} className="flex gap-2">
-                                                        <span className={`w-8 font-bold ${r.type === 'A' ? 'text-red-400' : r.type === 'MX' ? 'text-white' : 'text-[#888]'}`}>{r.type}</span>
+                                                        <span className={`w-8 font-bold ${r.type === 'A' ? 'text-accent' : r.type === 'MX' ? 'text-white' : 'text-[#888]'}`}>{r.type}</span>
                                                         <span className="break-all">{r.data}</span>
                                                     </div>
                                                 ))}
@@ -938,7 +938,7 @@ export const NetworkToolsView: React.FC = () => {
                                                     </div>
                                                     <div className="bg-[#111] p-2 rounded border border-[#222]">
                                                         <div className="text-[10px] text-[#888] uppercase">Trust Score</div>
-                                                        <div className="font-mono font-bold text-red-400">
+                                                        <div className="font-mono font-bold text-accent">
                                                             {enrichmentResult.threat?.scores?.trust_score ?? 0} / 100
                                                         </div>
                                                     </div>
@@ -1046,7 +1046,7 @@ export const NetworkToolsView: React.FC = () => {
                                                             {Object.keys(httpResult.headers).length > 0 ? (
                                                                 Object.entries(httpResult.headers).map(([k, v], i) => (
                                                                     <div key={i} className="flex gap-2">
-                                                                        <span className="text-red-400 w-1/3 truncate" title={k}>{k}:</span>
+                                                                        <span className="text-accent w-1/3 truncate" title={k}>{k}:</span>
                                                                         <span className="text-[#AAA] break-all w-2/3">{v}</span>
                                                                     </div>
                                                                 ))
@@ -1062,7 +1062,7 @@ export const NetworkToolsView: React.FC = () => {
 
                                     {/* AlienVault OTX Intelligence */}
                                     <div className="bg-[#111]/40 border border-[#222] rounded-lg p-5">
-                                        <h3 className="text-sm font-bold text-red-400 uppercase mb-4 flex items-center gap-2">
+                                        <h3 className="text-sm font-bold text-accent uppercase mb-4 flex items-center gap-2">
                                             <Radar size={16} /> AlienVault OTX Intelligence
                                         </h3>
                                         {otxResult ? (
@@ -1102,7 +1102,7 @@ export const NetworkToolsView: React.FC = () => {
 
                                     {/* Threat Indicators */}
                                     <div className="bg-[#111]/40 border border-[#222] rounded-lg p-5">
-                                        <h3 className="text-sm font-bold text-red-400 uppercase mb-4 flex items-center gap-2">
+                                        <h3 className="text-sm font-bold text-accent uppercase mb-4 flex items-center gap-2">
                                             <ShieldAlert size={16} /> Threat Indicators
                                         </h3>
                                         <div className="space-y-2 text-xs font-mono text-neutral-300 max-h-48 overflow-y-auto custom-scrollbar">
@@ -1307,7 +1307,7 @@ export const NetworkToolsView: React.FC = () => {
                             <div className="mt-6 pt-6 border-t border-[#222]">
                                 <div className="text-[#888] text-[10px] mb-2 uppercase font-bold">Binary Representation</div>
                                 <div className="font-mono text-xs space-y-1">
-                                    <div className="flex gap-4"><span className="w-16 text-neutral-600">IP</span> <span className="text-red-400">{subnetResult.binaryIp}</span></div>
+                                    <div className="flex gap-4"><span className="w-16 text-neutral-600">IP</span> <span className="text-accent">{subnetResult.binaryIp}</span></div>
                                     <div className="flex gap-4"><span className="w-16 text-neutral-600">Mask</span> <span className="text-white">{subnetResult.binaryNetmask}</span></div>
                                 </div>
                             </div>
@@ -1435,7 +1435,7 @@ export const NetworkToolsView: React.FC = () => {
                                                 <tbody className="divide-y divide-neutral-800 text-neutral-300">
                                                     {portScanReport.ports.map((p) => (
                                                         <tr key={`${p.port}-${p.transport}`} className="hover:bg-white/5">
-                                                            <td className="p-3 font-bold text-red-400">{p.port}</td>
+                                                            <td className="p-3 font-bold text-accent">{p.port}</td>
                                                             <td className="p-3 text-neutral-300">{p.transport}</td>
                                                             <td className="p-3 text-white">{p.service}</td>
                                                             <td className="p-3">

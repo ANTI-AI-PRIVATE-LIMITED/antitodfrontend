@@ -271,14 +271,14 @@ export const RansomwareView: React.FC<RansomwareViewProps> = ({ posts, groups })
                                             })()}
                                         </div>
                                         <div className="flex gap-2 items-center">
-                                            {post.source === 'Ransomware.live' && <span className="text-[9px] bg-[#111] text-red-400 border border-neutral-500/30 px-1.5 py-0.5 rounded font-bold flex items-center gap-1"><Zap size={8} fill="currentColor"/> LIVE</span>}
+                                            {post.source === 'Ransomware.live' && <span className="text-[9px] bg-[#111] text-accent border border-accent/30 px-1.5 py-0.5 rounded font-bold flex items-center gap-1"><Zap size={8} fill="currentColor"/> LIVE</span>}
                                             <span className="text-[10px] bg-red-900/20 text-red-400 border border-red-500/30 px-1.5 py-0.5 rounded font-bold uppercase">{post.group_name}</span>
                                         </div>
                                     </div>
                                     
                                     <div className="flex justify-between items-end">
                                         <div>
-                                            <h4 className="text-sm font-bold text-neutral-200 group-hover:text-red-400 transition-colors mb-1">{post.post_title}</h4>
+                                            <h4 className="text-sm font-bold text-neutral-200 group-hover:text-accent transition-colors mb-1">{post.post_title}</h4>
                                             {post.description && post.description !== 'N/A' && !post.description.startsWith('[AI generated]') && (
                                                 <p className="text-[10px] text-[#888] line-clamp-1 mb-1 max-w-[250px]">{post.description}</p>
                                             )}

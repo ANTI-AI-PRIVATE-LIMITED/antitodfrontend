@@ -1767,7 +1767,7 @@ export const XyberahReconView: React.FC = () => {
           </span>
           {selectedWorkspaceId && (
             <span className="text-xs text-[#888] font-mono">
-              X-Workspace-Id: <span className="text-red-400">{selectedWorkspaceId}</span>
+              X-Workspace-Id: <span className="text-accent">{selectedWorkspaceId}</span>
             </span>
           )}
         </div>
@@ -1834,13 +1834,13 @@ export const XyberahReconView: React.FC = () => {
                     <div className="text-2xl text-white font-bold">{kpi.assets}</div>
                   </div>
                   <div className="p-4 rounded-xl bg-[#111] border border-[#222]">
-                    <div className="text-xs text-red-400 font-mono mb-1">VULNERABILITIES</div>
+                    <div className="text-xs text-accent font-mono mb-1">VULNERABILITIES</div>
                     <div className="text-2xl text-white font-bold">{kpi.vuls}</div>
                   </div>
                 </div>
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div className="p-4 rounded-xl bg-[#111] border border-[#222]">
-                    <h3 className="text-sm font-bold text-red-400 font-mono mb-2">Score</h3>
+                    <h3 className="text-sm font-bold text-accent font-mono mb-2">Score</h3>
                     <div className="flex items-center justify-center py-4">
                       <div className="w-40 h-40 rounded-full border-[10px] border-neutral-400 flex items-center justify-center">
                         <div className="text-center">
@@ -1864,7 +1864,7 @@ export const XyberahReconView: React.FC = () => {
                     </div>
                   </div>
                   <div className="p-4 rounded-xl bg-[#111] border border-[#222]">
-                    <h3 className="text-sm font-bold text-red-400 font-mono mb-2">Timeline</h3>
+                    <h3 className="text-sm font-bold text-accent font-mono mb-2">Timeline</h3>
                     <div className="h-72 w-full min-w-0">
                       <ResponsiveContainer
                         width="100%"
@@ -1889,7 +1889,7 @@ export const XyberahReconView: React.FC = () => {
                 </div>
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div className="p-4 rounded-xl bg-[#111] border border-[#222] min-w-0">
-                    <h3 className="text-sm font-bold text-red-400 font-mono mb-2">Issues Timeline</h3>
+                    <h3 className="text-sm font-bold text-accent font-mono mb-2">Issues Timeline</h3>
                     <div className="h-64 w-full min-w-0">
                       <ResponsiveContainer
                         width="100%"
@@ -1910,7 +1910,7 @@ export const XyberahReconView: React.FC = () => {
                     </div>
                   </div>
                   <div className="p-4 rounded-xl bg-[#111] border border-[#222] lg:col-span-2">
-                    <h3 className="text-sm font-bold text-red-400 font-mono mb-2">Asset Locations</h3>
+                    <h3 className="text-sm font-bold text-accent font-mono mb-2">Asset Locations</h3>
                     <div className="rounded-lg border border-[#222] bg-[#111]/40 h-72 relative overflow-hidden">
                       {assetLocations.length === 0 ? (
                         <div className="flex h-full items-center justify-center text-xs text-[#888] font-mono">No geo data</div>
@@ -1921,7 +1921,7 @@ export const XyberahReconView: React.FC = () => {
                     <div className="mt-2 text-xs text-[#888] font-mono">{assetLocations.length} locations</div>
                   </div>
                   <div className="p-4 rounded-xl bg-[#111] border border-[#222]">
-                    <h3 className="text-sm font-bold text-red-400 font-mono mb-2">TLS Expiration</h3>
+                    <h3 className="text-sm font-bold text-accent font-mono mb-2">TLS Expiration</h3>
                     <div className="overflow-x-auto max-h-64">
                       <table className="w-full text-xs font-mono">
                         <thead className="text-[#AAA]">
@@ -1951,7 +1951,7 @@ export const XyberahReconView: React.FC = () => {
                     </div>
                   </div>
                   <div className="p-4 rounded-xl bg-[#111] border border-[#222]">
-                    <h3 className="text-sm font-bold text-red-400 font-mono mb-2">Top Assets Vulnerabilities</h3>
+                    <h3 className="text-sm font-bold text-accent font-mono mb-2">Top Assets Vulnerabilities</h3>
                     <div className="overflow-x-auto max-h-64">
                       <table className="w-full text-xs font-mono">
                         <thead className="text-[#AAA]">
@@ -1980,7 +1980,7 @@ export const XyberahReconView: React.FC = () => {
                     </div>
                   </div>
                   <div className="p-4 rounded-xl bg-[#111] border border-[#222] lg:col-span-2">
-                    <h3 className="text-sm font-bold text-red-400 font-mono mb-2">Top Tags Assets</h3>
+                    <h3 className="text-sm font-bold text-accent font-mono mb-2">Top Tags Assets</h3>
                     {topTagsAssets.length === 0 ? (
                       <div className="text-xs text-[#888] font-mono">No tags available.</div>
                     ) : (
@@ -2742,7 +2742,7 @@ export const XyberahReconView: React.FC = () => {
                                                   selected ? 'bg-[#1C1C1C]/80 text-white' : 'text-neutral-300 hover:bg-[#151515]/80'
                                                 }`}
                                               >
-                                                {selected ? <CheckCircle2 size={15} className="shrink-0 text-red-400" /> : <span className="w-[15px] shrink-0" />}
+                                                {selected ? <CheckCircle2 size={15} className="shrink-0 text-accent" /> : <span className="w-[15px] shrink-0" />}
                                                 <span className="min-w-0 flex-1 truncate font-mono text-[12px]">{val}</span>
                                                 {r.assetCount != null && (
                                                   <span className="shrink-0 text-[11px] text-[#888]">{String(r.assetCount)}</span>
@@ -3122,7 +3122,7 @@ export const XyberahReconView: React.FC = () => {
                                         selected ? 'bg-[#1C1C1C]/80 text-white' : 'text-neutral-300 hover:bg-[#151515]/80'
                                       }`}
                                     >
-                                      {selected ? <CheckCircle2 size={15} className="shrink-0 text-red-400" /> : <span className="w-[15px] shrink-0" />}
+                                      {selected ? <CheckCircle2 size={15} className="shrink-0 text-accent" /> : <span className="w-[15px] shrink-0" />}
                                       <span className="min-w-0 flex-1 truncate font-mono text-[12px]">{val}</span>
                                       {r.assetCount != null && (
                                         <span className="shrink-0 text-[11px] text-[#888]">{String(r.assetCount)}</span>
@@ -3208,7 +3208,7 @@ export const XyberahReconView: React.FC = () => {
                 {selectedAssetId && (
                   <div className="p-4 rounded-xl bg-[#111] border border-[#222] space-y-3">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-sm text-red-400 font-mono font-bold">Asset Detail</h3>
+                      <h3 className="text-sm text-accent font-mono font-bold">Asset Detail</h3>
                       <button
                         type="button"
                         onClick={() => { setSelectedAssetId(null); setAssetDetail(null); }}

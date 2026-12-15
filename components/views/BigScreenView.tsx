@@ -236,7 +236,7 @@ const NewsTicker = React.memo(({ items }: { items: ThreatNewsItem[] }) => {
                         <span className="text-[11px] text-neutral-300 font-bold uppercase tracking-wide group-hover:text-white transition-colors">
                             {item.title}
                         </span>
-                        <span className="ml-8 text-red-900/40 text-[10px] tracking-widest font-mono">///</span>
+                        <span className="ml-8 text-accent/40 text-[10px] tracking-widest font-mono">///</span>
                     </div>
                 ))}
             </div>
@@ -1033,7 +1033,7 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 h-32 shrink-0">
                             <div className="bg-[#111] border border-[#222] rounded-lg p-4 flex items-center justify-between">
                                 <div>
-                                    <h3 className="text-xs font-bold text-red-400 uppercase mb-2 flex items-center gap-2">
+                                    <h3 className="text-xs font-bold text-accent uppercase mb-2 flex items-center gap-2">
                                         <Network size={14} /> Attack Vectors
                                     </h3>
                                     <div className="flex gap-4 text-xs font-mono text-[#AAA]">
@@ -1079,7 +1079,7 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 flex-1 min-h-[360px]">
                             <div className="col-span-1 space-y-6">
                                 <div className="bg-[#111] border border-[#222] p-6 rounded-lg h-full flex flex-col">
-                                    <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2"><BarChart3 className="text-red-400" /> SEVERITY DISTRIBUTION</h3>
+                                    <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2"><BarChart3 className="text-accent" /> SEVERITY DISTRIBUTION</h3>
                                     <div className="flex-1 flex items-center justify-center gap-4">
                                         {[
                                             { label: 'CRITICAL', count: vulnStats.critical, color: 'bg-red-600', text: 'text-red-500' },
@@ -1217,7 +1217,7 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                                             <div key={i} className="flex justify-between items-center group hover:bg-white/5 p-1 rounded">
                                                 <span className="text-sm text-neutral-300 font-mono truncate max-w-[200px] w-1/3 group-hover:text-white">{a.label}</span>
                                                 <div className="flex-1 mx-4 h-1 bg-[#151515] rounded-full overflow-hidden">
-                                                    <div className="bg-red-700 h-full shadow-[0_0_5px_#b91c1c]" style={{ width: `${(a.count / iocStats.asns[0].count) * 100}%` }}></div>
+                                                    <div className="bg-accent h-full shadow-[0_0_5px_var(--theme-accent-glow)]" style={{ width: `${(a.count / iocStats.asns[0].count) * 100}%` }}></div>
                                                 </div>
                                                 <span className="text-sm font-bold text-white">{a.count}</span>
                                             </div>
@@ -1248,12 +1248,12 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                                         <div className="text-xs font-mono text-neutral-500 col-span-2">No Feodo country data loaded</div>
                                     ) : (
                                         iocStats.countries.slice(0, 8).map((c, i) => (
-                                            <div key={i} className="flex items-center justify-between bg-[#111]/30 p-2 rounded border border-[#222] hover:border-red-500/30 transition-colors">
+                                            <div key={i} className="flex items-center justify-between bg-[#111]/30 p-2 rounded border border-[#222] hover:border-accent/30 transition-colors">
                                                 <div className="flex items-center gap-2">
                                                     <img src={`https://flagcdn.com/w20/${c.label.toLowerCase()}.png`} className="w-5 h-3 rounded-sm opacity-80" alt={c.label} />
                                                     <span className="text-sm text-neutral-300 font-mono">{c.label}</span>
                                                 </div>
-                                                <span className="text-sm font-bold text-red-400">{c.count}</span>
+                                                <span className="text-sm font-bold text-accent">{c.count}</span>
                                             </div>
                                         ))
                                     )}

@@ -1699,7 +1699,7 @@ const ShippersPanel: React.FC<{
                     </div>
                 )}
                 {shippers.length > 0 && (
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-auto at-scroll-fade-x">
                         <table className="w-full text-xs font-mono">
                             <thead>
                                 <tr className="border-b border-[#222] text-[10px] text-neutral-600 uppercase tracking-widest">
@@ -1875,22 +1875,25 @@ export const InfrastructureView: React.FC = () => {
     return (
         <div className="h-full flex flex-col bg-cyber-grid relative">
             {/* Top Header */}
-            <div className="p-4 border-b border-[#222] bg-[#111]/40 backdrop-blur-sm flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-3">
-                    <div className="p-2 bg-[#111] rounded-lg border border-neutral-500/30 text-accent"><MonitorCog size={20}/></div>
-                    <div>
-                        <h2 className="text-lg font-bold text-white font-cyber flex items-center gap-2">
-                            INFRASTRUCTURE <span className="text-accent">MANAGER</span>
+            <div className="p-3.5 sm:p-4 border-b border-[#222] bg-[#111]/40 backdrop-blur-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                    <div className="p-1.5 sm:p-2 bg-[#111] rounded-lg border border-neutral-500/30 text-accent shrink-0">
+                        <MonitorCog size={18} className="sm:hidden"/>
+                        <MonitorCog size={20} className="hidden sm:block"/>
+                    </div>
+                    <div className="min-w-0">
+                        <h2 className="text-base sm:text-lg font-bold text-white font-cyber flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="whitespace-nowrap">INFRASTRUCTURE <span className="text-accent">MANAGER</span></span>
                             {demoMode && (
-                                <span className="px-2 py-0.5 rounded border border-amber-500/35 bg-amber-500/10 text-amber-300 text-[10px] font-mono font-bold tracking-wider">
+                                <span className="px-2 py-0.5 rounded border border-amber-500/35 bg-amber-500/10 text-amber-300 text-[10px] font-mono font-bold tracking-wider whitespace-nowrap">
                                     DEMO SANDBOX
                                 </span>
                             )}
                         </h2>
-                        <p className="text-xs text-[#888] font-mono">Servers · Agents · Shippers · Deployments</p>
+                        <p className="text-[11px] sm:text-xs text-[#888] font-mono">Servers · Agents · Shippers · Deployments</p>
                     </div>
                 </div>
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-4 shrink-0">
                     {/* Stats */}
                     <div className="hidden md:flex items-center gap-3 text-xs font-mono">
                         <span className="text-[#888]">{totalServers} servers</span>
@@ -1923,14 +1926,16 @@ export const InfrastructureView: React.FC = () => {
             )}
 
             {/* Section Tab Bar */}
-            <div className="flex border-b border-[#222] bg-[#111]/30 shrink-0">
+            <div className="flex overflow-x-auto custom-scrollbar border-b border-[#222] bg-[#111]/30 shrink-0">
                 {([
                     { id: 'servers' as InfraTab, label: 'SERVERS & AGENTS', icon: Server },
                     { id: 'shippers' as InfraTab, label: 'SHIPPERS', icon: Radio },
                     { id: 'templates' as InfraTab, label: 'TEMPLATES', icon: Layers },
                 ] as const).map(t => (
-                    <button key={t.id} onClick={() => setInfraTab(t.id)} className={`flex items-center gap-2 px-5 py-3 text-xs font-mono font-bold border-b-2 transition-colors ${infraTab === t.id ? 'text-accent border-accent bg-accent/5' : 'text-[#888] border-transparent hover:text-neutral-300'}`}>
-                        <t.icon size={14}/>{t.label}
+                    <button key={t.id} onClick={() => setInfraTab(t.id)} className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2.5 sm:py-3 text-[11px] sm:text-xs font-mono font-bold border-b-2 whitespace-nowrap shrink-0 transition-colors ${infraTab === t.id ? 'text-accent border-accent bg-accent/5' : 'text-[#888] border-transparent hover:text-neutral-300'}`}>
+                        <t.icon size={13} className="sm:hidden"/>
+                        <t.icon size={14} className="hidden sm:block"/>
+                        {t.label}
                     </button>
                 ))}
             </div>

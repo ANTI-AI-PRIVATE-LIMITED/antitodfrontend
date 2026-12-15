@@ -1266,6 +1266,29 @@
   background: rgba(239, 68, 68, 0.4);
 }
 
+/* Fade hint on the trailing edge of a horizontally-scrollable table/row so
+   narrow viewports show there is more content to scroll to. */
+.at-scroll-fade-x {
+  position: relative;
+}
+
+.at-scroll-fade-x::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 28px;
+  background: linear-gradient(to right, transparent, rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+}
+
+@media (min-width: 1051px) {
+  .at-scroll-fade-x::after {
+    display: none;
+  }
+}
+
 /* Keep the older module color tokens inside the ANTITODE red/charcoal
    language without changing the semantic severity colors (green/yellow/
    orange/red remain intact). */

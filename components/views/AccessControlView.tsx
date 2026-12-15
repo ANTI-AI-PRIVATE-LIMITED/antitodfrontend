@@ -391,18 +391,19 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
       } bg-cyber-grid flex flex-col`}
     >
       {/* Header — matches IOC / System Guide style */}
-      <div className="p-6 border-b border-gray-800 bg-black/40 backdrop-blur-sm shrink-0 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-lg border border-accent/30 bg-accent/10 text-accent">
-            <KeyRound size={22} />
+      <div className="p-4 sm:p-6 border-b border-gray-800 bg-black/40 backdrop-blur-sm shrink-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="p-2 sm:p-2.5 rounded-lg border border-accent/30 bg-accent/10 text-accent shrink-0">
+            <KeyRound size={20} className="sm:hidden" />
+            <KeyRound size={22} className="hidden sm:block" />
           </div>
-          <div>
-            <h2 className="text-xl font-bold text-white font-cyber flex items-center gap-2.5 flex-wrap">
-              <span>
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-xl font-bold text-white font-cyber flex items-center gap-2.5 flex-wrap">
+              <span className="whitespace-nowrap">
                 ACCESS <span className="text-accent">CONTROL</span>
               </span>
               {demoMode && (
-                <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded border border-sky-500/40 bg-sky-500/10 text-sky-300 font-sans">
+                <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded border border-sky-500/40 bg-sky-500/10 text-sky-300 font-sans whitespace-nowrap">
                   DEMO SANDBOX
                 </span>
               )}
@@ -413,15 +414,15 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
         <button
           type="button"
           onClick={() => void load()}
-          className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 rounded text-gray-400 hover:text-white text-xs font-bold flex items-center gap-2"
+          className="self-start sm:self-auto shrink-0 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 rounded text-gray-400 hover:text-white text-xs font-bold flex items-center gap-2"
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
         </button>
       </div>
 
       {/* Tabs + primary actions */}
-      <div className="px-6 border-b border-gray-800 bg-gray-900/30 flex items-center justify-between gap-4 shrink-0">
-        <div className="flex gap-1">
+      <div className="px-4 sm:px-6 border-b border-gray-800 bg-gray-900/30 flex flex-wrap items-center justify-between gap-2 sm:gap-4 shrink-0">
+        <div className="flex gap-1 overflow-x-auto custom-scrollbar">
           {canViewUsers && (
             <button
               type="button"
@@ -466,7 +467,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
           )}
         </div>
 
-        <div className="flex gap-2 py-2">
+        <div className="flex gap-2 py-2 shrink-0">
           {tab === 'users' && (canManageUsers || demoMode) && (
             <button
               type="button"
@@ -527,7 +528,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
             <Loader2 className="animate-spin" size={18} /> Loading…
           </div>
         ) : tab === 'users' && canViewUsers ? (
-          <div className="border border-gray-800 rounded-lg overflow-x-auto bg-black/30">
+          <div className="border border-gray-800 rounded-lg overflow-x-auto bg-black/30 at-scroll-fade-x">
             <table className="w-full text-left text-sm">
               <thead className="bg-gray-900/80 text-[10px] uppercase tracking-wider text-gray-500 border-b border-gray-800">
                 <tr>
@@ -604,7 +605,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
             </table>
           </div>
         ) : tab === 'groups' && canViewGroups ? (
-          <div className="border border-gray-800 rounded-lg overflow-x-auto bg-black/30">
+          <div className="border border-gray-800 rounded-lg overflow-x-auto bg-black/30 at-scroll-fade-x">
             <table className="w-full text-left text-sm">
               <thead className="bg-gray-900/80 text-[10px] uppercase tracking-wider text-gray-500 border-b border-gray-800">
                 <tr>
@@ -662,7 +663,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
             ))}
           </div>
         ) : (
-          <div className="border border-gray-800 rounded-lg overflow-x-auto bg-black/30">
+          <div className="border border-gray-800 rounded-lg overflow-x-auto bg-black/30 at-scroll-fade-x">
             <div className="px-4 py-3 border-b border-gray-800 bg-gray-900/50 flex items-center justify-between">
               <p className="text-xs text-gray-500">
                 Every create/update on users and groups is recorded here. Passwords are never stored.

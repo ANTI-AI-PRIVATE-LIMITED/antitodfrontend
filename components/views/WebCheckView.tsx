@@ -171,11 +171,18 @@ export const WebCheckView: React.FC<WebCheckViewProps> = ({ logoUrl }) => {
     return (
         <div className="h-full bg-[#111] overflow-y-auto custom-scrollbar p-4 md:p-8 w-full relative">
             {/* Header Input Section */}
-            <div className="max-w-3xl mx-auto mb-12 text-center">
-                <h1 className="text-3xl md:text-4xl font-cyber font-bold text-white mb-4 text-glow">WEB <span className="text-accent">CHECK</span></h1>
-                <p className="text-[#AAA] mb-8 text-sm md:text-base font-mono">
+            <div className="relative max-w-3xl mx-auto mb-8 sm:mb-12 text-center overflow-hidden">
+                <div className="pointer-events-none absolute inset-x-0 -top-6 h-40 sm:h-48 bg-[radial-gradient(ellipse_at_top,_rgba(239,68,68,0.16),_transparent_70%)]" />
+
+                <div className="relative inline-flex items-center gap-1.5 mb-3 sm:mb-4 px-2.5 py-1 rounded-full border border-[#333] bg-[#151515]/80 text-[9px] sm:text-[10px] font-mono uppercase tracking-widest text-neutral-400">
+                    <Globe className="h-3 w-3 text-accent" />
+                    Passive Recon
+                </div>
+
+                <h1 className="relative text-[28px] leading-tight sm:text-4xl font-cyber font-bold text-white mb-3 sm:mb-4">WEB <span className="text-accent">CHECK</span></h1>
+                <p className="relative text-[#AAA] mb-6 sm:mb-8 text-xs sm:text-base font-mono px-2 sm:px-0">
                     Deep passive analysis of domains, IPs, and URLs.
-                    <span className="block text-xs text-neutral-600 mt-2">DNS Firewall • SSL • Blocklists • Whois</span>
+                    <span className="block text-[10px] sm:text-xs text-neutral-600 mt-2">DNS Firewall • SSL • Blocklists • Whois</span>
                 </p>
 
                 <form onSubmit={handleScan} className="relative max-w-lg mx-auto">
@@ -184,7 +191,7 @@ export const WebCheckView: React.FC<WebCheckViewProps> = ({ logoUrl }) => {
                     </div>
                     <input
                         type="text"
-                        className="block w-full pl-10 pr-24 py-3 bg-[#111]/50 border border-[#333] rounded-lg focus:ring-2 focus:ring-accent focus:border-accent text-white placeholder-neutral-500 sm:text-sm font-mono transition-all"
+                        className="block w-full truncate pl-10 pr-20 sm:pr-24 py-3 bg-[#111]/50 border border-[#333] rounded-lg focus:ring-2 focus:ring-accent focus:border-accent text-white placeholder-neutral-500 text-xs sm:text-sm font-mono transition-all"
                         placeholder="example.com, 8.8.8.8, or https://site.com"
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
@@ -192,25 +199,25 @@ export const WebCheckView: React.FC<WebCheckViewProps> = ({ logoUrl }) => {
                     <button
                         type="submit"
                         disabled={loading && !result}
-                        className="absolute right-2 top-2 bottom-2 px-4 bg-accent/20 hover:bg-accent/35 text-accent border border-accent/50 rounded text-xs font-bold uppercase transition-colors flex items-center gap-2"
+                        className="absolute right-2 top-2 bottom-2 px-3 sm:px-4 bg-accent/20 hover:bg-accent/35 text-accent border border-accent/50 rounded text-xs font-bold uppercase transition-colors flex items-center gap-1.5 sm:gap-2"
                     >
                         {loading ? <Loader2 className="animate-spin" size={14} /> : <Search size={14} />}
                         SCAN
                     </button>
                 </form>
-                {error && <div className="mt-4 text-red-400 text-xs font-mono bg-red-900/20 border border-red-900 p-2 rounded">{error}</div>}
+                {error && <div className="relative mt-4 text-red-400 text-xs font-mono bg-red-900/20 border border-red-900 p-2 rounded">{error}</div>}
 
                 {result && (
-                    <div className="mt-4 flex justify-center gap-2">
+                    <div className="relative mt-4 flex justify-center gap-2">
                         <button
                             onClick={handleExportReport}
-                            className="text-xs flex items-center gap-2 text-[#AAA] hover:text-white transition-colors bg-[#111] px-4 py-2 rounded-full border border-[#333] hover:border-neutral-500"
+                            className="text-xs flex items-center gap-2 text-[#AAA] hover:text-white transition-colors bg-[#111] px-3 sm:px-4 py-2 rounded-full border border-[#333] hover:border-neutral-500"
                         >
                             <Download size={14} /> EXPORT TXT
                         </button>
                         <button
                             onClick={() => generateWebCheckPDF(result, logoUrl)}
-                            className="text-xs flex items-center gap-2 text-[#AAA] hover:text-white transition-colors bg-[#111] px-4 py-2 rounded-full border border-[#333] hover:border-neutral-500"
+                            className="text-xs flex items-center gap-2 text-[#AAA] hover:text-white transition-colors bg-[#111] px-3 sm:px-4 py-2 rounded-full border border-[#333] hover:border-neutral-500"
                         >
                             <Download size={14} /> EXPORT PDF
                         </button>

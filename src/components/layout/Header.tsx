@@ -237,7 +237,7 @@ export default function Header({
 
         <button
           type="button"
-          className="at-header-quick-action"
+          className="at-header-quick-action at-header-quick-action--secondary"
           title="Help"
           aria-label="Open help"
           onClick={() => onNavigate && onNavigate('help')}
@@ -259,7 +259,7 @@ export default function Header({
           </button>
 
           {showNotifications && (
-            <div className="absolute right-0 mt-2 w-80 bg-[#111] border border-neutral-800 rounded-xl shadow-2xl p-4 z-50 animate-fade-in font-sans">
+            <div className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[58px] sm:top-full sm:mt-2 w-auto sm:w-80 bg-[#111] border border-neutral-800 rounded-xl shadow-2xl p-4 z-50 animate-fade-in font-sans">
               <div className="flex items-center justify-between pb-3 border-b border-neutral-800">
                 <div className="flex items-center gap-2">
                   <Bell size={14} className="text-accent" />
@@ -296,7 +296,7 @@ export default function Header({
         {onOpenSettings && (
           <button
             type="button"
-            className="at-header-quick-action"
+            className="at-header-quick-action at-header-quick-action--secondary"
             onClick={onOpenSettings}
             aria-label="Open settings"
             title="Settings"
@@ -308,7 +308,7 @@ export default function Header({
         {/* Sign Out / Logout */}
         <button
           type="button"
-          className="at-header-quick-action hover:text-red-400"
+          className="at-header-quick-action at-header-quick-action--secondary hover:text-red-400"
           onClick={handleSignOut}
           aria-label="Sign out"
           title="Sign out / Logout"
@@ -318,13 +318,14 @@ export default function Header({
 
         {/* Public Demo Badge (Task 62) */}
         {isPublicDemo() && (
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-amber-950/60 text-amber-300 border border-amber-500/40 shadow-sm">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-            <span>Public Demo (Read Only)</span>
+          <div className="at-header-demo-pill flex items-center gap-1.5 h-7 px-2 sm:px-2.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-amber-950/60 text-amber-300 border border-amber-500/40 shadow-sm shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse shrink-0" />
+            <span className="hidden sm:inline">Public Demo (Read Only)</span>
+            <span className="sm:hidden">Demo</span>
             <button
               type="button"
               onClick={() => exitDemoMode()}
-              className="ml-1 text-[9px] text-amber-400 hover:text-white underline cursor-pointer"
+              className="ml-0.5 sm:ml-1 text-[9px] text-amber-400 hover:text-white underline cursor-pointer"
               title="Exit demo and log in with real account"
             >
               Exit
@@ -334,17 +335,17 @@ export default function Header({
 
         {/* Billing Plan & Quota Badge */}
         {usage && (
-          <div className="relative" ref={planMenuRef}>
+          <div className={`relative ${isPublicDemo() ? 'at-header-plan-demo-hidden' : ''}`} ref={planMenuRef}>
             {usage.platform ? (
               <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-purple-950/60 text-purple-300 border border-purple-500/40">
                 Staff
               </span>
             ) : usage.plan ? (
               <>
-                <button
+                  <button
                   type="button"
                   onClick={() => setShowPlanMenu((prev) => !prev)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider border transition-all ${
+                  className={`flex items-center gap-1 sm:gap-1.5 h-7 sm:h-auto px-2 sm:px-2.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-wider border transition-all whitespace-nowrap ${
                     usage.plan.id === 'pro'
                       ? 'bg-blue-950/60 text-blue-400 border-blue-500/40 hover:border-blue-400 hover:shadow-lg hover:shadow-blue-500/20'
                       : 'bg-neutral-900/90 text-neutral-300 border-neutral-700/80 hover:border-neutral-500 hover:text-white hover:bg-neutral-800'
@@ -352,32 +353,33 @@ export default function Header({
                   title={`Subscription: ${usage.plan.label}. Click to view quotas.`}
                 >
                   {usage.plan.id === 'pro' ? (
-                    <Crown size={12} className="text-blue-400" />
+                    <Crown size={12} className="text-blue-400 shrink-0" />
                   ) : (
-                    <Zap size={12} className="text-neutral-400" />
+                    <Zap size={12} className="text-neutral-400 shrink-0" />
                   )}
-                  <span>{usage.plan.label}</span>
+                  <span className="hidden sm:inline">{usage.plan.label}</span>
+                  <span className="sm:hidden">{usage.plan.label.replace(/\s*Demo$/i, '')}</span>
                   {typeof usage.usage?.servers?.used === 'number' &&
                     typeof usage.usage?.servers?.limit === 'number' && (
-                      <span className="text-[10px] text-neutral-400 font-normal">
+                      <span className="hidden sm:inline text-[10px] text-neutral-400 font-normal">
                         ({usage.usage.servers.used}/{usage.usage.servers.limit})
                       </span>
                     )}
                   {usage.usage?.eventsThisMonth &&
                     (usage.usage.eventsThisMonth.blocked ? (
-                      <span className="text-[10px] px-1.5 rounded bg-red-950 text-red-400 border border-red-500/30">
+                      <span className="hidden md:inline text-[10px] px-1.5 rounded bg-red-950 text-red-400 border border-red-500/30">
                         Events blocked
                       </span>
                     ) : usage.usage.eventsThisMonth.used >= usage.usage.eventsThisMonth.limit * 0.8 ? (
-                      <span className="text-[10px] px-1.5 rounded bg-amber-950 text-amber-300 border border-amber-500/30">
+                      <span className="hidden md:inline text-[10px] px-1.5 rounded bg-amber-950 text-amber-300 border border-amber-500/30">
                         Events near limit
                       </span>
                     ) : null)}
-                  <ChevronDown size={11} className="text-neutral-400" />
+                  <ChevronDown size={11} className="text-neutral-400 shrink-0" />
                 </button>
 
                 {showPlanMenu && (
-                  <div className="absolute right-0 top-full mt-2 w-72 bg-[#0e1117] border border-neutral-800 rounded-xl shadow-2xl p-4 z-50 animate-slide-in-up font-mono text-xs space-y-3">
+                  <div className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[58px] sm:top-full sm:mt-2 w-auto sm:w-72 bg-[#0e1117] border border-neutral-800 rounded-xl shadow-2xl p-4 z-50 animate-slide-in-up font-mono text-xs space-y-3">
                     <div className="flex items-center justify-between pb-2 border-b border-neutral-800">
                       <div>
                         <span className="text-[10px] text-neutral-400 uppercase tracking-widest block">
@@ -628,7 +630,7 @@ export default function Header({
           </button>
 
           {showUserMenu && (
-            <div className="absolute right-0 top-full mt-2 w-64 bg-[#0e1117] border border-neutral-800 rounded-xl shadow-2xl p-3 z-50 animate-slide-in-up font-mono text-xs space-y-3">
+            <div className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[58px] sm:top-full sm:mt-2 w-auto sm:w-64 bg-[#0e1117] border border-neutral-800 rounded-xl shadow-2xl p-3 z-50 animate-slide-in-up font-mono text-xs space-y-3">
               <div className="flex items-center gap-3 pb-3 border-b border-neutral-800">
                 <div className="w-9 h-9 rounded-full bg-accent/15 border border-accent/40 flex items-center justify-center text-accent font-bold text-sm">
                   {(admin?.DisplayName?.trim() || admin?.AdminEmail || 'A').charAt(0).toUpperCase()}

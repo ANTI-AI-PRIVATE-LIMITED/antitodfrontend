@@ -367,6 +367,9 @@ export default function Sidebar({ activeView, collapsed, onToggle, onNavigate, o
             >
               <ChevronLeft size={16} />
             </span>
+            <span className="at-sidebar-mobile-close-icon" aria-hidden="true">
+              <X size={16} />
+            </span>
           </button>
         </div>
 

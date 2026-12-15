@@ -17,6 +17,7 @@ export const RansomwareView: React.FC<RansomwareViewProps> = ({ posts, groups })
     const [failedFlags, setFailedFlags] = useState<Record<string, true>>({});
     const [pendingExternalLink, setPendingExternalLink] = useState<ExternalTargetInspection | null>(null);
     const [copiedUrl, setCopiedUrl] = useState(false);
+    const [mobilePane, setMobilePane] = useState<'feed' | 'groups'>('feed');
     const lastUpdated = useMemo(() => new Date(), [posts]);
 
     const handleCopyTarget = async (urlText: string) => {
@@ -76,7 +77,7 @@ export const RansomwareView: React.FC<RansomwareViewProps> = ({ posts, groups })
     }, [posts]);
 
     return (
-        <div className="h-[calc(100vh-70px)] bg-transparent flex flex-col overflow-hidden relative">
+        <div className="h-full min-h-0 lg:h-[calc(100vh-70px)] bg-transparent flex flex-col overflow-y-auto lg:overflow-hidden relative">
             {/* Screenshot Preview Overlay */}
             {previewImage && (
                 <div 
@@ -164,53 +165,53 @@ export const RansomwareView: React.FC<RansomwareViewProps> = ({ posts, groups })
             )}
 
             {/* Header */}
-            <div className="bg-[#111]/40 border-b border-[#222] p-6 flex flex-col gap-4 shrink-0">
-                <div className="flex justify-between items-center">
-                    <div className="flex items-center gap-3">
-                        <div className="p-3 bg-accent/15 rounded-lg border border-accent/30 text-accent">
-                            <Skull size={24}/>
+            <div className="bg-[#111]/40 border-b border-[#222] p-4 lg:p-6 flex flex-col gap-3 lg:gap-4 shrink-0">
+                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2.5">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="p-2.5 lg:p-3 bg-accent/15 rounded-lg border border-accent/30 text-accent shrink-0">
+                            <Skull size={22}/>
                         </div>
-                        <div>
-                            <h2 className="text-2xl font-bold text-white font-cyber flex items-center gap-2">
+                        <div className="min-w-0">
+                            <h2 className="text-lg sm:text-xl lg:text-2xl font-bold text-white font-cyber flex items-center gap-2 flex-wrap">
                                 RANSOMWARE <span className="text-accent">WATCH</span>
                             </h2>
-                            <p className="text-sm text-[#888] font-mono mt-1">Live Double Extortion Monitoring</p>
+                            <p className="text-xs lg:text-sm text-[#888] font-mono mt-0.5 truncate">Live Double Extortion Monitoring</p>
                         </div>
                     </div>
-                    <div className="flex items-center gap-4 text-xs font-mono text-[#888]">
+                    <div className="flex flex-wrap items-center gap-2.5 text-[11px] lg:text-xs font-mono text-[#888]">
                         {posts.length > 0 ? (
-                            <span>Last Sync: {lastUpdated.toLocaleTimeString()}</span>
+                            <span className="whitespace-nowrap">Last Sync: {lastUpdated.toLocaleTimeString()}</span>
                         ) : (
                             <span>Waiting for feed...</span>
                         )}
-                        <span className="bg-[#151515] px-2 py-1 rounded border border-[#333]">Auto-Update Active</span>
+                        <span className="bg-[#151515] px-2 py-1 rounded border border-[#333] whitespace-nowrap">Auto-Update Active</span>
                     </div>
                 </div>
 
                 {/* Stats Row */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                    <div className="bg-gradient-to-br from-[#111] to-[#0a0a0a] border border-[#222] rounded-xl p-5 flex items-center justify-between shadow-[0_4px_20px_rgba(0,0,0,0.5)] hover:border-accent/30 transition-all duration-300 group">
-                        <div>
-                            <div className="text-[10px] text-[#888] uppercase font-bold">Total Victims</div>
-                            <div className="text-4xl font-mono font-bold text-white group-hover:text-accent transition-colors drop-shadow-[0_0_8px_rgba(255,255,255,0.2)]">{posts.length}</div>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-6">
+                    <div className="bg-gradient-to-br from-[#111] to-[#0a0a0a] border border-[#222] rounded-xl p-3.5 lg:p-5 flex items-center justify-between shadow-[0_4px_20px_rgba(0,0,0,0.5)] hover:border-accent/30 transition-all duration-300 group">
+                        <div className="min-w-0">
+                            <div className="text-[10px] text-[#888] uppercase font-bold truncate">Total Victims</div>
+                            <div className="text-2xl lg:text-4xl font-mono font-bold text-white group-hover:text-accent transition-colors drop-shadow-[0_0_8px_rgba(255,255,255,0.2)]">{posts.length}</div>
                         </div>
-                        <Target size={32} className="text-neutral-600 group-hover:text-accent transition-colors opacity-50"/>
+                        <Target size={24} className="text-neutral-600 group-hover:text-accent transition-colors opacity-50 shrink-0"/>
                     </div>
-                    <div className="bg-gradient-to-br from-[#111] to-[#0a0a0a] border border-[#222] rounded-xl p-5 flex items-center justify-between shadow-[0_4px_20px_rgba(0,0,0,0.5)] hover:border-accent/30 transition-all duration-300 group">
-                        <div>
-                            <div className="text-[10px] text-[#888] uppercase font-bold">Active Groups</div>
-                            <div className="text-4xl font-mono font-bold text-white group-hover:text-accent transition-colors drop-shadow-[0_0_8px_rgba(255,255,255,0.2)]">{groups.length || Object.keys(groupVictimCounts).length}</div>
+                    <div className="bg-gradient-to-br from-[#111] to-[#0a0a0a] border border-[#222] rounded-xl p-3.5 lg:p-5 flex items-center justify-between shadow-[0_4px_20px_rgba(0,0,0,0.5)] hover:border-accent/30 transition-all duration-300 group">
+                        <div className="min-w-0">
+                            <div className="text-[10px] text-[#888] uppercase font-bold truncate">Active Groups</div>
+                            <div className="text-2xl lg:text-4xl font-mono font-bold text-white group-hover:text-accent transition-colors drop-shadow-[0_0_8px_rgba(255,255,255,0.2)]">{groups.length || Object.keys(groupVictimCounts).length}</div>
                         </div>
-                        <Users size={32} className="text-neutral-500 group-hover:text-accent transition-colors opacity-50"/>
+                        <Users size={24} className="text-neutral-500 group-hover:text-accent transition-colors opacity-50 shrink-0"/>
                     </div>
-                    <div className="bg-gradient-to-br from-[#111] to-[#0a0a0a] border border-[#222] rounded-xl p-5 flex items-center justify-between shadow-[0_4px_20px_rgba(0,0,0,0.5)] hover:border-accent/30 transition-all duration-300 group">
-                        <div>
-                            <div className="text-[10px] text-[#888] uppercase font-bold">24h Velocity</div>
-                            <div className="text-4xl font-mono font-bold text-accent drop-shadow-[0_0_12px_var(--theme-accent-glow)] animate-pulse">{recentVelocity}</div>
+                    <div className="bg-gradient-to-br from-[#111] to-[#0a0a0a] border border-[#222] rounded-xl p-3.5 lg:p-5 flex items-center justify-between shadow-[0_4px_20px_rgba(0,0,0,0.5)] hover:border-accent/30 transition-all duration-300 group">
+                        <div className="min-w-0">
+                            <div className="text-[10px] text-[#888] uppercase font-bold truncate">24h Velocity</div>
+                            <div className="text-2xl lg:text-4xl font-mono font-bold text-accent drop-shadow-[0_0_12px_var(--theme-accent-glow)] animate-pulse">{recentVelocity}</div>
                         </div>
-                        <Activity size={32} className="text-accent/50 group-hover:text-accent transition-colors opacity-70"/>
+                        <Activity size={24} className="text-accent/50 group-hover:text-accent transition-colors opacity-70 shrink-0"/>
                     </div>
-                    <div className="bg-gradient-to-br from-[#111] to-[#0a0a0a] border border-[#222] rounded-xl p-5 shadow-[0_4px_20px_rgba(0,0,0,0.5)] hover:border-accent/30 transition-all duration-300 group">
+                    <div className="bg-gradient-to-br from-[#111] to-[#0a0a0a] border border-[#222] rounded-xl p-3.5 lg:p-5 shadow-[0_4px_20px_rgba(0,0,0,0.5)] hover:border-accent/30 transition-all duration-300 group min-w-0">
                         <div className="text-[10px] text-[#888] uppercase font-bold mb-1">Top Threat</div>
                         <div className="text-sm font-bold text-white truncate">{topGroups[0]?.[0] || 'N/A'}</div>
                         <div className="text-[10px] text-neutral-600">{topGroups[0]?.[1] || 0} victims</div>
@@ -218,25 +219,51 @@ export const RansomwareView: React.FC<RansomwareViewProps> = ({ posts, groups })
                 </div>
             </div>
 
-            <div className="flex-1 flex overflow-hidden">
+            {/* Mobile & Tablet Workspace Switcher */}
+            <div className="lg:hidden grid grid-cols-2 gap-1 p-1 mx-4 mt-3 mb-2 rounded-lg bg-[#111] border border-[#222] shrink-0">
+                <button
+                    type="button"
+                    onClick={() => setMobilePane('feed')}
+                    className={`py-1.5 px-3 rounded text-xs font-semibold transition-colors ${
+                        mobilePane === 'feed'
+                            ? 'bg-accent text-white'
+                            : 'text-neutral-400 hover:text-white'
+                    }`}
+                >
+                    Victim Feed ({filteredPosts.length})
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setMobilePane('groups')}
+                    className={`py-1.5 px-3 rounded text-xs font-semibold transition-colors ${
+                        mobilePane === 'groups'
+                            ? 'bg-accent text-white'
+                            : 'text-neutral-400 hover:text-white'
+                    }`}
+                >
+                    Gang Profiles ({filteredGroups.length})
+                </button>
+            </div>
+
+            <div className="flex-none lg:flex-1 flex flex-col lg:flex-row lg:overflow-hidden lg:min-h-0">
                 {/* Left Column: Victim Feed */}
-                <div className="w-1/3 min-w-[400px] border-r border-[#222] flex flex-col bg-[#111]/20">
-                    <div className="p-3 bg-[#111] border-b border-[#222] flex items-center justify-between sticky top-0 z-10">
-                        <div className="text-xs font-bold text-[#AAA] uppercase flex items-center gap-2">
+                <div className={`${mobilePane === 'feed' ? 'flex' : 'hidden'} lg:flex w-full lg:w-1/3 lg:min-w-[400px] min-w-0 lg:min-h-0 flex-none lg:flex-initial border-b lg:border-b-0 lg:border-r border-[#222] flex-col bg-[#111]/20`}>
+                    <div className="p-3 bg-[#111] border-b border-[#222] flex items-center justify-between gap-2 lg:sticky lg:top-0 z-10">
+                        <div className="text-xs font-bold text-[#AAA] uppercase flex items-center gap-2 shrink-0">
                             <Zap size={14}/> Live Victim Feed
                         </div>
-                        <div className="relative">
+                        <div className="relative min-w-0">
                             <Search className="absolute left-2 top-1.5 text-neutral-600 w-3 h-3"/>
                             <input 
                                 type="text" 
-                                placeholder="Filter victims or country..." 
-                                className="bg-[#111] border border-[#333] rounded-full pl-7 pr-3 py-1 text-xs text-neutral-300 focus:outline-none focus:border-accent w-32 transition-all focus:w-48"
+                                placeholder="Filter victims..." 
+                                className="bg-[#111] border border-[#333] rounded-full pl-7 pr-3 py-1 text-xs text-neutral-300 focus:outline-none focus:border-accent w-36 sm:w-44 lg:w-32 transition-all lg:focus:w-48"
                                 value={victimSearch}
                                 onChange={(e) => setVictimSearch(e.target.value)}
                             />
                         </div>
                     </div>
-                    <div className="flex-1 overflow-y-auto custom-scrollbar p-0">
+                    <div className="lg:flex-1 lg:overflow-y-auto custom-scrollbar p-0">
                         {posts.length === 0 ? (
                             <div className="p-8 text-center text-[#888] text-xs italic">No ransomware incidents recorded for this tenant.</div>
                         ) : filteredPosts.length === 0 ? (
@@ -329,23 +356,23 @@ export const RansomwareView: React.FC<RansomwareViewProps> = ({ posts, groups })
                 </div>
 
                 {/* Right Column: Gang Profiles */}
-                <div className="flex-1 flex flex-col bg-[#111]/40">
-                    <div className="p-3 bg-[#111] border-b border-[#222] flex items-center justify-between">
-                        <div className="text-xs font-bold text-[#AAA] uppercase flex items-center gap-2">
+                <div className={`${mobilePane === 'groups' ? 'flex' : 'hidden'} lg:flex flex-none lg:flex-1 min-w-0 lg:min-h-0 flex-col bg-[#111]/40`}>
+                    <div className="p-3 bg-[#111] border-b border-[#222] flex items-center justify-between gap-2">
+                        <div className="text-xs font-bold text-[#AAA] uppercase flex items-center gap-2 shrink-0">
                             <Lock size={14}/> Gang Profiles
                         </div>
-                        <div className="relative">
+                        <div className="relative min-w-0">
                             <Search className="absolute left-2 top-1.5 text-neutral-600 w-3 h-3"/>
                             <input 
                                 type="text" 
                                 placeholder="Search groups..." 
-                                className="bg-[#111] border border-[#333] rounded-full pl-7 pr-3 py-1 text-xs text-neutral-300 focus:outline-none focus:border-accent w-48"
+                                className="bg-[#111] border border-[#333] rounded-full pl-7 pr-3 py-1 text-xs text-neutral-300 focus:outline-none focus:border-accent w-36 sm:w-48"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                             />
                         </div>
                     </div>
-                    <div className="flex-1 overflow-y-auto custom-scrollbar p-4 grid grid-cols-1 xl:grid-cols-2 gap-4 content-start">
+                    <div className="lg:flex-1 lg:overflow-y-auto custom-scrollbar p-4 grid grid-cols-1 xl:grid-cols-2 gap-4 content-start">
                         {filteredGroups.length === 0 && !searchTerm ? (
                             <div className="col-span-full text-center text-[#888] text-xs italic mt-10">No group profiles available.</div>
                         ) : (

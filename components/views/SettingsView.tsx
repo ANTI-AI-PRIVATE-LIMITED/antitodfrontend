@@ -162,11 +162,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
 
   return (
     <div className="flex-1 min-h-0 w-full overflow-y-auto custom-scrollbar">
-      <div className="w-full p-6 pb-12 max-w-5xl mx-auto text-white">
-        <h1 className="text-2xl font-bold mb-1">Settings</h1>
-      <p className="text-sm text-neutral-400 mb-6">Manage your account, team and plan.</p>
+      <div className="w-full p-4 sm:p-6 pb-12 max-w-5xl mx-auto text-white">
+        <h1 className="text-xl sm:text-2xl font-bold mb-1">Settings</h1>
+      <p className="text-xs sm:text-sm text-neutral-400 mb-4 sm:mb-6">Manage your account, team and plan.</p>
 
-      <div className="flex gap-2 border-b border-neutral-800 mb-6 flex-wrap">
+      <div className="flex gap-1.5 sm:gap-2 border-b border-neutral-800 mb-4 sm:mb-6 flex-wrap">
         {tabs
           .filter((t) => t.show)
           .map((t) => (
@@ -174,7 +174,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold border-b-2 -mb-px transition-colors ${
+              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold border-b-2 -mb-px whitespace-nowrap transition-colors ${
                 tab === t.id
                   ? 'border-[var(--theme-accent,#ef4444)] text-white'
                   : 'border-transparent text-neutral-500 hover:text-neutral-300'

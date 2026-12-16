@@ -263,19 +263,20 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigate }) => {
 
   return (
     <div className="flex-1 min-h-0 w-full overflow-y-auto custom-scrollbar">
-      <div className="w-full p-6 md:p-8 pb-12 space-y-8 max-w-7xl mx-auto">
+      <div className="w-full p-4 sm:p-6 md:p-8 pb-12 space-y-6 sm:space-y-8 max-w-7xl mx-auto">
       {/* Header */}
       <div className="flex items-start justify-between gap-4 flex-wrap pb-4 border-b border-neutral-800/80">
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-accent/10 border border-accent/20 text-accent flex items-center justify-center">
-              <CreditCard size={18} />
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-accent/10 border border-accent/20 text-accent flex items-center justify-center shrink-0">
+              <CreditCard size={16} className="sm:hidden" />
+              <CreditCard size={18} className="hidden sm:block" />
             </div>
-            <div>
-              <h1 className="text-xl font-bold text-white tracking-tight flex items-center gap-2.5 flex-wrap">
-                <span>Billing &amp; Subscriptions</span>
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight flex items-center gap-2.5 flex-wrap">
+                <span className="whitespace-nowrap">Billing &amp; Subscriptions</span>
                 {demoMode && (
-                  <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded border border-sky-500/40 bg-sky-500/10 text-sky-300">
+                  <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded border border-sky-500/40 bg-sky-500/10 text-sky-300 whitespace-nowrap">
                     DEMO SANDBOX
                   </span>
                 )}

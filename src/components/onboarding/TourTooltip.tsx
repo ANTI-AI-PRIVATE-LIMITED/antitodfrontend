@@ -28,7 +28,7 @@ export default function TourTooltip({
   return (
     <div
       {...tooltipProps}
-      className="at-tour-card relative w-[340px] rounded-2xl border border-white/10 bg-[#0c0c0d]/95 p-5 shadow-[0_20px_60px_-12px_rgba(239,68,68,0.3),0_12px_40px_-12px_rgba(0,0,0,0.65)] backdrop-blur-xl"
+      className="at-tour-card relative w-[340px] max-w-[calc(100vw-24px)] rounded-2xl border border-white/10 bg-[#0c0c0d]/95 p-5 shadow-[0_20px_60px_-12px_rgba(239,68,68,0.3),0_12px_40px_-12px_rgba(0,0,0,0.65)] backdrop-blur-xl"
     >
       <button
         {...closeProps}

@@ -704,37 +704,38 @@ export const NetworkToolsView: React.FC = () => {
     return (
         <div className="h-[calc(100vh-70px)] bg-cyber-grid flex flex-col relative overflow-hidden">
             {/* Header */}
-            <div className="p-4 border-b border-[#222] bg-[#111]/40 shrink-0">
-                <div className="flex items-center gap-3 mb-4">
-                    <div className="p-2 bg-neutral-900/20 rounded-lg border border-neutral-500/30 text-accent">
-                        <HardDrive size={20} />
+            <div className="p-3.5 sm:p-4 border-b border-[#222] bg-[#111]/40 shrink-0">
+                <div className="flex items-center gap-2.5 sm:gap-3 mb-3.5 sm:mb-4">
+                    <div className="p-1.5 sm:p-2 bg-neutral-900/20 rounded-lg border border-neutral-500/30 text-accent shrink-0">
+                        <HardDrive size={18} className="sm:hidden" />
+                        <HardDrive size={20} className="hidden sm:block" />
                     </div>
-                    <div>
-                        <h2 className="text-lg font-bold text-white font-cyber flex items-center gap-2">
+                    <div className="min-w-0">
+                        <h2 className="text-base sm:text-lg font-bold text-white font-cyber flex items-center gap-2">
                             NETWORK <span className="text-accent">UTILITIES</span>
                         </h2>
-                        <p className="text-xs text-[#888] font-mono">Diagnostics & Reconnaissance Suite</p>
+                        <p className="text-[11px] sm:text-xs text-[#888] font-mono">Diagnostics & Reconnaissance Suite</p>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap gap-2">
-                    <button onClick={() => setActiveCategory('SUPER_SCAN')} className={`px-4 py-2 rounded text-xs font-bold transition-all ${activeCategory === 'SUPER_SCAN' ? 'bg-accent/15 border border-accent text-accent shadow-lg shadow-accent/15' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>SUPER SCAN</button>
-                    <button onClick={() => setActiveCategory('DNS')} className={`px-3 py-2 rounded text-xs font-bold transition-all ${activeCategory === 'DNS' ? 'bg-accent/10 border border-accent/35 text-accent' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>DNS LOOKUP</button>
-                    <button onClick={() => setActiveCategory('DNS_SEC')} className={`px-3 py-2 rounded text-xs font-bold transition-all ${activeCategory === 'DNS_SEC' ? 'bg-accent/10 border border-accent/35 text-accent' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>DNS FIREWALL</button>
-                    <button onClick={() => setActiveCategory('NETWORK')} className={`px-3 py-2 rounded text-xs font-bold transition-all ${activeCategory === 'NETWORK' ? 'bg-accent/10 border border-accent/35 text-accent' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>WHOIS/IP</button>
-                    <button onClick={() => setActiveCategory('EMAIL')} className={`px-3 py-2 rounded text-xs font-bold transition-all ${activeCategory === 'EMAIL' ? 'bg-accent/10 border border-accent/35 text-accent' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>EMAIL SEC</button>
-                    <button onClick={() => setActiveCategory('ASN')} className={`px-3 py-2 rounded text-xs font-bold transition-all ${activeCategory === 'ASN' ? 'bg-accent/10 border border-accent/35 text-accent' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>ASN INTEL</button>
-                    <button onClick={() => setActiveCategory('CRT')} className={`px-3 py-2 rounded text-xs font-bold transition-all ${activeCategory === 'CRT' ? 'bg-accent/10 border border-accent/35 text-accent' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>CERT LOGS</button>
-                    <button onClick={() => setActiveCategory('SCAN')} className={`px-3 py-2 rounded text-xs font-bold transition-all ${activeCategory === 'SCAN' ? 'bg-accent/10 border border-accent/35 text-accent' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>PORT SCAN</button>
+                <div className="flex flex-wrap gap-1.5 sm:gap-2">
+                    <button onClick={() => setActiveCategory('SUPER_SCAN')} className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded text-xs font-bold transition-all ${activeCategory === 'SUPER_SCAN' ? 'bg-accent/15 border border-accent text-accent shadow-lg shadow-accent/15' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>SUPER SCAN</button>
+                    <button onClick={() => setActiveCategory('DNS')} className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded text-xs font-bold transition-all ${activeCategory === 'DNS' ? 'bg-accent/10 border border-accent/35 text-accent' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>DNS LOOKUP</button>
+                    <button onClick={() => setActiveCategory('DNS_SEC')} className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded text-xs font-bold transition-all ${activeCategory === 'DNS_SEC' ? 'bg-accent/10 border border-accent/35 text-accent' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>DNS FIREWALL</button>
+                    <button onClick={() => setActiveCategory('NETWORK')} className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded text-xs font-bold transition-all ${activeCategory === 'NETWORK' ? 'bg-accent/10 border border-accent/35 text-accent' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>WHOIS/IP</button>
+                    <button onClick={() => setActiveCategory('EMAIL')} className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded text-xs font-bold transition-all ${activeCategory === 'EMAIL' ? 'bg-accent/10 border border-accent/35 text-accent' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>EMAIL SEC</button>
+                    <button onClick={() => setActiveCategory('ASN')} className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded text-xs font-bold transition-all ${activeCategory === 'ASN' ? 'bg-accent/10 border border-accent/35 text-accent' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>ASN INTEL</button>
+                    <button onClick={() => setActiveCategory('CRT')} className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded text-xs font-bold transition-all ${activeCategory === 'CRT' ? 'bg-accent/10 border border-accent/35 text-accent' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>CERT LOGS</button>
+                    <button onClick={() => setActiveCategory('SCAN')} className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded text-xs font-bold transition-all ${activeCategory === 'SCAN' ? 'bg-accent/10 border border-accent/35 text-accent' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>PORT SCAN</button>
                     <div className="h-8 w-px bg-[#1C1C1C] mx-2 hidden md:block"></div>
-                    <button onClick={() => setActiveCategory('PING')} className={`px-3 py-2 rounded text-xs font-bold transition-all ${activeCategory === 'PING' ? 'bg-white text-black' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>PING</button>
-                    <button onClick={() => setActiveCategory('SUBNET')} className={`px-3 py-2 rounded text-xs font-bold transition-all ${activeCategory === 'SUBNET' ? 'bg-white text-black' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>CALC</button>
-                    <button onClick={() => { setActiveCategory('MY_IP'); handleRunTool(); }} className={`px-3 py-2 rounded text-xs font-bold transition-all ${activeCategory === 'MY_IP' ? 'bg-white text-black' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>MY IP</button>
+                    <button onClick={() => setActiveCategory('PING')} className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded text-xs font-bold transition-all ${activeCategory === 'PING' ? 'bg-white text-black' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>PING</button>
+                    <button onClick={() => setActiveCategory('SUBNET')} className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded text-xs font-bold transition-all ${activeCategory === 'SUBNET' ? 'bg-white text-black' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>CALC</button>
+                    <button onClick={() => { setActiveCategory('MY_IP'); handleRunTool(); }} className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded text-xs font-bold transition-all ${activeCategory === 'MY_IP' ? 'bg-white text-black' : 'bg-[#151515] text-[#888] border border-[#333] hover:text-white'}`}>MY IP</button>
                 </div>
             </div>
 
             {/* Main Content */}
-            <div className="flex-1 overflow-hidden relative flex flex-col p-6 max-w-7xl mx-auto w-full">
+            <div className="flex-1 overflow-hidden relative flex flex-col p-4 sm:p-6 max-w-7xl mx-auto w-full">
 
                 {/* Input Bar */}
                 {activeCategory !== 'MY_IP' && activeCategory !== 'HEADERS' && (
@@ -746,11 +747,11 @@ export const NetworkToolsView: React.FC = () => {
                             </div>
                             <input
                                 type="text"
-                                className="flex-1 bg-transparent border-none text-white px-4 py-3 focus:ring-0 placeholder-neutral-600 font-mono text-sm"
+                                className="flex-1 min-w-0 truncate bg-transparent border-none text-white px-3 sm:px-4 py-3 focus:ring-0 placeholder-neutral-600 font-mono text-xs sm:text-sm"
                                 placeholder={
-                                    activeCategory === 'ASN' ? 'Enter ASN (AS13335) or Organization Name...' :
+                                    activeCategory === 'ASN' ? 'Enter ASN (AS13335) or Org name...' :
                                         activeCategory === 'SUBNET' ? 'Enter CIDR (192.168.1.0/24)...' :
-                                            activeCategory === 'SUPER_SCAN' ? 'Enter Domain or IP for deep analysis...' :
+                                            activeCategory === 'SUPER_SCAN' ? 'Enter Domain or IP to analyze...' :
                                                 'Enter target (domain, IP, or URL)...'
                                 }
                                 value={input}
@@ -759,7 +760,7 @@ export const NetworkToolsView: React.FC = () => {
                             <button
                                 type="submit"
                                 disabled={isLoading || (!input && activeCategory !== 'PING')} // PING can re-trigger stop
-                                className="bg-[#151515] hover:bg-[#1C1C1C] text-white px-6 py-3 font-bold text-xs transition-colors border-l border-[#333] flex items-center gap-2"
+                                className="bg-[#151515] hover:bg-[#1C1C1C] text-white px-3 sm:px-6 py-3 font-bold text-xs transition-colors border-l border-[#333] flex items-center gap-2 shrink-0"
                             >
                                 {isPinging ? <Pause size={14} /> : <Play size={14} />} RUN
                             </button>

@@ -55,20 +55,23 @@ const KeyShortcut = ({ keys, desc }: { keys: string[]; desc: string }) => (
 export const HelpView: React.FC = () => {
     return (
         <div className="h-[calc(100vh-70px)] bg-cyber-grid flex flex-col">
-            <div className="bg-[#111]/40 border-b border-[#222] p-6 flex items-center gap-4 shrink-0">
-                <div className="p-3 bg-[#111] rounded-lg border border-neutral-500/30 text-accent">
-                    <HelpCircle size={28}/>
-                </div>
-                <div className="flex-1">
-                    <h2 className="text-2xl font-bold text-white font-cyber flex items-center gap-2">
-                        SYSTEM <span className="text-accent">GUIDE</span>
-                    </h2>
-                    <p className="text-sm text-[#888] font-mono mt-1">ANTITODE Platform Operations Manual & Architecture Reference</p>
+            <div className="bg-[#111]/40 border-b border-[#222] p-4 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center gap-4 shrink-0">
+                <div className="flex items-center gap-3 sm:gap-4 w-full">
+                    <div className="p-2.5 sm:p-3 bg-[#111] rounded-lg border border-neutral-500/30 text-accent shrink-0">
+                        <HelpCircle size={22} className="sm:hidden"/>
+                        <HelpCircle size={28} className="hidden sm:block"/>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                        <h2 className="text-lg sm:text-2xl font-bold text-white font-cyber flex items-center gap-2">
+                            SYSTEM <span className="text-accent">GUIDE</span>
+                        </h2>
+                        <p className="text-xs sm:text-sm text-[#888] font-mono mt-1">ANTITODE Platform Operations Manual & Architecture Reference</p>
+                    </div>
                 </div>
                 <button
                     type="button"
                     onClick={() => window.dispatchEvent(new Event('antitode-restart-tour'))}
-                    className="px-3 py-2 rounded-lg border border-accent/30 text-accent text-xs font-mono hover:bg-accent/10 transition-colors shrink-0"
+                    className="px-3 py-2 rounded-lg border border-accent/30 text-accent text-xs font-mono hover:bg-accent/10 transition-colors shrink-0 w-full sm:w-auto"
                 >
                     Replay Guided Walkthrough
                 </button>

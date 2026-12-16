@@ -28,14 +28,22 @@ export default function PageHeader({
       <div className="at-page-header-inner">
         <div className="at-page-title-row">
           <div className="at-page-heading">
-            <h1>{title}</h1>
+            <div className="at-page-heading-top">
+              <h1>{title}</h1>
+              {timeRange && (
+                <div className="at-range-pill-mobile" title="Telemetry window">
+                  <Calendar size={11} />
+                  <span>{timeRange}</span>
+                </div>
+              )}
+            </div>
             {description && <p>{description}</p>}
           </div>
 
           {(timeRange || actions) && (
             <div className="at-page-actions">
               {timeRange && (
-                <div className="at-range-control" style={{ cursor: 'default' }} title="Telemetry window">
+                <div className="at-range-control at-range-control--desktop" style={{ cursor: 'default' }} title="Telemetry window">
                   <Calendar size={13} />
                   <span>{timeRange}</span>
                 </div>

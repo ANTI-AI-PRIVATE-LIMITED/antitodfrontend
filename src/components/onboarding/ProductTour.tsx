@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Joyride, type CallBackProps, type Step, ACTIONS, STATUS } from 'react-joyride';
+import { Joyride, type EventData, type Step, ACTIONS, STATUS } from 'react-joyride';
 import { useAuth } from '../../../contexts/AuthContext';
 import { isPublicDemo } from '../../utils/demoMode';
 import TourTooltip from './TourTooltip';
@@ -60,6 +60,25 @@ const PENDING_SIGNUP_KEY = 'at_tour_pending_signup';
 // per-tab sessionStorage flag instead, so every fresh demo session sees it once.
 const DEMO_SEEN_KEY = `at_product_tour_seen_${TOUR_VERSION}_demo`;
 
+function markTourSeen(demoSession: boolean) {
+  try {
+    if (demoSession) {
+      sessionStorage.setItem(DEMO_SEEN_KEY, '1');
+    } else {
+      localStorage.removeItem(PENDING_SIGNUP_KEY);
+    }
+  } catch {
+    /* ignore storage access errors */
+  }
+}
+
+const isStepTargetVisible = (step: Step): boolean => {
+  const el = typeof step.target === 'string' ? document.querySelector(step.target) : null;
+  if (!el) return false;
+  const rect = el.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.left < window.innerWidth;
+};
+
 /** First-run guided walkthrough: auto-starts once, on the first login right after
  *  signup (real accounts), or once per tab in a demo session. Replayable any time via
  *  the "Replay Guided Walkthrough" button in the Help view, which dispatches
@@ -73,7 +92,9 @@ export default function ProductTour() {
 
   useEffect(() => {
     const handleRestart = () => {
-      setSteps(CANDIDATE_STEPS.filter((step) => document.querySelector(step.target as string)));
+      const available = CANDIDATE_STEPS.filter(isStepTargetVisible);
+      if (available.length === 0) return;
+      setSteps(available);
       setRun(true);
     };
     window.addEventListener(RESTART_EVENT, handleRestart);
@@ -84,7 +105,8 @@ export default function ProductTour() {
     const forceForTesting = new URLSearchParams(window.location.search).get('forceTour') === '1';
     if (forceForTesting) {
       const timer = window.setTimeout(() => {
-        const available = CANDIDATE_STEPS.filter((step) => document.querySelector(step.target as string));
+        const available = CANDIDATE_STEPS.filter(isStepTargetVisible);
+        if (available.length === 0) return;
         setSteps(available);
         setRun(true);
       }, 600);
@@ -103,10 +125,12 @@ export default function ProductTour() {
     }
     if (!shouldShow) return;
 
-    // Let the sidebar finish its first render before checking which targets exist.
+    // Let the sidebar finish its first render before checking which targets are onscreen.
     const timer = window.setTimeout(() => {
-      const available = CANDIDATE_STEPS.filter((step) => document.querySelector(step.target as string));
+      const available = CANDIDATE_STEPS.filter(isStepTargetVisible);
       if (available.length === 0) return;
+      // Consume the one-shot flag as soon as the walkthrough opens so a page refresh doesn't replay it.
+      markTourSeen(demoSession);
       setSteps(available);
       setRun(true);
     }, 600);
@@ -114,25 +138,16 @@ export default function ProductTour() {
     return () => window.clearTimeout(timer);
   }, [adminId, isDemo]);
 
-  const handleCallback = (data: CallBackProps) => {
+  const handleCallback = (data: EventData) => {
     const { status, action } = data;
-    // The tooltip's X button fires action: 'close' without ever changing `status`
-    // away from 'running', so it has to be treated as a dismissal explicitly, or
-    // closing it that way (the most natural way to dismiss it) would never mark
-    // the tour as seen and it would pop back up on every reload/relogin.
-    const dismissed = status === STATUS.FINISHED || status === STATUS.SKIPPED || action === ACTIONS.CLOSE;
+    const dismissed =
+      status === STATUS.FINISHED ||
+      status === STATUS.SKIPPED ||
+      action === ACTIONS.CLOSE ||
+      action === ACTIONS.SKIP;
     if (dismissed) {
       setRun(false);
-      const demoSession = isDemo || isPublicDemo();
-      try {
-        if (demoSession) {
-          sessionStorage.setItem(DEMO_SEEN_KEY, '1');
-        } else {
-          localStorage.removeItem(PENDING_SIGNUP_KEY);
-        }
-      } catch {
-        /* ignore storage access errors */
-      }
+      markTourSeen(isDemo || isPublicDemo());
     }
   };
 
@@ -157,26 +172,25 @@ export default function ProductTour() {
       <Joyride
         run={run}
         steps={steps}
-        callback={handleCallback}
+        onEvent={handleCallback}
         continuous
-        showProgress
-        showSkipButton
         scrollToFirstStep
-        disableOverlayClose
         tooltipComponent={TourTooltip}
-        floaterProps={{ styles: { floater: { filter: 'none' } } }}
+        options={{
+          primaryColor: '#ef4444',
+          zIndex: 10000,
+          overlayColor: 'rgba(5, 5, 6, 0.72)',
+          showProgress: true,
+          buttons: ['back', 'close', 'primary', 'skip'],
+          closeButtonAction: 'skip',
+          overlayClickAction: false,
+          spotlightRadius: 10,
+        }}
         styles={{
-          options: {
-            primaryColor: '#ef4444',
-            zIndex: 10000,
-          },
-          overlay: {
-            backgroundColor: 'rgba(5, 5, 6, 0.72)',
-          },
+          floater: { filter: 'none' },
           spotlight: {
-            borderRadius: 10,
-            boxShadow:
-              '0 0 0 2px rgba(255, 255, 255, 0.9), 0 0 0 5px rgba(239, 68, 68, 0.9), 0 0 32px 8px rgba(239, 68, 68, 0.45)',
+            stroke: 'rgba(239, 68, 68, 0.85)',
+            strokeWidth: 2,
           },
         }}
       />

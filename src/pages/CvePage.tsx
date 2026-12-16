@@ -686,7 +686,7 @@ export default function CvePage() {
   /* ------------------------------------------------------------------------ */
 
   return (
-    <div className="flex flex-col h-full overflow-hidden bg-[#0a0a0a]">
+    <div className="flex flex-col h-full min-h-0 overflow-y-auto lg:overflow-hidden bg-[#0a0a0a]">
       {/* ================================================================== */
       /* HEADER                                                               */
       /* ================================================================== */}
@@ -725,14 +725,14 @@ export default function CvePage() {
         }
       />
 
-      <div className="flex-1 overflow-y-auto custom-scrollbar">
-        <div className="max-w-[1800px] mx-auto w-full flex flex-col h-full relative">
+      <div className="flex-1 lg:overflow-y-auto custom-scrollbar">
+        <div className="max-w-[1800px] mx-auto w-full flex flex-col lg:h-full relative">
 
       {/* ================================================================== */
       /* SUMMARY                                                              */
       /* ================================================================== */}
 
-      <section className="flex flex-col gap-6 p-6 bg-[#0a0a0a] shrink-0">
+      <section className="flex flex-col gap-4 sm:gap-6 p-3.5 sm:p-6 bg-[#0a0a0a] shrink-0">
         {/* SUMMARY HEADER */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="flex flex-col gap-2">
@@ -793,9 +793,9 @@ export default function CvePage() {
         </div>
 
         {/* QUERY & SEARCH BAR */}
-        <div className="sticky top-0 z-20 flex flex-col gap-4 bg-[#0a0a0a] pb-4 pt-2 border-b border-[#333] px-6">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative flex-1 min-w-[300px]">
+        <div className="lg:sticky lg:top-0 z-20 flex flex-col gap-3 lg:gap-4 bg-[#0a0a0a] pb-3 lg:pb-4 pt-1 lg:pt-2 border-b border-[#333] px-3.5 sm:px-6">
+          <div className="flex flex-wrap items-center gap-2.5 lg:gap-3">
+            <div className="relative flex-1 basis-full sm:basis-auto min-w-0 sm:min-w-[300px]">
               {advancedMode ? (
                 <TerminalSquare size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#666]" />
               ) : (
@@ -967,12 +967,12 @@ export default function CvePage() {
       /* WORKSPACE                                                            */
       /* ================================================================== */}
 
-      <div className="p-4 w-full flex-1">
+      <div className="p-3 sm:p-4 w-full flex-1 min-w-0">
         {/* ================================================================ */
         /* LIST                                                               */
         /* ================================================================ */}
 
-        <section className="flex flex-col border border-[#333] rounded-lg bg-[#111] overflow-hidden h-full">
+        <section className="flex flex-col border border-[#333] rounded-lg bg-[#111] overflow-hidden h-full min-w-0">
           <div className="flex items-center justify-between gap-2.5 px-3.5 min-h-[51px] border-b border-[#333] bg-[#131313]">
             <div>
               <span className="at-v2-kicker">
@@ -998,7 +998,7 @@ export default function CvePage() {
             </span>
           </div>
 
-          <div className="w-full">
+          <div className="w-full overflow-x-auto">
             <table className="at-cve-table">
               <thead>
                 <tr>

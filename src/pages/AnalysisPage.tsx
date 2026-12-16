@@ -428,19 +428,19 @@ export default function AnalysisPage({
                         <div className="at-analysis-summary">
                             <span>
                                 <i className="critical" />
-                                {summary.critical}
+                                {summary.critical}{' '}
                                 <small>critical</small>
                             </span>
 
                             <span>
                                 <i className="high" />
-                                {summary.high}
+                                {summary.high}{' '}
                                 <small>high</small>
                             </span>
 
                             <span>
                                 <i className="blocked" />
-                                {summary.blacklisted}
+                                {summary.blacklisted}{' '}
                                 <small>blocked</small>
                             </span>
                         </div>

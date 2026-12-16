@@ -192,9 +192,9 @@ const SocWallClock: React.FC = React.memo(() => {
     const { localTime, utcTime, dateStr } = formatClockParts(now);
 
     return (
-        <div className="text-right">
-            <div className="text-base font-mono font-bold leading-none text-neutral-200">{localTime}</div>
-            <div className="text-[10px] text-[#888] font-mono font-semibold tracking-wider mt-0.5">
+        <div className="text-right shrink-0">
+            <div className="text-xs lg:text-base font-mono font-bold leading-none text-neutral-200 tabular-nums">{localTime}</div>
+            <div className="hidden lg:block text-[10px] text-[#888] font-mono font-semibold tracking-wider mt-0.5">
                 {dateStr} · {utcTime}
             </div>
         </div>
@@ -269,7 +269,7 @@ const StatTile = ({
         </div>
 
         {sublabel && (
-            <div className="text-[10px] text-neutral-400 font-mono mt-0.5 truncate" title={sublabel}>
+            <div className="text-[10px] text-neutral-400 font-mono mt-1 leading-snug lg:mt-0.5 lg:truncate" title={sublabel}>
                 {sublabel}
             </div>
         )}
@@ -332,12 +332,12 @@ const IocStatTile = React.memo(({
                 </div>
             </div>
 
-            <div className="flex-1 overflow-hidden relative">
-                <div className={`absolute inset-0 flex flex-col transition-opacity duration-500 ${tab === 'OVERVIEW' ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'}`}>
+            <div className="flex-1 lg:overflow-hidden relative">
+                <div className={`${tab === 'OVERVIEW' ? 'flex opacity-100 z-10' : 'hidden lg:flex opacity-0 z-0 pointer-events-none'} lg:absolute lg:inset-0 flex-col transition-opacity duration-500`}>
                     <div className="text-[10px] text-[#888] font-bold mb-2 uppercase flex items-center gap-2"><Globe size={10} /> Feed Sources</div>
-                    <div className="grid grid-cols-2 gap-2 overflow-y-auto custom-scrollbar pb-2">
+                    <div className="grid grid-cols-2 gap-2 lg:overflow-y-auto custom-scrollbar pb-1 lg:pb-2">
                         {counts.map((c, i) => (
-                            <div key={i} className="bg-[#111]/40 border border-[#222] p-2 rounded flex flex-col justify-center">
+                            <div key={i} className="bg-[#111]/60 border border-[#222] p-2 rounded flex flex-col justify-center">
                                 <div className="text-[9px] text-[#888] uppercase font-bold truncate" title={c.label}>{c.label}</div>
                                 <div className={`text-sm font-mono font-bold ${c.value === 0 ? 'text-amber-400/80' :
                                     c.tone === 'danger' ? 'text-[#e56d72]' :
@@ -352,9 +352,9 @@ const IocStatTile = React.memo(({
                     </div>
                 </div>
 
-                <div className={`absolute inset-0 flex flex-col transition-opacity duration-500 ${tab === 'MALWARE' ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'}`}>
+                <div className={`${tab === 'MALWARE' ? 'flex opacity-100 z-10' : 'hidden lg:flex opacity-0 z-0 pointer-events-none'} lg:absolute lg:inset-0 flex-col transition-opacity duration-500`}>
                     <div className="text-[10px] text-[#888] font-bold mb-2 uppercase flex items-center gap-2"><Bug size={10} /> Active Campaigns</div>
-                    <div className="space-y-1 overflow-y-auto custom-scrollbar pb-2">
+                    <div className="space-y-1 lg:overflow-y-auto custom-scrollbar pb-1 lg:pb-2">
                         {stats.malware.length === 0 ? (
                             <div className="text-[10px] font-mono text-neutral-500 py-4 text-center">No campaign feed data loaded</div>
                         ) : (
@@ -368,9 +368,9 @@ const IocStatTile = React.memo(({
                     </div>
                 </div>
 
-                <div className={`absolute inset-0 flex flex-col transition-opacity duration-500 ${tab === 'ASNS' ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'}`}>
+                <div className={`${tab === 'ASNS' ? 'flex opacity-100 z-10' : 'hidden lg:flex opacity-0 z-0 pointer-events-none'} lg:absolute lg:inset-0 flex-col transition-opacity duration-500`}>
                     <div className="text-[10px] text-[#888] font-bold mb-2 uppercase flex items-center gap-2"><Server size={10} /> Malicious Infrastructure</div>
-                    <div className="space-y-1 overflow-y-auto custom-scrollbar pb-2">
+                    <div className="space-y-1 lg:overflow-y-auto custom-scrollbar pb-1 lg:pb-2">
                         {stats.asns.length === 0 ? (
                             <div className="text-[10px] font-mono text-neutral-500 py-4 text-center">No ASN feed data loaded</div>
                         ) : (
@@ -385,10 +385,16 @@ const IocStatTile = React.memo(({
                 </div>
             </div>
 
-            <div className="flex justify-center gap-1 mt-2">
-                <div className={`w-1.5 h-1.5 rounded-full transition-colors ${tab === 'OVERVIEW' ? 'bg-accent' : 'bg-[#1C1C1C]'}`}></div>
-                <div className={`w-1.5 h-1.5 rounded-full transition-colors ${tab === 'MALWARE' ? 'bg-accent' : 'bg-[#1C1C1C]'}`}></div>
-                <div className={`w-1.5 h-1.5 rounded-full transition-colors ${tab === 'ASNS' ? 'bg-accent' : 'bg-[#1C1C1C]'}`}></div>
+            <div className="flex justify-center gap-1.5 mt-2">
+                {(['OVERVIEW', 'MALWARE', 'ASNS'] as const).map((mode) => (
+                    <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setTab(mode)}
+                        aria-label={`Show ${mode.toLowerCase()} indicators`}
+                        className={`h-1.5 rounded-full transition-all ${tab === mode ? 'w-4 bg-accent' : 'w-1.5 bg-[#2a2a2a] hover:bg-[#3f3f46]'}`}
+                    />
+                ))}
             </div>
         </div>
     );
@@ -768,26 +774,26 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
     return (
         <div ref={containerRef} className="at-soc-wall flex-1 min-w-0 min-h-0 w-full h-full bg-[#06080b] text-white overflow-hidden flex flex-col font-sans select-none">
             <div className="at-soc-header">
-                <div className="flex items-center gap-3">
-                    <div className={`w-2.5 h-2.5 rounded-full ${degradedFeeds.length > 0 ? 'bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.7)]' : 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]'} animate-pulse`} />
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <h2 className="text-sm font-semibold tracking-wider uppercase text-neutral-200">
+                <div className="flex items-center gap-2.5 lg:gap-3 min-w-0 flex-1 lg:flex-initial">
+                    <div className={`w-2 h-2 lg:w-2.5 lg:h-2.5 rounded-full shrink-0 ${degradedFeeds.length > 0 ? 'bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.7)]' : 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]'} animate-pulse`} />
+                    <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 lg:gap-2 min-w-0">
+                            <h2 className="text-xs lg:text-sm font-semibold tracking-wider uppercase text-neutral-200 truncate">
                                 SOC Operations Wall
                             </h2>
                             {isPublicDemo() && (
-                                <span className="px-1.5 py-0.5 rounded bg-amber-950/60 border border-amber-500/40 text-[9px] font-mono text-amber-300 uppercase">
-                                    Public Demo
+                                <span className="px-1.5 py-0.5 rounded bg-amber-950/60 border border-amber-500/40 text-[9px] font-mono text-amber-300 uppercase shrink-0">
+                                    Demo<span className="hidden lg:inline"> · Public</span>
                                 </span>
                             )}
                         </div>
-                        <div className="text-[11px] text-neutral-500 font-mono hidden sm:block">
+                        <div className="text-[11px] text-neutral-500 font-mono hidden lg:block">
                             Live Threat Telemetry &amp; Situational Awareness
                         </div>
                     </div>
                 </div>
 
-                <div className="flex items-center bg-[#111] rounded-lg p-1 border border-[#222] gap-1">
+                <div className="at-soc-tabs-bar flex items-center bg-[#111] rounded-lg p-1 border border-[#222] gap-1">
                     {[
                         { id: 'OPS', icon: MonitorPlay, label: 'OPS' },
                         { id: 'LIVE', icon: Zap, label: 'LIVE' },
@@ -798,7 +804,7 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                         <button
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id as SocTab)}
-                            className={`px-3 py-1.5 rounded flex items-center gap-2 text-xs font-bold transition-all ${activeTab === tab.id
+                            className={`at-soc-tab-btn px-2.5 lg:px-3 py-1.5 rounded flex items-center justify-center gap-1.5 lg:gap-2 text-[11px] lg:text-xs font-bold transition-all shrink-0 ${activeTab === tab.id
                                 ? 'bg-accent text-white shadow-[0_6px_18px_rgb(var(--theme-accent-rgb,214_40_40)/0.20)]'
                                 : 'text-[#777e87] hover:text-[#e5e7eb] hover:bg-[#171a20]'
                                 }`}
@@ -832,7 +838,7 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
             </div>
 
             <div className="at-soc-wall-stage flex-1 relative overflow-hidden bg-[#06080b]">
-                <div className={`absolute inset-0 z-0 transition-opacity duration-1000 ${activeTab === 'OPS' ? 'opacity-100' : 'opacity-20 grayscale'}`}>
+                <div className={`at-soc-globe-layer absolute inset-0 z-0 transition-opacity duration-1000 ${activeTab === 'OPS' ? 'opacity-100' : 'opacity-20 grayscale'}`}>
                     <AttackMapView
                         results={results}
                         honeypotEvents={liveEvents}
@@ -934,10 +940,10 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                 )}
 
                 {activeTab === 'LIVE' && (
-                    <div className="absolute inset-4 z-20 flex gap-4 animate-fade-in">
-                        <div className="w-1/2 h-full bg-[#111]/60 backdrop-blur-md border border-[#222] rounded-xl overflow-hidden shadow-2xl p-6 flex flex-col">
-                            <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2 font-cyber">
-                                <Zap className="text-white" size={24} /> THREAT STREAM
+                    <div className="at-soc-overlay-grid absolute inset-4 z-20 flex flex-col lg:flex-row gap-4 animate-fade-in">
+                        <div className="w-full lg:w-1/2 lg:h-full min-h-[340px] bg-[#111]/60 backdrop-blur-md border border-[#222] rounded-xl overflow-hidden shadow-2xl p-4 lg:p-6 flex flex-col">
+                            <h3 className="text-base lg:text-xl font-bold text-white mb-3 lg:mb-4 flex items-center gap-2 font-cyber">
+                                <Zap className="text-white" size={20} /> THREAT STREAM
                             </h3>
                             <div className="flex-1 overflow-hidden rounded-lg border border-[#333] bg-[#111]/40">
                                 <LiveThreatFeed
@@ -950,10 +956,10 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                                 />
                             </div>
                         </div>
-                        <div className="w-1/2 h-full flex flex-col gap-4">
-                            <div className="flex-1 bg-[#111]/60 backdrop-blur-md border border-[#222] rounded-xl p-6 flex flex-col overflow-hidden">
-                                <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2 uppercase tracking-wider shrink-0">
-                                    <Activity className="text-white" size={20} /> Recent Honeypot Operations
+                        <div className="w-full lg:w-1/2 lg:h-full min-h-[320px] flex flex-col gap-4">
+                            <div className="flex-1 bg-[#111]/60 backdrop-blur-md border border-[#222] rounded-xl p-4 lg:p-6 flex flex-col overflow-hidden">
+                                <h3 className="text-sm lg:text-lg font-bold text-white mb-3 lg:mb-4 flex items-center gap-2 uppercase tracking-wider shrink-0">
+                                    <Activity className="text-white" size={18} /> Recent Honeypot Operations
                                 </h3>
                                 <div className="space-y-2.5 overflow-y-auto custom-scrollbar flex-1">
                                     {sortedLiveEvents.length > 0 ? (
@@ -998,52 +1004,52 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                 )}
 
                 {activeTab === 'VULN' && (
-                    <div className="absolute inset-4 z-20 bg-[#111]/80 backdrop-blur-md border border-[#222] rounded-xl p-8 animate-fade-in flex flex-col gap-6 overflow-y-auto custom-scrollbar">
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 shrink-0">
-                            <div className="bg-[#111]/60 border border-red-500/30 rounded-lg p-4 flex items-center gap-4 hover:bg-red-900/10 transition-colors">
-                                <div className="p-3 bg-red-900/20 rounded-full border border-red-500/30 text-red-500 animate-pulse"><Flame size={24} /></div>
-                                <div>
-                                    <div className="text-[10px] text-red-400 font-bold uppercase tracking-widest">Critical CVEs</div>
-                                    <div className="text-3xl font-mono font-bold text-white">{vulnStats.critical.toLocaleString()}</div>
+                    <div className="at-soc-overlay-panel absolute inset-4 z-20 bg-[#111]/80 backdrop-blur-md border border-[#222] rounded-xl p-4 lg:p-8 animate-fade-in flex flex-col gap-4 lg:gap-6 overflow-y-auto custom-scrollbar">
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 lg:gap-6 shrink-0">
+                            <div className="bg-[#111]/60 border border-red-500/30 rounded-lg p-2.5 lg:p-4 flex items-center gap-2 lg:gap-4 hover:bg-red-900/10 transition-colors">
+                                <div className="p-1.5 lg:p-3 bg-red-900/20 rounded-full border border-red-500/30 text-red-500 animate-pulse shrink-0"><Flame size={16} className="lg:w-6 lg:h-6" /></div>
+                                <div className="min-w-0">
+                                    <div className="text-[9px] lg:text-[10px] text-red-400 font-bold uppercase tracking-wider lg:tracking-widest truncate">Critical CVEs</div>
+                                    <div className="text-xl lg:text-3xl font-mono font-bold text-white">{vulnStats.critical.toLocaleString()}</div>
                                 </div>
                             </div>
-                            <div className="bg-[#111]/60 border border-white/20 rounded-lg p-4 flex items-center gap-4 hover:bg-white/5 transition-colors">
-                                <div className="p-3 bg-white/10 rounded-full border border-white/20 text-white"><AlertCircle size={24} /></div>
-                                <div>
-                                    <div className="text-[10px] text-neutral-400 font-bold uppercase tracking-widest">Known Exploited</div>
-                                    <div className="text-3xl font-mono font-bold text-white">{vulnStats.kev.toLocaleString()}</div>
+                            <div className="bg-[#111]/60 border border-white/20 rounded-lg p-2.5 lg:p-4 flex items-center gap-2 lg:gap-4 hover:bg-white/5 transition-colors">
+                                <div className="p-1.5 lg:p-3 bg-white/10 rounded-full border border-white/20 text-white shrink-0"><AlertCircle size={16} className="lg:w-6 lg:h-6" /></div>
+                                <div className="min-w-0">
+                                    <div className="text-[9px] lg:text-[10px] text-neutral-400 font-bold uppercase tracking-wider lg:tracking-widest truncate">Known Exploited</div>
+                                    <div className="text-xl lg:text-3xl font-mono font-bold text-white">{vulnStats.kev.toLocaleString()}</div>
                                 </div>
                             </div>
-                            <div className="bg-[#111]/60 border border-white/20 rounded-lg p-4 flex items-center gap-4 hover:bg-[#111] transition-colors">
-                                <div className="p-3 bg-[#111] rounded-full border border-white/20 text-white"><BarChart3 size={24} /></div>
-                                <div>
-                                    <div className="text-[10px] text-neutral-400 font-bold uppercase tracking-widest">Avg Severity</div>
-                                    <div className="text-3xl font-mono font-bold text-white">{vulnStats.avgScore}</div>
+                            <div className="bg-[#111]/60 border border-white/20 rounded-lg p-2.5 lg:p-4 flex items-center gap-2 lg:gap-4 hover:bg-[#111] transition-colors">
+                                <div className="p-1.5 lg:p-3 bg-[#111] rounded-full border border-white/20 text-white shrink-0"><BarChart3 size={16} className="lg:w-6 lg:h-6" /></div>
+                                <div className="min-w-0">
+                                    <div className="text-[9px] lg:text-[10px] text-neutral-400 font-bold uppercase tracking-wider lg:tracking-widest truncate">Avg Severity</div>
+                                    <div className="text-xl lg:text-3xl font-mono font-bold text-white">{vulnStats.avgScore}</div>
                                 </div>
                             </div>
-                            <div className="bg-[#111]/60 border border-white/20 rounded-lg p-4 flex items-center gap-4 hover:bg-white/5 transition-colors">
-                                <div className="p-3 bg-white/10 rounded-full border border-white/20 text-white"><Zap size={24} /></div>
-                                <div>
-                                    <div className="text-[10px] text-neutral-400 font-bold uppercase tracking-widest">Public Exploits</div>
-                                    <div className="text-3xl font-mono font-bold text-white">{exploitData.length.toLocaleString()}</div>
+                            <div className="bg-[#111]/60 border border-white/20 rounded-lg p-2.5 lg:p-4 flex items-center gap-2 lg:gap-4 hover:bg-white/5 transition-colors">
+                                <div className="p-1.5 lg:p-3 bg-white/10 rounded-full border border-white/20 text-white shrink-0"><Zap size={16} className="lg:w-6 lg:h-6" /></div>
+                                <div className="min-w-0">
+                                    <div className="text-[9px] lg:text-[10px] text-neutral-400 font-bold uppercase tracking-wider lg:tracking-widest truncate">Public Exploits</div>
+                                    <div className="text-xl lg:text-3xl font-mono font-bold text-white">{exploitData.length.toLocaleString()}</div>
                                 </div>
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 h-32 shrink-0">
-                            <div className="bg-[#111] border border-[#222] rounded-lg p-4 flex items-center justify-between">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6 h-auto md:h-32 shrink-0">
+                            <div className="bg-[#111] border border-[#222] rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                                 <div>
                                     <h3 className="text-xs font-bold text-accent uppercase mb-2 flex items-center gap-2">
                                         <Network size={14} /> Attack Vectors
                                     </h3>
-                                    <div className="flex gap-4 text-xs font-mono text-[#AAA]">
+                                    <div className="flex flex-wrap gap-3 text-xs font-mono text-[#AAA]">
                                         <div>NET: <span className="text-white">{vulnStats.vectors.NETWORK}</span></div>
                                         <div>ADJ: <span className="text-white">{vulnStats.vectors.ADJACENT}</span></div>
                                         <div>LOC: <span className="text-white">{vulnStats.vectors.LOCAL}</span></div>
                                         <div>PHY: <span className="text-white">{vulnStats.vectors.PHYSICAL}</span></div>
                                     </div>
                                 </div>
-                                <div className="h-full w-48 flex items-end gap-1">
+                                <div className="h-16 md:h-full w-full sm:w-48 flex items-end gap-1">
                                     {['NETWORK', 'ADJACENT', 'LOCAL', 'PHYSICAL'].map((v) => (
                                         <div key={v} className="w-1/4 bg-white/10 h-full relative rounded-t">
                                             <div className="absolute bottom-0 left-0 right-0 bg-white/40 hover:bg-white/60 transition-colors" style={{ height: `${(vulnStats.vectors[v] / Math.max(1, vulnStats.total)) * 100}%` }}></div>
@@ -1145,9 +1151,9 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                 )}
 
                 {activeTab === 'IOC' && (
-                    <div className="absolute inset-4 z-20 bg-[#111]/80 backdrop-blur-md border border-[#222] rounded-xl p-8 animate-fade-in flex flex-col gap-6 overflow-y-auto custom-scrollbar">
-                        <div className="flex justify-between items-center mb-2">
-                            <h3 className="text-2xl font-bold text-white flex items-center gap-2 font-cyber"><Database className="text-accent" /> INDICATOR ANALYTICS</h3>
+                    <div className="at-soc-overlay-panel absolute inset-4 z-20 bg-[#111]/80 backdrop-blur-md border border-[#222] rounded-xl p-4 lg:p-8 animate-fade-in flex flex-col gap-4 lg:gap-6 overflow-y-auto custom-scrollbar">
+                        <div className="flex flex-wrap justify-between items-center gap-2 mb-1 lg:mb-2">
+                            <h3 className="text-lg lg:text-2xl font-bold text-white flex items-center gap-2 font-cyber"><Database className="text-accent" /> INDICATOR ANALYTICS</h3>
                             <div className="text-xs font-mono text-[#888] flex items-center gap-2">
                                 <span className={`w-2 h-2 rounded-full ${emptyIocFeedCount > 0 && !isPublicDemo() ? 'bg-amber-400' : 'bg-accent animate-pulse'}`}></span>
                                 {emptyIocFeedCount > 0 && !isPublicDemo() ? `${emptyIocFeedCount} FEED(S) EMPTY OR OFFLINE` : 'LIVE INGEST ACTIVE'}
@@ -1187,7 +1193,7 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                             ))}
                         </div>
 
-                        <div className="grid grid-cols-2 gap-6 flex-1 min-h-0">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6 flex-1 min-h-0">
                             <div className="col-span-1 bg-[#111] border border-[#222] p-6 rounded-lg flex flex-col">
                                 <h4 className="text-sm font-bold text-[#AAA] uppercase mb-4">Top Malware Families</h4>
                                 <div className="space-y-2 flex-1 overflow-y-auto custom-scrollbar">
@@ -1226,9 +1232,9 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                                 </div>
                             </div>
 
-                            <div className="col-span-1 bg-[#111] border border-[#222] p-6 rounded-lg">
+                            <div className="col-span-1 bg-[#111] border border-[#222] p-4 lg:p-6 rounded-lg">
                                 <h4 className="text-sm font-bold text-[#AAA] uppercase mb-4">IOC Distribution by Type</h4>
-                                <div className="flex items-center justify-around h-full">
+                                <div className="flex flex-wrap items-center justify-around gap-3 h-full">
                                     {iocStats.types.map((t, i) => (
                                         <div key={i} className="flex flex-col items-center gap-2">
                                             <div className="h-32 w-10 bg-[#151515] rounded-t relative overflow-hidden flex items-end">
@@ -1264,14 +1270,14 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                 )}
 
                 {activeTab === 'NEWS' && (
-                    <div className="absolute inset-4 z-20 bg-[#111]/80 backdrop-blur-md border border-[#222] rounded-xl p-0 animate-fade-in overflow-hidden flex flex-col">
-                        <div className="absolute top-0 left-0 right-0 z-10 bg-gradient-to-b from-black via-black/80 to-transparent h-24 p-8 flex items-center gap-4">
-                            <h3 className="text-2xl font-bold text-white flex items-center gap-2 font-cyber"><Globe className="text-accent" /> GLOBAL INTEL BRIEF</h3>
+                    <div className="at-soc-overlay-panel at-soc-news-panel absolute inset-4 z-20 bg-[#111]/80 backdrop-blur-md border border-[#222] rounded-xl p-0 animate-fade-in overflow-hidden flex flex-col">
+                        <div className="lg:absolute lg:top-0 lg:left-0 lg:right-0 z-10 bg-gradient-to-b from-black via-black/80 to-transparent lg:h-24 p-4 lg:p-8 flex flex-wrap items-center gap-3 lg:gap-4 shrink-0">
+                            <h3 className="text-lg lg:text-2xl font-bold text-white flex items-center gap-2 font-cyber"><Globe className="text-accent" /> GLOBAL INTEL BRIEF</h3>
                             <span className="text-xs font-mono text-[#888] bg-[#111] px-2 py-1 rounded border border-[#222]">{newsItems.length} Articles Loaded</span>
                         </div>
 
                         <div className="flex-1 relative overflow-hidden">
-                            <div className="overflow-y-auto custom-scrollbar w-full h-full px-8 pb-8 pt-24 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 absolute inset-0">
+                            <div className="overflow-y-auto custom-scrollbar w-full h-full px-4 pb-6 pt-3 lg:px-8 lg:pb-8 lg:pt-24 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6 lg:absolute lg:inset-0">
                                 {newsItems.length === 0 ? (
                                     <div className="col-span-full flex flex-col items-center justify-center py-16 text-neutral-500 font-mono text-xs">
                                         <Globe size={28} className="mb-3 opacity-40" />
@@ -1281,7 +1287,7 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                                     newsItems.map((news, i) => {
                                         const criticality = classifyIntelCriticality(news);
                                         return (
-                                            <div key={`${news.link}-${i}`} className={`bg-[#111] border p-6 rounded-lg hover:bg-[#151515] transition-colors group relative ${getTagStyle(news.category)}`}>
+                                            <div key={`${news.link}-${i}`} className={`bg-[#111] border p-4 lg:p-6 rounded-lg hover:bg-[#151515] transition-colors group relative ${getTagStyle(news.category)}`}>
                                                 {criticality === 'CRITICAL' && (
                                                     <div className="absolute -right-1 -top-1 bg-red-600 text-white text-[9px] font-bold px-2 py-0.5 rounded-bl shadow-[0_0_8px_#dc2626] animate-pulse">CRITICAL</div>
                                                 )}
@@ -1294,15 +1300,15 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                                                     </span>
                                                     <span>{new Date(news.timestamp).toLocaleDateString()}</span>
                                                 </div>
-                                                <h4 className="text-lg font-bold text-white mb-2 group-hover:text-accent transition-colors leading-tight">{news.title}</h4>
-                                                <p className="text-sm opacity-70 line-clamp-3 leading-relaxed">{news.description}</p>
+                                                <h4 className="text-base lg:text-lg font-bold text-white mb-2 group-hover:text-accent transition-colors leading-tight">{news.title}</h4>
+                                                <p className="text-xs lg:text-sm opacity-70 line-clamp-3 leading-relaxed">{news.description}</p>
                                             </div>
                                         );
                                     })
                                 )}
                             </div>
                         </div>
-                        <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-black to-transparent pointer-events-none z-10"></div>
+                        <div className="hidden lg:block absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-black to-transparent pointer-events-none z-10"></div>
                     </div>
                 )}
             </div>

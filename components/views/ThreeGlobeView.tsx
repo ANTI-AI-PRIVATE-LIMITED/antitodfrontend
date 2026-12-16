@@ -101,6 +101,18 @@ export const ThreeGlobeView = forwardRef<ThreeGlobeViewHandle, ThreeGlobeViewPro
     const containerRef = useRef<HTMLDivElement>(null);
     const globeEl = useRef<GlobeMethods | undefined>(undefined);
     const [dimensions, setDimensions] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
+    const [isCompactViewport, setIsCompactViewport] = useState<boolean>(() =>
+        typeof window !== 'undefined' ? window.innerWidth <= 1023 : false
+    );
+
+    useEffect(() => {
+        if (typeof window === 'undefined' || !window.matchMedia) return;
+        const mql = window.matchMedia('(max-width: 1023px)');
+        const onChange = () => setIsCompactViewport(mql.matches);
+        onChange();
+        mql.addEventListener('change', onChange);
+        return () => mql.removeEventListener('change', onChange);
+    }, []);
 
     useImperativeHandle(ref, () => ({
         zoom: (delta: number) => {
@@ -149,9 +161,13 @@ export const ThreeGlobeView = forwardRef<ThreeGlobeViewHandle, ThreeGlobeViewPro
             controls.autoRotateSpeed = 0.45; // Slow, majestic rotation
             controls.enableDamping = true;
             controls.dampingFactor = 0.05;
-            controls.enableZoom = allowInteraction;
+            // On compact mobile/tablet layouts, keep wheel zoom disabled so page scrolling is never trapped over the canvas.
+            controls.enableZoom = allowInteraction && !isCompactViewport;
             controls.enableRotate = allowInteraction;
             controls.enablePan = false;
+            if (controls.domElement) {
+                controls.domElement.style.touchAction = isCompactViewport ? 'pan-y' : 'none';
+            }
         }
 
         // Add custom scene lighting to illuminate the Earth and make water bodies lighter & realistic
@@ -177,18 +193,21 @@ export const ThreeGlobeView = forwardRef<ThreeGlobeViewHandle, ThreeGlobeViewPro
         }
 
         if (onGlobeReady) onGlobeReady();
-    }, [isPaused, onGlobeReady, allowInteraction, initialAltitude]);
+    }, [isPaused, onGlobeReady, allowInteraction, isCompactViewport, initialAltitude]);
 
-    // Update autoRotate when isPaused or allowInteraction changes
+    // Update autoRotate when isPaused, allowInteraction, or viewport compact mode changes
     useEffect(() => {
         if (!globeEl.current) return;
         const controls = globeEl.current.controls();
         if (controls) {
             controls.autoRotate = !isPaused;
-            controls.enableZoom = allowInteraction;
+            controls.enableZoom = allowInteraction && !isCompactViewport;
             controls.enableRotate = allowInteraction;
+            if (controls.domElement) {
+                controls.domElement.style.touchAction = isCompactViewport ? 'pan-y' : 'none';
+            }
         }
-    }, [isPaused, allowInteraction]);
+    }, [isPaused, allowInteraction, isCompactViewport]);
 
     return (
         <div ref={containerRef} className="w-full h-full relative overflow-hidden bg-transparent select-none">

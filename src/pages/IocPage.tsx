@@ -1053,7 +1053,7 @@ export default function IocPage() {
 
 
   return (
-    <div className="flex flex-col h-full overflow-hidden bg-[#0a0a0a]">
+    <div className="flex flex-col h-full min-h-0 overflow-y-auto lg:overflow-hidden bg-[#0a0a0a]">
       {/* ================================================================== */
       /* PAGE HEADER                                                         */
       /* ================================================================== */}
@@ -1094,8 +1094,8 @@ export default function IocPage() {
       />
 
 
-                  <div className="flex-1 overflow-y-auto custom-scrollbar">
-        <div className="max-w-[1800px] mx-auto w-full flex flex-col min-h-full relative px-6">
+                  <div className="flex-1 lg:overflow-y-auto custom-scrollbar">
+        <div className="max-w-[1800px] mx-auto w-full flex flex-col min-h-full relative px-3.5 sm:px-6 min-w-0">
       {/* ================================================================== */
       /* INTELLIGENCE SUMMARY                                                */
       /* ================================================================== */}
@@ -1173,10 +1173,10 @@ export default function IocPage() {
       /* QUERY BAR                                                          */
       /* ================================================================== */}
 
-      <div className="sticky top-0 z-20 bg-[#0a0a0a] pt-3 pb-3 border-b border-[#222] mb-4">
+      <div className="lg:sticky lg:top-0 z-20 bg-[#0a0a0a] pt-3 pb-3 border-b border-[#222] mb-4">
       <section className="flex flex-col gap-2 shrink-0">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[300px]">
+          <div className="relative flex-1 basis-full sm:basis-auto min-w-0 sm:min-w-[300px]">
             {advancedMode ? (
               <TerminalSquare size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#666]" />
             ) : (
@@ -1290,12 +1290,12 @@ export default function IocPage() {
       /* WORKSPACE                                                           */
       /* ================================================================== */}
 
-      <div className="flex gap-4 flex-1 pb-10 min-h-[500px]">
+      <div className="flex flex-col lg:flex-row gap-4 flex-1 pb-10 min-w-0 min-h-[500px]">
         {/* ================================================================ */
         /* LIST                                                               */
         /* ================================================================ */}
 
-        <section className="flex flex-col flex-1 border border-[#222] rounded-lg bg-[#111] overflow-visible h-auto">
+        <section className="flex flex-col flex-1 min-w-0 w-full border border-[#222] rounded-lg bg-[#111] overflow-hidden h-auto">
           <div className="at-ioc-list-head">
             <div>
               <span className="at-v2-kicker">
@@ -1323,7 +1323,7 @@ export default function IocPage() {
             </span>
           </div>
 
-          <div className="at-ioc-table-wrap !overflow-visible !min-h-0 !h-auto">
+          <div className="at-ioc-table-wrap overflow-x-auto !min-h-0 !h-auto">
             <table className="at-ioc-table">
               <thead>
                 <tr>
@@ -1589,7 +1589,7 @@ export default function IocPage() {
         /* INSPECTOR                                                          */
         /* ================================================================ */}
 
-        <aside className="w-[400px] shrink-0 border border-[#222] rounded-lg bg-[#111] flex flex-col sticky top-[90px] h-[calc(100vh-140px)] overflow-hidden">
+        <aside className="w-full lg:w-[400px] min-w-0 shrink-0 border border-[#222] rounded-lg bg-[#111] flex flex-col lg:sticky lg:top-[90px] lg:h-[calc(100vh-140px)] overflow-hidden">
           {!selectedIoc ? (
             <div
               className="at-ioc-empty-state"

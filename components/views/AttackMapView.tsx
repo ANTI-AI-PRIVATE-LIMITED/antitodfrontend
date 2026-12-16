@@ -690,8 +690,8 @@ export const AttackMapView: React.FC<AttackMapViewProps> = React.memo(({
     return (
         <div ref={containerRef} className="w-full h-full bg-[#06080b] relative overflow-hidden flex flex-col select-none">
             {isPublicDemo() && (!cinematic || allowInteraction) && (
-                <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
-                    <span className="px-2.5 py-1 rounded border border-amber-500/40 bg-amber-950/70 text-[10px] font-mono font-bold uppercase tracking-widest text-amber-300">
+                <div className={`pointer-events-none z-30 ${cinematic ? 'absolute top-2.5 left-2.5 lg:top-3 lg:left-1/2 lg:-translate-x-1/2' : 'absolute top-3 left-1/2 -translate-x-1/2'}`}>
+                    <span className="inline-flex items-center px-2 py-0.5 lg:px-2.5 lg:py-1 rounded border border-amber-500/35 bg-[#0b0f17]/80 lg:bg-amber-950/70 text-[8.5px] lg:text-[10px] font-mono font-semibold uppercase tracking-wider lg:tracking-widest text-amber-300/95 whitespace-nowrap backdrop-blur-sm">
                         Simulated Demo Telemetry
                     </span>
                 </div>
@@ -872,22 +872,22 @@ export const AttackMapView: React.FC<AttackMapViewProps> = React.memo(({
 
             {/* Cinematic overlay controls (SOC Wall) */}
             {cinematic && allowInteraction && (
-                <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 pointer-events-auto bg-[#0b0f17]/80 backdrop-blur-md border border-white/15 px-3 py-2 rounded-lg shadow-2xl">
+                <div className="absolute bottom-2.5 lg:bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 lg:gap-3 pointer-events-auto bg-[#0b0f17]/85 backdrop-blur-md border border-white/15 px-2 py-1 lg:px-3 lg:py-2 rounded-lg shadow-2xl whitespace-nowrap max-w-[calc(100%-20px)]">
                     <button
                         onClick={() => setIsPaused(!isPaused)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-white/5 hover:bg-white/15 text-neutral-200 hover:text-white rounded border border-white/10 text-xs font-mono font-bold transition-all"
+                        className="flex items-center gap-1.5 px-2.5 py-1 lg:px-3 lg:py-1.5 bg-white/5 hover:bg-white/15 text-neutral-200 hover:text-white rounded border border-white/10 text-[11px] lg:text-xs font-mono font-bold transition-all whitespace-nowrap shrink-0"
                         title={isPaused ? 'Resume Globe Rotation' : 'Pause Globe Rotation'}
                     >
-                        {isPaused ? <Play size={14} className="text-emerald-400" /> : <Pause size={14} className="text-amber-400" />}
+                        {isPaused ? <Play size={13} className="text-emerald-400 shrink-0" /> : <Pause size={13} className="text-amber-400 shrink-0" />}
                         <span>{isPaused ? 'RESUME' : 'PAUSE'}</span>
                     </button>
-                    <div className="w-px h-5 bg-white/15"></div>
+                    <div className="w-px h-4 lg:h-5 bg-white/15 shrink-0"></div>
                     <button
                         onClick={() => setProjectionType((p) => (p === 'ORTHO' ? 'MERCATOR' : 'ORTHO'))}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-white/5 hover:bg-white/15 text-neutral-200 hover:text-white rounded border border-white/10 text-xs font-mono font-bold transition-all"
+                        className="flex items-center gap-1.5 px-2.5 py-1 lg:px-3 lg:py-1.5 bg-white/5 hover:bg-white/15 text-neutral-200 hover:text-white rounded border border-white/10 text-[11px] lg:text-xs font-mono font-bold transition-all whitespace-nowrap shrink-0"
                         title={projectionType === 'ORTHO' ? 'Switch to 2D Map' : 'Switch to 3D Globe'}
                     >
-                        {projectionType === 'ORTHO' ? <MapIcon size={14} className="text-cyan-400" /> : <Globe size={14} className="text-cyan-400" />}
+                        {projectionType === 'ORTHO' ? <MapIcon size={13} className="text-cyan-400 shrink-0" /> : <Globe size={13} className="text-cyan-400 shrink-0" />}
                         <span>{projectionType === 'ORTHO' ? '2D MAP' : '3D GLOBE'}</span>
                     </button>
                 </div>

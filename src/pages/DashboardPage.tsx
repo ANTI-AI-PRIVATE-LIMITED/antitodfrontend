@@ -305,33 +305,101 @@ export default function DashboardPage({
 
   const fetchDashboardData = useCallback(async (isRefresh = false) => {
     if (!isRefresh) setIsLoading(true);
-    const windowStartIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    // Quantize the 24h boundary to the minute on initial loads so the backend responseCache hits across route returns.
+    const anchorMs = isRefresh ? Date.now() : Math.floor(Date.now() / 60_000) * 60_000;
+    const windowStartIso = new Date(anchorMs - 24 * 60 * 60 * 1000).toISOString();
+
+    const statsPromise = dataProvider.getStats({ start_time: windowStartIso }, { throwOnError: true });
+    const hostsPromise = dataProvider.getHosts({ sort_by: 'threat_score', sort_order: 'desc', limit: 100 }, { throwOnError: true });
+    const eventsPromise = dataProvider.getAttackEvents({ start_time: windowStartIso, limit: 50 }, { throwOnError: true });
+    const timelinePromise = dataProvider.getActivityTimeline({ granularity: 'hour', start_time: windowStartIso }, { throwOnError: true });
+    const newsPromise = dataProvider.getNews({ throwOnError: true });
+    const cvesPromise = dataProvider.getCveFeeds({ throwOnError: true });
+
+    // Stream each section onto the dashboard as soon as its own response resolves instead of blocking on NVD/RSS.
+    statsPromise.then(
+      (v) => {
+        setStats(v);
+        setFeedErrors((prev) => ({ ...prev, stats: false }));
+      },
+      () => {
+        setStats(null);
+        setFeedErrors((prev) => ({ ...prev, stats: true }));
+      },
+    );
+    hostsPromise.then(
+      (v) => {
+        setResults(v || []);
+        setFeedErrors((prev) => ({ ...prev, hosts: false }));
+      },
+      () => {
+        setResults([]);
+        setFeedErrors((prev) => ({ ...prev, hosts: true }));
+      },
+    );
+    eventsPromise.then(
+      (v) => {
+        setEvents(v || []);
+        setFeedErrors((prev) => ({ ...prev, events: false }));
+      },
+      () => {
+        setEvents([]);
+        setFeedErrors((prev) => ({ ...prev, events: true }));
+      },
+    );
+    timelinePromise.then(
+      (v) => {
+        setActivityTimeline(v || null);
+        setFeedErrors((prev) => ({ ...prev, timeline: false }));
+      },
+      () => {
+        setActivityTimeline(null);
+        setFeedErrors((prev) => ({ ...prev, timeline: true }));
+      },
+    );
+    newsPromise.then(
+      (v) => {
+        setNewsItems(v || []);
+        setFeedErrors((prev) => ({ ...prev, news: false }));
+      },
+      () => {
+        setNewsItems([]);
+        setFeedErrors((prev) => ({ ...prev, news: true }));
+      },
+    );
+    cvesPromise.then(
+      (v) => {
+        setCveFeedItems(v || []);
+        setFeedErrors((prev) => ({ ...prev, cves: false }));
+      },
+      () => {
+        setCveFeedItems([]);
+        setFeedErrors((prev) => ({ ...prev, cves: true }));
+      },
+    );
+
     try {
+      // Clear initial loading state as soon as the core ClickHouse telemetry calls complete (without waiting on NVD/RSS).
+      await Promise.allSettled([statsPromise, hostsPromise, eventsPromise, timelinePromise]);
+      if (!isRefresh) setIsLoading(false);
+
       const [statsRes, hostsRes, newsRes, cvesRes, eventsRes, timelineRes] = await Promise.allSettled([
-        dataProvider.getStats({ start_time: windowStartIso }, { throwOnError: true }),
-        dataProvider.getHosts({ sort_by: 'threat_score', sort_order: 'desc', limit: 100 }, { throwOnError: true }),
-        dataProvider.getNews({ throwOnError: true }),
-        dataProvider.getCveFeeds({ throwOnError: true }),
-        dataProvider.getAttackEvents({ start_time: windowStartIso }, { throwOnError: true }),
-        dataProvider.getActivityTimeline({ granularity: 'hour', start_time: windowStartIso }, { throwOnError: true }),
+        statsPromise,
+        hostsPromise,
+        newsPromise,
+        cvesPromise,
+        eventsPromise,
+        timelinePromise,
       ]);
 
-      const nextErrors = {
+      setFeedErrors({
         stats: statsRes.status === 'rejected',
         hosts: hostsRes.status === 'rejected',
         news: newsRes.status === 'rejected',
         cves: cvesRes.status === 'rejected',
         events: eventsRes.status === 'rejected',
         timeline: timelineRes.status === 'rejected',
-      };
-      setFeedErrors(nextErrors);
-
-      setStats(statsRes.status === 'fulfilled' ? statsRes.value : null);
-      setResults(hostsRes.status === 'fulfilled' ? hostsRes.value || [] : []);
-      setNewsItems(newsRes.status === 'fulfilled' ? newsRes.value || [] : []);
-      setCveFeedItems(cvesRes.status === 'fulfilled' ? cvesRes.value || [] : []);
-      setEvents(eventsRes.status === 'fulfilled' ? eventsRes.value || [] : []);
-      setActivityTimeline(timelineRes.status === 'fulfilled' ? timelineRes.value || null : null);
+      });
     } catch (err) {
       console.error('Failed to load dashboard data:', err);
     } finally {

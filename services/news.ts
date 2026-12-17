@@ -6,6 +6,7 @@ import { toProxyUrl, getProxyHeaders } from './proxy';
 
 const CACHE_KEY = 'xyberah_news_cache_v3';
 const CACHE_TTL = 60 * 60 * 1000; // 1 hour
+let inflightNewsPromise: Promise<ThreatNewsItem[]> | null = null;
 
 const FEEDS = [
     { name: 'The Hacker News', url: 'https://feeds.feedburner.com/TheHackersNews' },
@@ -98,7 +99,11 @@ export const sanitizeText = (html: string): string => {
 const fetchProxyRss = async (url: string, sourceName: string): Promise<ThreatNewsItem[] | null> => {
     try {
         const proxyEndpoint = toProxyUrl(url);
-        const res = await fetch(proxyEndpoint, { headers: getProxyHeaders() });
+        const init: RequestInit = { headers: getProxyHeaders() };
+        if (typeof AbortSignal !== 'undefined' && typeof (AbortSignal as any).timeout === 'function') {
+            init.signal = (AbortSignal as any).timeout(6500);
+        }
+        const res = await fetch(proxyEndpoint, init);
         if (!res.ok) return null;
         const xmlText = await res.text();
         if (!xmlText || !xmlText.trim().startsWith('<')) return null;
@@ -163,52 +168,77 @@ export const fetchThreatNews = async (options?: { throwOnAllFailed?: boolean }):
         console.warn("Failed to read News cache", e);
     }
 
-    const allItems: ThreatNewsItem[] = [];
-    let succeededFeeds = 0;
-
-    const promises = FEEDS.map(async (feed) => {
-        // Stagger requests to be polite to the APIs
-        await new Promise(r => setTimeout(r, Math.random() * 2000));
-
-        // Backend allowlisted proxy only (no third-party RSS converters from the browser)
-        const items = await fetchProxyRss(feed.url, feed.name);
-
-        if (items) {
-            succeededFeeds += 1;
-            // Enforce consistent source name
-            items.forEach(i => i.source = feed.name);
-            // Limit items per feed to keep performance high
-            allItems.push(...items.slice(0, 8)); 
-        }
-    });
-
-    await Promise.all(promises);
-
-    if (options?.throwOnAllFailed && succeededFeeds === 0) {
-        throw new Error('All threat intelligence news feeds failed to load');
-    }
-    
-    // Deduplicate based on Link
-    const uniqueItems = new Map<string, ThreatNewsItem>();
-    allItems.forEach(item => {
-        if (!uniqueItems.has(item.link)) {
-            uniqueItems.set(item.link, item);
-        }
-    });
-
-    const results = Array.from(uniqueItems.values()).sort((a, b) => b.timestamp - a.timestamp);
-
-    // 2. Save Cache (if data exists)
-    if (results.length > 0) {
+    if (inflightNewsPromise) {
         try {
-            localStorage.setItem(CACHE_KEY, JSON.stringify({
-                timestamp: Date.now(),
-                data: results
-            }));
-        } catch (e) {
-             console.warn("Failed to save News cache", e);
+            const shared = await inflightNewsPromise;
+            if (options?.throwOnAllFailed && shared.length === 0) {
+                throw new Error('All threat intelligence news feeds failed to load');
+            }
+            return shared;
+        } catch (err) {
+            if (options?.throwOnAllFailed) throw err;
+            return [];
         }
     }
 
-    return results;
+    const loadAllFeeds = async (): Promise<ThreatNewsItem[]> => {
+        const allItems: ThreatNewsItem[] = [];
+        let succeededFeeds = 0;
+
+        const promises = FEEDS.map(async (feed) => {
+            // Brief stagger so 10 feeds do not burst the proxy on the exact same millisecond.
+            await new Promise(r => setTimeout(r, Math.random() * 250));
+
+            // Backend allowlisted proxy only (no third-party RSS converters from the browser)
+            const items = await fetchProxyRss(feed.url, feed.name);
+
+            if (items) {
+                succeededFeeds += 1;
+                // Enforce consistent source name
+                items.forEach(i => i.source = feed.name);
+                // Limit items per feed to keep performance high
+                allItems.push(...items.slice(0, 8));
+            }
+        });
+
+        await Promise.all(promises);
+
+        if (succeededFeeds === 0) {
+            throw new Error('All threat intelligence news feeds failed to load');
+        }
+
+        // Deduplicate based on Link
+        const uniqueItems = new Map<string, ThreatNewsItem>();
+        allItems.forEach(item => {
+            if (!uniqueItems.has(item.link)) {
+                uniqueItems.set(item.link, item);
+            }
+        });
+
+        const results = Array.from(uniqueItems.values()).sort((a, b) => b.timestamp - a.timestamp);
+
+        // 2. Save Cache (if data exists)
+        if (results.length > 0) {
+            try {
+                localStorage.setItem(CACHE_KEY, JSON.stringify({
+                    timestamp: Date.now(),
+                    data: results
+                }));
+            } catch (e) {
+                console.warn("Failed to save News cache", e);
+            }
+        }
+
+        return results;
+    };
+
+    inflightNewsPromise = loadAllFeeds();
+    try {
+        return await inflightNewsPromise;
+    } catch (err) {
+        if (options?.throwOnAllFailed) throw err;
+        return [];
+    } finally {
+        inflightNewsPromise = null;
+    }
 };

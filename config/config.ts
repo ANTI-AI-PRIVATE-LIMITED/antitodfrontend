@@ -145,6 +145,7 @@ export const API_ENDPOINTS = {
     AGENT_METRICS: '/AdminRoutes/agents/:agentId/metrics',
     AGENT_DOCKER_INFO: '/AdminRoutes/agents/:agentId/docker-info',
     PORTAINER_HEALTH: '/AdminRoutes/portainer/health',
+    PLATFORM_SERVICE_HEALTH: '/AdminRoutes/platform/service-health',
 
     // ── Native ASM Scan Routes (/AsmScanRoutes/*) ──────────────────────────
     ASM_BOOTSTRAP: '/AsmScanRoutes/bootstrap',

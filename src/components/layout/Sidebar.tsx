@@ -12,6 +12,11 @@ import {
 import { BOTTOM_ITEMS, NAV_GROUPS, VISIBLE_NAV_GROUPS, canonicalViewId, isNavItemAllowed, isPreview, isVisible, type NavGroup, type NavItem } from '../../data/navigation';
 import { routeForView } from '../../data/routes';
 import { useAuth } from '../../../contexts/AuthContext';
+import {
+  getStatusPresentation,
+  serviceHealthService,
+  type ServiceHealthSnapshot,
+} from '../../../api/services/serviceHealthService';
 
 interface SidebarProps {
   activeView: string;
@@ -172,6 +177,23 @@ export default function Sidebar({ activeView, collapsed, onToggle, onNavigate, o
   const activeCanonical = canonicalViewId(activeView);
   const { permissions, permissionsLoaded, admin, account, isDemo } = useAuth();
   const isCustomer = Boolean(admin?.CustomerID || account?.CustomerID);
+  const isPlatformStaff = !isDemo && permissionsLoaded && !isCustomer;
+  const [healthSnapshot, setHealthSnapshot] = useState<ServiceHealthSnapshot>(() =>
+    serviceHealthService.getCached()
+  );
+
+  useEffect(() => {
+    if (!isPlatformStaff) return;
+    const unsubscribe = serviceHealthService.subscribe(setHealthSnapshot);
+    serviceHealthService.fetchHealth(false);
+    return unsubscribe;
+  }, [isPlatformStaff]);
+
+  const statusUi = getStatusPresentation(healthSnapshot.report, {
+    error: healthSnapshot.error,
+    isDemo,
+    isCustomer,
+  });
 
   const itemAllowed = (item: NavItem) =>
     isNavItemAllowed(item, { permissions, permissionsLoaded, isDemo, isCustomer });
@@ -451,14 +473,30 @@ export default function Sidebar({ activeView, collapsed, onToggle, onNavigate, o
         ))}
 
         {visuallyExpanded && (
-          <div className="at-sidebar-status-card">
-            <div className="at-sidebar-status-head">
-              <span className="at-sidebar-status-dot" />
-              <span>Operational</span>
-              <MoreHorizontal size={13} />
+          isPlatformStaff ? (
+            <button
+              type="button"
+              onClick={() => onNavigate('service_health')}
+              className={`at-sidebar-status-card at-sidebar-status-card--button is-${statusUi.tone}`}
+              title={healthSnapshot.report?.summary || 'Open Service Health'}
+            >
+              <div className="at-sidebar-status-head">
+                <span className="at-sidebar-status-dot" />
+                <span>{statusUi.sidebarTitle}</span>
+                <MoreHorizontal size={13} />
+              </div>
+              <span>{statusUi.sidebarSubtitle}</span>
+            </button>
+          ) : (
+            <div className={`at-sidebar-status-card is-${statusUi.tone}`}>
+              <div className="at-sidebar-status-head">
+                <span className="at-sidebar-status-dot" />
+                <span>{statusUi.sidebarTitle}</span>
+                <MoreHorizontal size={13} />
+              </div>
+              <span>{statusUi.sidebarSubtitle}</span>
             </div>
-            <span>Workspace services ready</span>
-          </div>
+          )
         )}
       </div>
     </aside>

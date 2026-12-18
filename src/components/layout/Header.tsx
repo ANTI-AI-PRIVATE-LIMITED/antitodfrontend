@@ -23,6 +23,11 @@ import {
   type BillingUsageResponse,
 } from '../../../api/services/billingService';
 import {
+  getStatusPresentation,
+  serviceHealthService,
+  type ServiceHealthSnapshot,
+} from '../../../api/services/serviceHealthService';
+import {
   PLAN_TIERS,
   formatInr,
   planPriceInr,
@@ -50,9 +55,15 @@ export default function Header({
   onNavigate,
   onOpenSettings,
 }: HeaderProps) {
-  const { removeToken, admin } = useAuth();
+  const { removeToken, admin, account, permissionsLoaded } = useAuth();
+  const demoMode = isPublicDemo();
+  const isCustomer = Boolean(admin?.CustomerID || account?.CustomerID);
+  const isPlatformStaff = !demoMode && permissionsLoaded && !isCustomer;
   const [time, setTime] = useState(new Date());
   const [usage, setUsage] = useState<BillingUsageResponse | null>(null);
+  const [healthSnapshot, setHealthSnapshot] = useState<ServiceHealthSnapshot>(() =>
+    serviceHealthService.getCached()
+  );
   const [showPlanMenu, setShowPlanMenu] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -106,6 +117,25 @@ export default function Header({
 
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!isPlatformStaff) return;
+    const unsubscribe = serviceHealthService.subscribe(setHealthSnapshot);
+    serviceHealthService.fetchHealth(false);
+    const poll = window.setInterval(() => {
+      serviceHealthService.fetchHealth(true);
+    }, 30_000);
+    return () => {
+      unsubscribe();
+      window.clearInterval(poll);
+    };
+  }, [isPlatformStaff]);
+
+  const statusUi = getStatusPresentation(healthSnapshot.report, {
+    error: healthSnapshot.error,
+    isDemo: demoMode,
+    isCustomer,
+  });
 
   useEffect(() => {
     let mounted = true;
@@ -284,10 +314,42 @@ export default function Header({
               </div>
               <div className="pt-2.5 border-t border-neutral-800/80 flex items-center justify-between text-[10px] text-neutral-400 font-mono">
                 <span>Telemetry Ingestion</span>
-                <span className="text-emerald-400 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />{' '}
-                  Active
-                </span>
+                {isPlatformStaff && onNavigate ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowNotifications(false);
+                      onNavigate('service_health');
+                    }}
+                    className={`flex items-center gap-1 hover:underline cursor-pointer ${
+                      statusUi.tone === 'down'
+                        ? 'text-rose-400'
+                        : statusUi.tone === 'degraded'
+                        ? 'text-amber-300'
+                        : statusUi.tone === 'neutral'
+                        ? 'text-neutral-400'
+                        : 'text-emerald-400'
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        statusUi.tone === 'down'
+                          ? 'bg-rose-500'
+                          : statusUi.tone === 'degraded'
+                          ? 'bg-amber-400 animate-pulse'
+                          : statusUi.tone === 'neutral'
+                          ? 'bg-neutral-500'
+                          : 'bg-emerald-500 animate-pulse'
+                      }`}
+                    />{' '}
+                    {statusUi.ingestionLabel}
+                  </button>
+                ) : (
+                  <span className="text-emerald-400 flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />{' '}
+                    {statusUi.ingestionLabel}
+                  </span>
+                )}
               </div>
             </div>
           )}
@@ -602,19 +664,44 @@ export default function Header({
 
         <div className="at-header-divider" />
 
-        <div className="at-header-session" aria-label="System status">
-          <span className="at-header-session-dot" />
-          <span className="at-header-session-copy">
-            <strong>Operational</strong>
-            <small>
-              {time.toLocaleTimeString('en-US', {
-                hour12: false,
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-            </small>
-          </span>
-        </div>
+        {isPlatformStaff && onNavigate ? (
+          <button
+            type="button"
+            onClick={() => onNavigate('service_health')}
+            className={`at-header-session at-header-session--button is-${statusUi.tone}`}
+            aria-label={`System status: ${statusUi.headerLabel}`}
+            title={
+              healthSnapshot.report?.summary ||
+              'Inspect platform service health, ingestion lag, and background workers'
+            }
+          >
+            <span className="at-header-session-dot" />
+            <span className="at-header-session-copy">
+              <strong>{statusUi.headerLabel}</strong>
+              <small>
+                {time.toLocaleTimeString('en-US', {
+                  hour12: false,
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </small>
+            </span>
+          </button>
+        ) : (
+          <div className={`at-header-session is-${statusUi.tone}`} aria-label="System status">
+            <span className="at-header-session-dot" />
+            <span className="at-header-session-copy">
+              <strong>{statusUi.headerLabel}</strong>
+              <small>
+                {time.toLocaleTimeString('en-US', {
+                  hour12: false,
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </small>
+            </span>
+          </div>
+        )}
 
         <div className="relative" ref={userMenuRef}>
           <button

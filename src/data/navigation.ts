@@ -1,4 +1,5 @@
 import {
+  Activity,
   Bug,
   Building2,
   Cable,
@@ -131,6 +132,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: 'billing', icon: CreditCard, label: 'Billing', desc: 'Plan usage, Razorpay checkout, upgrades, and cancellations.' },
       { id: 'accounts', icon: Building2, label: 'Tenant Accounts', desc: 'SuperAdmin customer subscriptions, usage, and onboarding calls.', platformOnly: true },
       { id: 'campaigns', icon: Megaphone, label: 'Launch Campaigns', desc: 'Trackable links and CTR for Product Hunt and other launch channels.', platformOnly: true },
+      { id: 'service_health', icon: Activity, label: 'Service Health', desc: 'Live API availability, ingestion lag, and background worker status.', platformOnly: true },
       { id: 'help', icon: HelpCircle, label: 'System Guide', desc: 'Documentation, shortcuts, and help topics.' },
     ],
   },

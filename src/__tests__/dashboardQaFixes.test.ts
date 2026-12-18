@@ -142,5 +142,37 @@ describe('Dashboard QA D-01..D-10 Frontend Fixes', () => {
     expect(src).toContain('Promise.allSettled');
     expect(src).toContain('Partial telemetry failure');
     expect(src).toContain('Unable to load threat timeline');
+    // Latency: core telemetry clears loading before external CVE/news settle
+    expect(src).toContain('Promise.allSettled([statsPromise, hostsPromise, eventsPromise, timelinePromise])');
+  });
+
+  it('billingService.getUsage deduplicates concurrent callers and uses short TTL cache until invalidated', async () => {
+    const { billingService, invalidateBillingUsageCache } = await import('../../api/services/billingService');
+    invalidateBillingUsageCache();
+
+    let resolveGet!: (v: any) => void;
+    const getSpy = spyOn(api, 'get').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveGet = resolve;
+        }) as any,
+    );
+    spies.push(getSpy);
+
+    const p1 = billingService.getUsage();
+    const p2 = billingService.getUsage();
+    expect(getSpy).toHaveBeenCalledTimes(1);
+
+    resolveGet({ data: { plan: { id: 'pro', label: 'Pro', status: 'active', active: true } } });
+    const [r1, r2] = await Promise.all([p1, p2]);
+    expect(r1.plan?.id).toBe('pro');
+    expect(r2.plan?.id).toBe('pro');
+
+    // Subsequent call within TTL reuses cached response
+    const r3 = await billingService.getUsage();
+    expect(r3.plan?.id).toBe('pro');
+    expect(getSpy).toHaveBeenCalledTimes(1);
+
+    invalidateBillingUsageCache();
   });
 });

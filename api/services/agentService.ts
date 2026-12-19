@@ -9,6 +9,64 @@ export type AgentStatus = 'pending' | 'online' | 'offline' | 'error';
 export type ServerAgentStatus = 'none' | 'pending' | 'online' | 'offline';
 export type DeploymentStatus = 'deploying' | 'active' | 'stopped' | 'error' | 'removed';
 export type TemplateCategory = 'honeypot' | 'utility' | 'monitoring';
+export type ServerAlertState = 'healthy' | 'warning' | 'maintenance' | 'warning_muted';
+export type ConnectionHealthStatus = 'online' | 'stale' | 'offline' | 'pending' | 'error' | 'none';
+export type EventFreshnessStatus = 'fresh' | 'stale' | 'no_events' | 'not_applicable';
+export type EvaluatedServerOverallStatus = 'healthy' | 'warning' | 'maintenance' | 'unmonitored';
+
+export interface EvaluatedServerHealth {
+    status: EvaluatedServerOverallStatus;
+    connectionStatus: ConnectionHealthStatus;
+    eventFreshnessStatus: EventFreshnessStatus;
+    inMaintenance: boolean;
+    maintenanceUntil: string | null;
+    maintenanceReason: string | null;
+    lastHeartbeatAt: string | null;
+    agentLastHeartbeatAt: string | null;
+    shipperLastHeartbeatAt: string | null;
+    lastEventAt: string | null;
+    heartbeatAgeSeconds: number | null;
+    eventAgeSeconds: number | null;
+    underlyingDegraded: boolean;
+    reasonCode: string;
+    title: string;
+    detail: string;
+    thresholds?: {
+        heartbeatStaleSeconds: number;
+        eventStaleSeconds: number;
+    };
+}
+
+export interface ServerHealthAlertItem {
+    AlertId: string;
+    ServerId: string;
+    Hostname: string;
+    CustomerID?: string | null;
+    AlertType: 'warning' | 'recovery';
+    ReasonCode: string;
+    Title: string;
+    Message: string;
+    ConnectionStatus: string;
+    EventFreshnessStatus: string;
+    LastHeartbeatAt?: string | null;
+    LastEventAt?: string | null;
+    Acknowledged: boolean;
+    AcknowledgedBy?: string | null;
+    AcknowledgedAt?: string | null;
+    CreatedAt: string;
+}
+
+export interface ServerHealthAlertsResponse {
+    alerts: ServerHealthAlertItem[];
+    counts: {
+        total: number;
+        unacknowledged: number;
+        warnings: number;
+        recoveries: number;
+        activeWarningServers?: number;
+        maintenanceServers?: number;
+    };
+}
 
 // ============================================
 // Server Overview Types
@@ -24,6 +82,11 @@ export interface ServerOverviewItem {
     Os: string | null;
     DockerVersion: string | null;
     AgentStatus: ServerAgentStatus;
+    LastHeartbeatAt?: string | null;
+    LastEventAt?: string | null;
+    MaintenanceUntil?: string | null;
+    MaintenanceReason?: string | null;
+    HealthAlertState?: ServerAlertState;
     CreatedAt: string;
     agent: {
         isRegistered: true;
@@ -36,11 +99,15 @@ export interface ServerOverviewItem {
         shipperId: string;
         allowedIp: string;
         active: boolean;
+        lastSeenAt?: string | null;
+        lastHeartbeatAt?: string | null;
+        lastEventAt?: string | null;
     } | { isRegistered: false };
     deployments: {
         active: number;
         total: number;
     };
+    health?: EvaluatedServerHealth;
 }
 
 export interface ServersOverviewResponse {
@@ -67,6 +134,9 @@ export interface ShipperRecord {
     ServerId: string;
     AllowedIp: string;
     Active: boolean;
+    LastSeenAt?: string | null;
+    LastHeartbeatAt?: string | null;
+    LastEventAt?: string | null;
     CreatedAt: string;
 }
 
@@ -93,11 +163,17 @@ export interface ServerDetailResponse {
         Os: string | null;
         DockerVersion: string | null;
         AgentStatus: ServerAgentStatus;
+        LastHeartbeatAt?: string | null;
+        LastEventAt?: string | null;
+        MaintenanceUntil?: string | null;
+        MaintenanceReason?: string | null;
+        HealthAlertState?: ServerAlertState;
         CreatedAt: string;
     };
     agent: (AgentRecord & { EdgeKey?: string; EdgeId?: string }) | { isRegistered: false };
     shipper: ShipperRecord | { isRegistered: false };
     deployments: DeploymentRecord[];
+    health?: EvaluatedServerHealth;
 }
 
 // ============================================
@@ -532,6 +608,60 @@ export const agentService = {
 
     async getPortainerHealth(): Promise<PortainerHealthResponse> {
         const res = await api.get<PortainerHealthResponse>(API_ENDPOINTS.PORTAINER_HEALTH);
+        return res.data;
+    },
+
+    async listServerHealthAlerts(params?: {
+        limit?: number;
+        unreadOnly?: boolean;
+        serverId?: string;
+        type?: 'warning' | 'recovery';
+    }): Promise<ServerHealthAlertsResponse> {
+        const res = await api.get<ServerHealthAlertsResponse>(API_ENDPOINTS.SERVER_HEALTH_ALERTS, {
+            params,
+        });
+        return res.data;
+    },
+
+    async acknowledgeServerHealthAlert(alertId: string): Promise<{ message: string; alertId: string }> {
+        const endpoint = r(API_ENDPOINTS.SERVER_HEALTH_ALERT_ACK, { alertId });
+        const res = await api.post<{ message: string; alertId: string }>(endpoint);
+        return res.data;
+    },
+
+    async acknowledgeAllServerHealthAlerts(): Promise<{ message: string; count: number }> {
+        const res = await api.post<{ message: string; count: number }>(
+            API_ENDPOINTS.SERVER_HEALTH_ALERTS_ACK_ALL
+        );
+        return res.data;
+    },
+
+    async setServerMaintenance(
+        serverId: string,
+        data: { durationMinutes?: number; until?: string; reason?: string; enabled?: boolean }
+    ): Promise<{
+        message: string;
+        serverId: string;
+        inMaintenance: boolean;
+        maintenanceUntil: string | null;
+        maintenanceReason: string | null;
+        health: EvaluatedServerHealth;
+    }> {
+        const endpoint = r(API_ENDPOINTS.SERVER_MAINTENANCE, { serverId });
+        const res = await api.put(endpoint, data);
+        return res.data;
+    },
+
+    async clearServerMaintenance(serverId: string): Promise<{
+        message: string;
+        serverId: string;
+        inMaintenance: boolean;
+        maintenanceUntil: null;
+        maintenanceReason: null;
+        health: EvaluatedServerHealth;
+    }> {
+        const endpoint = r(API_ENDPOINTS.SERVER_MAINTENANCE, { serverId });
+        const res = await api.delete(endpoint);
         return res.data;
     },
 };

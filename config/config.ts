@@ -108,6 +108,10 @@ export const API_ENDPOINTS = {
     // Server overview
     SERVERS_OVERVIEW: '/AdminRoutes/servers/overview',
     SERVER_OVERVIEW: '/AdminRoutes/servers/:serverId/overview',
+    SERVER_HEALTH_ALERTS: '/AdminRoutes/servers/health-alerts',
+    SERVER_HEALTH_ALERT_ACK: '/AdminRoutes/servers/health-alerts/:alertId/acknowledge',
+    SERVER_HEALTH_ALERTS_ACK_ALL: '/AdminRoutes/servers/health-alerts/acknowledge-all',
+    SERVER_MAINTENANCE: '/AdminRoutes/servers/:serverId/maintenance',
 
     // Agent management
     AGENTS_LIST: '/AdminRoutes/agents',

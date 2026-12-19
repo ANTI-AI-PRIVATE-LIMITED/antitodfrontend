@@ -22,6 +22,9 @@ const DEMO_SERVERS: ServerOverviewItem[] = [
     Os: 'Ubuntu 24.04 LTS',
     DockerVersion: '27.3.1',
     AgentStatus: 'online',
+    LastHeartbeatAt: '2026-11-26T14:00:00.000Z',
+    LastEventAt: '2026-11-26T13:58:00.000Z',
+    HealthAlertState: 'healthy',
     CreatedAt: '2026-11-12T08:15:00.000Z',
     agent: {
       isRegistered: true,
@@ -34,10 +37,31 @@ const DEMO_SERVERS: ServerOverviewItem[] = [
       shipperId: 'ship-demo-01',
       allowedIp: '203.0.113.10',
       active: true,
+      lastSeenAt: '2026-11-26T14:00:00.000Z',
+      lastHeartbeatAt: '2026-11-26T14:00:00.000Z',
+      lastEventAt: '2026-11-26T13:58:00.000Z',
     },
     deployments: {
       active: 2,
       total: 2,
+    },
+    health: {
+      status: 'healthy',
+      connectionStatus: 'online',
+      eventFreshnessStatus: 'fresh',
+      inMaintenance: false,
+      maintenanceUntil: null,
+      maintenanceReason: null,
+      lastHeartbeatAt: '2026-11-26T14:00:00.000Z',
+      agentLastHeartbeatAt: '2026-11-26T14:00:00.000Z',
+      shipperLastHeartbeatAt: '2026-11-26T14:00:00.000Z',
+      lastEventAt: '2026-11-26T13:58:00.000Z',
+      heartbeatAgeSeconds: 30,
+      eventAgeSeconds: 120,
+      underlyingDegraded: false,
+      reasonCode: 'healthy',
+      title: 'us-west-honeypot-01 healthy',
+      detail: 'Agent connection and event freshness are within normal thresholds.',
     },
   },
   {
@@ -50,6 +74,7 @@ const DEMO_SERVERS: ServerOverviewItem[] = [
     Os: 'Ubuntu 24.04 LTS',
     DockerVersion: null,
     AgentStatus: 'none',
+    HealthAlertState: 'healthy',
     CreatedAt: '2026-11-18T11:30:00.000Z',
     agent: {
       isRegistered: false,
@@ -60,6 +85,24 @@ const DEMO_SERVERS: ServerOverviewItem[] = [
     deployments: {
       active: 0,
       total: 0,
+    },
+    health: {
+      status: 'unmonitored',
+      connectionStatus: 'none',
+      eventFreshnessStatus: 'not_applicable',
+      inMaintenance: false,
+      maintenanceUntil: null,
+      maintenanceReason: null,
+      lastHeartbeatAt: null,
+      agentLastHeartbeatAt: null,
+      shipperLastHeartbeatAt: null,
+      lastEventAt: null,
+      heartbeatAgeSeconds: null,
+      eventAgeSeconds: null,
+      underlyingDegraded: false,
+      reasonCode: 'unmonitored',
+      title: 'eu-central-decoy-02 unmonitored',
+      detail: 'Register an Edge Agent or Log Shipper to enable health and event freshness alerts.',
     },
   },
 ];
@@ -78,6 +121,8 @@ export const DEMO_SHIPPERS: Shipper[] = [
     Active: true,
     CreatedAt: '2026-11-12T08:20:00.000Z',
     LastSeenAt: '2026-11-26T14:00:00.000Z',
+    LastHeartbeatAt: '2026-11-26T14:00:00.000Z',
+    LastEventAt: '2026-11-26T13:58:00.000Z',
   },
 ];
 
@@ -147,9 +192,13 @@ export const getDemoServerDetail = (serverId: string): ServerDetailResponse => {
           ServerId: server.ServerId,
           AllowedIp: server.shipper.allowedIp,
           Active: server.shipper.active,
+          LastSeenAt: server.shipper.lastSeenAt ?? server.CreatedAt,
+          LastHeartbeatAt: server.shipper.lastHeartbeatAt ?? server.CreatedAt,
+          LastEventAt: server.shipper.lastEventAt ?? null,
           CreatedAt: server.CreatedAt,
         }
       : { isRegistered: false },
+    health: server.health,
     deployments: server.agent.isRegistered
       ? [
           {

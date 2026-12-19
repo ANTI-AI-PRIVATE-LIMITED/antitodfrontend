@@ -64,6 +64,20 @@ export const API_ENDPOINTS = {
     // Marketing / launch campaigns (public tracking beacon — no auth, mounted at root)
     TRACK_CAMPAIGN_EVENT: '/track/campaign-event',
 
+    // Support Tickets (#35 Customer + #48 Staff Queue)
+    TICKETS: '/AdminRoutes/tickets',
+    TICKET_DETAIL: '/AdminRoutes/tickets/:id',
+    TICKET_REPLY: '/AdminRoutes/tickets/:id/reply',
+    TICKET_REOPEN: '/AdminRoutes/tickets/:id/reopen',
+    TICKET_ATTACHMENT: '/AdminRoutes/tickets/:id/attachments/:attachmentId',
+    STAFF_TICKETS: '/AdminRoutes/staff/tickets',
+    STAFF_TICKET_DETAIL: '/AdminRoutes/staff/tickets/:id',
+    STAFF_TICKET_CLAIM: '/AdminRoutes/staff/tickets/:id/claim',
+    STAFF_TICKET_NOTE: '/AdminRoutes/staff/tickets/:id/note',
+    STAFF_TICKET_REPLY: '/AdminRoutes/staff/tickets/:id/reply',
+    STAFF_TICKET_RESOLVE: '/AdminRoutes/staff/tickets/:id/resolve',
+    STAFF_TICKET_ATTACHMENT: '/AdminRoutes/staff/tickets/:id/attachments/:attachmentId',
+
     // V1 HoneyPot endpoints (legacy)
     INGEST_LOGS_V1: '/HoneyPotRoutes/ingestHoneyPotLogs',
     GET_LOGS_V1: '/HoneyPotRoutes/getHoneyPotLogs',

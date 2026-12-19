@@ -97,6 +97,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
   const [users, setUsers] = useState<RbacUser[]>([]);
   const [auditLogs, setAuditLogs] = useState<RbacAuditLog[]>([]);
   const [auditTotal, setAuditTotal] = useState(0);
+  const [auditTargetFilter, setAuditTargetFilter] = useState<'all' | 'rbac' | 'ticket'>('all');
   const [expandedAuditId, setExpandedAuditId] = useState<string | null>(null);
 
   // Modals
@@ -664,11 +665,27 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
           </div>
         ) : (
           <div className="border border-gray-800 rounded-lg overflow-x-auto bg-black/30 at-scroll-fade-x">
-            <div className="px-4 py-3 border-b border-gray-800 bg-gray-900/50 flex items-center justify-between">
+            <div className="px-4 py-3 border-b border-gray-800 bg-gray-900/50 flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-gray-500">
-                Every create/update on users and groups is recorded here. Passwords are never stored.
+                Every create/update on users, groups, and support tickets is recorded here. Secrets and passwords are never stored.
               </p>
-              <span className="text-[10px] uppercase tracking-wider text-gray-600">{auditTotal} events</span>
+              <div className="flex items-center gap-2">
+                {(['all', 'rbac', 'ticket'] as const).map((filterId) => (
+                  <button
+                    key={filterId}
+                    type="button"
+                    onClick={() => setAuditTargetFilter(filterId)}
+                    className={`px-2 py-0.5 rounded text-[10px] font-mono border ${
+                      auditTargetFilter === filterId
+                        ? 'border-accent/50 bg-accent/15 text-accent'
+                        : 'border-gray-700 text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    {filterId === 'all' ? 'All' : filterId === 'rbac' ? 'Users & Groups' : 'Tickets'}
+                  </button>
+                ))}
+                <span className="text-[10px] uppercase tracking-wider text-gray-600">{auditTotal} events</span>
+              </div>
             </div>
             <table className="w-full text-left text-sm">
               <thead className="bg-gray-900/80 text-[10px] uppercase tracking-wider text-gray-500 border-b border-gray-800">
@@ -681,14 +698,28 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
                 </tr>
               </thead>
               <tbody>
-                {auditLogs.length === 0 && (
+                {auditLogs.filter((l) =>
+                  auditTargetFilter === 'all'
+                    ? true
+                    : auditTargetFilter === 'ticket'
+                      ? l.TargetType === 'ticket'
+                      : l.TargetType === 'user' || l.TargetType === 'group'
+                ).length === 0 && (
                   <tr>
                     <td colSpan={5} className="px-4 py-10 text-center text-gray-500 text-xs">
-                      No RBAC changes yet. Create or update a user/group to start the trail.
+                      No matching audit events yet.
                     </td>
                   </tr>
                 )}
-                {auditLogs.map((log) => {
+                {auditLogs
+                  .filter((l) =>
+                    auditTargetFilter === 'all'
+                      ? true
+                      : auditTargetFilter === 'ticket'
+                        ? l.TargetType === 'ticket'
+                        : l.TargetType === 'user' || l.TargetType === 'group'
+                  )
+                  .map((log) => {
                   const open = expandedAuditId === log.AuditId;
                   return (
                     <React.Fragment key={log.AuditId}>

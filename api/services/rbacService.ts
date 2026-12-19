@@ -24,10 +24,26 @@ export interface RbacUser {
 
 export interface RbacAuditLog {
   AuditId: string;
-  Action: 'group.create' | 'group.update' | 'user.create' | 'user.update' | string;
+  Action:
+    | 'group.create'
+    | 'group.update'
+    | 'group.delete'
+    | 'user.create'
+    | 'user.update'
+    | 'user.delete'
+    | 'user.group_removed'
+    | 'ticket.create'
+    | 'ticket.claim'
+    | 'ticket.note'
+    | 'ticket.reply'
+    | 'ticket.status_change'
+    | 'ticket.resolve'
+    | 'ticket.reopen'
+    | 'ticket.close'
+    | string;
   ActorAdminID: string;
   ActorEmail: string;
-  TargetType: 'group' | 'user' | string;
+  TargetType: 'group' | 'user' | 'ticket' | string;
   TargetId: string;
   TargetLabel: string;
   Summary: string;

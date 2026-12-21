@@ -1,11 +1,22 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import api from '../../api/client';
+import * as AuthContextModule from '../../contexts/AuthContext';
 import { ticketService, buildTicketPath } from '../../api/services/ticketService';
 import { findNavItem, isNavItemAllowed } from '../data/navigation';
 import { routeForView, viewForPath, isKnownRoute } from '../data/routes';
-import { formatBytes, priorityBadgeClass, statusBadgeClass } from '../components/tickets/ticketUiHelpers';
+import {
+  TicketAttachmentList,
+  formatBytes,
+  priorityBadgeClass,
+  statusBadgeClass,
+} from '../components/tickets/ticketUiHelpers';
+import SupportTicketsPage from '../pages/SupportTicketsPage';
+import StaffSupportQueuePage from '../pages/StaffSupportQueuePage';
+import { HelpView } from '../../components/views/HelpView';
 
 const ROOT = path.resolve(__dirname, '../..');
 const spies: Array<{ mockRestore: () => void }> = [];
@@ -141,5 +152,96 @@ describe('Support Ticket Workflow UI & Client Services (#35 Customer + #48 Staff
     expect(formatBytes(2048)).toBe('2.0 KB');
     expect(priorityBadgeClass('urgent')).toContain('text-red-400');
     expect(statusBadgeClass('resolved')).toContain('text-emerald-400');
+  });
+
+  test('renders SupportTicketsPage, StaffSupportQueuePage, TicketAttachmentList, and HelpView without errors', () => {
+    const mockAuthBase = {
+      token: 'tok',
+      initialized: true,
+      isAuthenticated: true,
+      permissions: [],
+      groups: [],
+      permissionsLoaded: true,
+      can: () => true,
+      canAny: () => true,
+      saveToken: () => {},
+      removeToken: () => {},
+      refreshPermissions: async () => {},
+    };
+
+    const useAuthSpy = spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      ...mockAuthBase,
+      isDemo: true,
+      admin: { AdminID: 'demo', AdminEmail: 'demo@antitode.io', CustomerID: null, isDemo: true },
+      account: null,
+    });
+    spies.push(useAuthSpy);
+
+    const demoHtml = renderToStaticMarkup(React.createElement(SupportTicketsPage, { onNavigate: () => {} }));
+    expect(demoHtml).toContain('Support Tickets');
+    expect(demoHtml).toContain('Read-only public demo preview');
+
+    // Staff session visiting customer SupportTicketsPage sees redirect card to Support Queue
+    useAuthSpy.mockReturnValue({
+      ...mockAuthBase,
+      isDemo: false,
+      admin: { AdminID: 'staff-1', AdminEmail: 'sec@antitode.io', CustomerID: null },
+      account: null,
+    });
+    const staffRedirectHtml = renderToStaticMarkup(
+      React.createElement(SupportTicketsPage, { onNavigate: () => {} })
+    );
+    expect(staffRedirectHtml).toContain('Platform Staff Session');
+    expect(staffRedirectHtml).toContain('Open Staff Support Queue');
+
+    // Staff Queue renders filters and queue shell cleanly
+    const staffQueueHtml = renderToStaticMarkup(React.createElement(StaffSupportQueuePage));
+    expect(staffQueueHtml).toContain('Platform Support Queue');
+    expect(staffQueueHtml).toContain('PRIORITY / AGE QUEUE');
+    expect(staffQueueHtml).toContain('Unassigned Only');
+
+    // Customer tenant session renders SupportTicketsPage workspace
+    useAuthSpy.mockReturnValue({
+      ...mockAuthBase,
+      isDemo: false,
+      admin: { AdminID: 'adm-1', AdminEmail: 'cust@acme.io', CustomerID: 'cust-1' },
+      account: { CustomerID: 'cust-1', Name: 'Acme', Plan: 'pro', PlanStatus: 'active' } as any,
+    });
+    const customerHtml = renderToStaticMarkup(
+      React.createElement(SupportTicketsPage, { onNavigate: () => {} })
+    );
+    expect(customerHtml).toContain('YOUR TICKETS');
+    expect(customerHtml).toContain('New Ticket');
+
+    // Attachment chip renders redacted badge
+    const attHtml = renderToStaticMarkup(
+      React.createElement(TicketAttachmentList, {
+        attachments: [
+          {
+            id: 'att-1',
+            message_id: 'msg-1',
+            original_name: 'evidence.csv',
+            mime_type: 'text/csv',
+            size_bytes: 2048,
+            redacted: true,
+            redaction_summary: {
+              totalRedactions: 4,
+              counts: { email: 2, privateIp: 2 },
+              method: 'text_regex',
+              redactedBeforeStorage: true,
+            },
+            download_path: '/AdminRoutes/tickets/t1/attachments/att-1',
+            created_at: '2026-12-19T00:00:00.000Z',
+          },
+        ],
+        onDownload: () => {},
+      })
+    );
+    expect(attHtml).toContain('evidence.csv');
+    expect(attHtml).toContain('Redacted (4)');
+
+    // HelpView exposes Support Tickets navigation button
+    const helpHtml = renderToStaticMarkup(React.createElement(HelpView, { onNavigate: () => {} }));
+    expect(helpHtml).toContain('Open Support Tickets');
   });
 });

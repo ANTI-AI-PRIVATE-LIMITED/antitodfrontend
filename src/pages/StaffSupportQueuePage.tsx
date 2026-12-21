@@ -51,6 +51,7 @@ export default function StaffSupportQueuePage() {
   const [assigneeFilter, setAssigneeFilter] = useState<string>('all');
   const [priorityFilter, setPriorityFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
 
   const [loadingList, setLoadingList] = useState(false);
   const [loadingDetail, setLoadingDetail] = useState(false);
@@ -82,6 +83,11 @@ export default function StaffSupportQueuePage() {
     setTimeout(() => setNotice(null), 3500);
   };
 
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 250);
+    return () => clearTimeout(t);
+  }, [search]);
+
   const loadQueue = useCallback(async () => {
     setLoadingList(true);
     setError(null);
@@ -90,7 +96,7 @@ export default function StaffSupportQueuePage() {
         status: statusFilter,
         assignee: assigneeFilter,
         priority: priorityFilter,
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
       });
       setTickets(list);
       setSelectedId((cur) => (cur && list.some((t) => t.id === cur) ? cur : list[0]?.id ?? null));
@@ -99,7 +105,7 @@ export default function StaffSupportQueuePage() {
     } finally {
       setLoadingList(false);
     }
-  }, [statusFilter, assigneeFilter, priorityFilter, search]);
+  }, [statusFilter, assigneeFilter, priorityFilter, debouncedSearch]);
 
   const loadDetail = useCallback(async (id: string | null) => {
     if (!id) {
@@ -234,6 +240,13 @@ export default function StaffSupportQueuePage() {
     }
   };
 
+  const handleRefreshQueue = async () => {
+    await loadQueue();
+    if (selectedId) {
+      await loadDetail(selectedId);
+    }
+  };
+
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[var(--at-bg)]">
       <PageHeader
@@ -243,11 +256,11 @@ export default function StaffSupportQueuePage() {
         actions={
           <button
             type="button"
-            onClick={() => void loadQueue()}
-            disabled={loadingList}
+            onClick={() => void handleRefreshQueue()}
+            disabled={loadingList || loadingDetail}
             className="at-btn at-btn-secondary at-btn-sm"
           >
-            <RefreshCw size={13} className={loadingList ? 'animate-spin' : ''} />
+            <RefreshCw size={13} className={loadingList || loadingDetail ? 'animate-spin' : ''} />
             Refresh Queue
           </button>
         }
@@ -421,10 +434,11 @@ export default function StaffSupportQueuePage() {
                     <button
                       type="button"
                       onClick={() => setSelectedId(null)}
-                      className="lg:hidden p-1.5 rounded-lg border border-[var(--at-border)] text-[var(--at-text)]"
+                      className="lg:hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--at-border)] text-xs font-mono text-[var(--at-text)]"
                       aria-label="Back to queue"
                     >
-                      <ArrowLeft size={14} />
+                      <ArrowLeft size={13} />
+                      Back
                     </button>
                     <span className="font-mono text-xs font-bold text-accent">{activeTicket.reference_code}</span>
                     <span

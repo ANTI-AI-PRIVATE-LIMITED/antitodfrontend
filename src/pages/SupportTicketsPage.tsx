@@ -287,6 +287,20 @@ export default function SupportTicketsPage({ onNavigate }: SupportTicketsPagePro
     }
   };
 
+  const handleRefresh = async () => {
+    await loadTickets();
+    if (selectedId) {
+      await loadDetail(selectedId);
+    }
+  };
+
+  const openFollowUpModal = (ticket: CustomerTicket) => {
+    setError(null);
+    setNewSubject(`Follow-up (${ticket.reference_code}): ${ticket.subject}`.slice(0, 300));
+    setNewPriority(ticket.priority);
+    setShowCreate(true);
+  };
+
   if (!demoMode && !hasCustomerAccount) {
     return (
       <div className="flex-1 min-h-0 flex flex-col overflow-y-auto custom-scrollbar bg-[var(--at-bg)]">
@@ -329,11 +343,11 @@ export default function SupportTicketsPage({ onNavigate }: SupportTicketsPagePro
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => void loadTickets()}
+              onClick={() => void handleRefresh()}
               className="at-btn at-btn-secondary at-btn-sm"
-              disabled={loadingList}
+              disabled={loadingList || loadingDetail}
             >
-              <RefreshCw size={13} className={loadingList ? 'animate-spin' : ''} />
+              <RefreshCw size={13} className={loadingList || loadingDetail ? 'animate-spin' : ''} />
               Refresh
             </button>
             <button
@@ -512,10 +526,11 @@ export default function SupportTicketsPage({ onNavigate }: SupportTicketsPagePro
                     <button
                       type="button"
                       onClick={() => setSelectedId(null)}
-                      className="lg:hidden p-1.5 rounded-lg border border-[var(--at-border)] text-[var(--at-text)]"
+                      className="lg:hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--at-border)] text-xs font-mono text-[var(--at-text)]"
                       aria-label="Back to ticket list"
                     >
-                      <ArrowLeft size={14} />
+                      <ArrowLeft size={13} />
+                      Back
                     </button>
                     <span className="font-mono text-xs font-bold text-accent">{activeTicket.reference_code}</span>
                     <span
@@ -580,7 +595,7 @@ export default function SupportTicketsPage({ onNavigate }: SupportTicketsPagePro
                   {!demoMode && (
                     <button
                       type="button"
-                      onClick={() => setShowCreate(true)}
+                      onClick={() => openFollowUpModal(activeTicket)}
                       className="text-accent font-mono font-semibold hover:underline"
                     >
                       Open Follow-Up Ticket

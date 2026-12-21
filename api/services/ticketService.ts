@@ -241,10 +241,10 @@ export const ticketService = {
     return res.data;
   },
 
-  async claimStaffTicket(ticketId: string): Promise<StaffTicket> {
+  async claimStaffTicket(ticketId: string, options?: { reassign?: boolean }): Promise<StaffTicket> {
     const res = await api.patch<{ ticket: StaffTicket }>(
       buildTicketPath(API_ENDPOINTS.STAFF_TICKET_CLAIM, { id: ticketId }),
-      {}
+      options?.reassign ? { reassign: true } : {}
     );
     return res.data.ticket;
   },

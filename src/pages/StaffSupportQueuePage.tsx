@@ -156,16 +156,22 @@ export default function StaffSupportQueuePage() {
 
   const handleClaim = async () => {
     if (!activeTicket) return;
+    const isReassign = Boolean(activeTicket.assignee_id && activeTicket.assignee_id !== admin?.AdminID);
     setSubmitting(true);
     setError(null);
     try {
-      const updated = await ticketService.claimStaffTicket(activeTicket.id);
+      const updated = await ticketService.claimStaffTicket(activeTicket.id, { reassign: isReassign });
       setActiveTicket(updated);
       setTickets((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
       await loadDetail(updated.id);
-      flash(`Claimed ${updated.reference_code}.`);
+      flash(
+        isReassign
+          ? `Reassigned ${updated.reference_code} to you.`
+          : `Claimed ${updated.reference_code}.`
+      );
     } catch (err) {
       setError(handleApiError(err));
+      await Promise.all([loadQueue(), loadDetail(activeTicket.id)]);
     } finally {
       setSubmitting(false);
     }

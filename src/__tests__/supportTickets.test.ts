@@ -91,6 +91,7 @@ describe('Support Ticket Workflow UI & Client Services (#35 Customer + #48 Staff
     await ticketService.listStaffTickets({ status: 'open', assignee: 'me' });
     await ticketService.getStaffTicket('tkt-1');
     await ticketService.claimStaffTicket('tkt-1');
+    await ticketService.claimStaffTicket('tkt-1', { reassign: true });
     await ticketService.addStaffInternalNote('tkt-1', { body: 'Private note' });
     await ticketService.replyStaffTicket('tkt-1', { body: 'Public reply' });
     await ticketService.resolveStaffTicket('tkt-1', 'Fixed');
@@ -104,10 +105,13 @@ describe('Support Ticket Workflow UI & Client Services (#35 Customer + #48 Staff
       'GET /AdminRoutes/staff/tickets',
       'GET /AdminRoutes/staff/tickets/tkt-1',
       'PATCH /AdminRoutes/staff/tickets/tkt-1/claim',
+      'PATCH /AdminRoutes/staff/tickets/tkt-1/claim',
       'POST /AdminRoutes/staff/tickets/tkt-1/note',
       'POST /AdminRoutes/staff/tickets/tkt-1/reply',
       'PATCH /AdminRoutes/staff/tickets/tkt-1/resolve',
     ]);
+    const reassignCall = calls.find((c, i) => i === 8);
+    expect(reassignCall?.data).toEqual({ reassign: true });
 
     // Multipart upload overrides default application/json header so boundary is generated cleanly
     const mockFile = new File(['ip\n10.0.0.1\n'], 'evidence.csv', { type: 'text/csv' });

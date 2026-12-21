@@ -5,7 +5,7 @@ import {
     Plus, RefreshCw, ChevronRight, Copy, Check, AlertTriangle, Wifi, WifiOff,
     Clock, Package, Layers, Activity, BarChart2, CloudCog, Network, ShieldCheck,
     X, Edit2, ToggleLeft, ToggleRight, Download, Upload, ChevronDown, Loader2,
-    Globe, MonitorCog, KeyRound, Radio, Eye, EyeOff
+    Globe, MonitorCog, KeyRound, Radio, Eye, EyeOff, Bell, CheckCircle2, Wrench
 } from 'lucide-react';
 import {
     adminService,
@@ -16,12 +16,14 @@ import {
 import {
     agentService,
     ServersOverviewResponse, ServerOverviewItem, ServerDetailResponse,
+    EvaluatedServerHealth, ServerHealthAlertItem,
     AgentStatus, DeploymentStatus, TemplateCategory,
     ListContainersResponse, ContainerSummary,
     ListDeploymentsResponse, ListTemplatesResponse, DeploymentTemplate,
     AgentMetrics, RegisterAgentResponse, DeployStackResponse,
     AgentInstallScriptResponse, DeleteAgentHardResponse,
 } from '../../api/services/agentService';
+import { formatRelativeAge, serverHealthAlertsStore } from '../../api/services/serverHealthAlertsStore';
 import { handleApiError } from '../../api/client';
 import { useAuth } from '../../contexts/AuthContext';
 import { isPublicDemo } from '../../src/utils/demoMode';
@@ -83,6 +85,154 @@ const fmtBytes = (b: number) => {
 
 const fmtDate = (s: string) => {
     try { return new Date(s).toLocaleString(); } catch { return s; }
+};
+
+const eventFreshnessBadge = (health?: EvaluatedServerHealth) => {
+    if (!health) return null;
+    if (health.inMaintenance) {
+        return (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] font-mono font-bold text-amber-300 bg-amber-500/15 border-amber-500/35">
+                <Wrench size={10} /> MAINTENANCE
+            </span>
+        );
+    }
+    const map: Record<EvaluatedServerHealth['eventFreshnessStatus'], { label: string; cls: string }> = {
+        fresh:          { label: 'LOGS FRESH',    cls: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' },
+        stale:          { label: 'LOGS STALE',    cls: 'text-amber-300 bg-amber-500/15 border-amber-500/40' },
+        no_events:      { label: 'AWAITING LOGS', cls: 'text-sky-300 bg-sky-500/10 border-sky-500/30' },
+        not_applicable: { label: 'N/A',           cls: 'text-neutral-500 bg-[#151515] border-[#262626]' },
+    };
+    const c = map[health.eventFreshnessStatus] ?? map.not_applicable;
+    return (
+        <span className={`px-2 py-0.5 rounded border text-[10px] font-mono font-bold whitespace-nowrap ${c.cls}`}>
+            {c.label}
+        </span>
+    );
+};
+
+const connectionHealthBadge = (health?: EvaluatedServerHealth, fallbackAgentStatus?: AgentStatus | 'none') => {
+    if (!health) return agentStatusBadge(fallbackAgentStatus ?? 'none');
+    const map: Record<string, { label: string; cls: string; dot: string }> = {
+        online:  { label: 'ONLINE',   cls: 'text-white bg-emerald-500/10 border-emerald-500/30', dot: 'bg-emerald-400' },
+        stale:   { label: 'HB STALE', cls: 'text-amber-300 bg-amber-500/15 border-amber-500/40', dot: 'bg-amber-400 animate-pulse' },
+        pending: { label: 'PENDING',  cls: 'text-white bg-neutral-500/10 border-neutral-500/30', dot: 'bg-neutral-400 animate-pulse' },
+        offline: { label: 'OFFLINE',  cls: 'text-red-400 bg-red-500/10 border-red-500/30',       dot: 'bg-red-500' },
+        error:   { label: 'ERROR',    cls: 'text-red-400 bg-red-500/10 border-red-500/30',       dot: 'bg-red-500' },
+        none:    { label: 'NO AGENT', cls: 'text-[#AAA] bg-[#151515] border-[#333]',             dot: 'bg-neutral-500' },
+    };
+    const c = map[health.connectionStatus] ?? map.none;
+    return (
+        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-[10px] font-mono font-bold whitespace-nowrap ${c.cls}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${c.dot}`} />
+            {c.label}
+        </span>
+    );
+};
+
+const MaintenanceWindowModal: React.FC<{
+    server: { ServerId: string; Hostname: string };
+    initialReason?: string | null;
+    onSuccess: () => void;
+    onClose: () => void;
+}> = ({ server, initialReason, onSuccess, onClose }) => {
+    const [durationMinutes, setDurationMinutes] = useState(60);
+    const [reason, setReason] = useState(initialReason ?? 'Planned OS / honeypot maintenance');
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
+
+    const submit = async () => {
+        setSaving(true);
+        setError('');
+        try {
+            await agentService.setServerMaintenance(server.ServerId, {
+                durationMinutes,
+                reason: reason.trim() || 'Scheduled maintenance',
+            });
+            onSuccess();
+        } catch (e: any) {
+            setError(e?.response?.data?.message ?? 'Failed to schedule maintenance window');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <InfraModalBackdrop onClose={onClose}>
+            <div className="bg-[#111] border border-[#333] rounded-xl w-full max-w-md shadow-2xl flex flex-col overflow-hidden my-auto">
+                <div className="flex items-start justify-between gap-3 p-4 border-b border-[#222]">
+                    <div className="min-w-0">
+                        <h3 className="text-base font-bold text-white font-cyber">Schedule Maintenance</h3>
+                        <p className="text-xs text-[#AAA] font-mono mt-0.5 truncate">
+                            {server.Hostname} — suppresses outage alerts while active
+                        </p>
+                    </div>
+                    <ModalCloseButton onClose={onClose} label="Close maintenance dialog" />
+                </div>
+                <div className="p-4 space-y-4">
+                    <div>
+                        <label className="text-xs text-[#AAA] font-mono block mb-1.5">Duration</label>
+                        <div className="grid grid-cols-4 gap-2 mb-2">
+                            {[30, 60, 240, 1440].map((m) => (
+                                <button
+                                    key={m}
+                                    type="button"
+                                    onClick={() => setDurationMinutes(m)}
+                                    className={`py-1.5 rounded border text-xs font-mono transition-colors ${
+                                        durationMinutes === m
+                                            ? 'bg-accent/15 border-accent/40 text-accent font-bold'
+                                            : 'bg-[#151515] border-[#333] text-neutral-300 hover:border-neutral-500'
+                                    }`}
+                                >
+                                    {m < 60 ? `${m}m` : `${m / 60}h`}
+                                </button>
+                            ))}
+                        </div>
+                        <input
+                            type="number"
+                            min={1}
+                            max={43200}
+                            value={durationMinutes}
+                            onChange={(e) => setDurationMinutes(Math.max(1, Number(e.target.value) || 1))}
+                            className="w-full bg-[#151515] border border-[#333] text-neutral-200 rounded-lg px-3 py-1.5 text-xs font-mono"
+                        />
+                    </div>
+                    <div>
+                        <label className="text-xs text-[#AAA] font-mono block mb-1">Reason</label>
+                        <input
+                            type="text"
+                            value={reason}
+                            onChange={(e) => setReason(e.target.value)}
+                            maxLength={240}
+                            placeholder="Kernel upgrade, sensor redeploy..."
+                            className="w-full bg-[#151515] border border-[#333] text-neutral-200 rounded-lg px-3 py-2 text-xs font-mono"
+                        />
+                    </div>
+                    {error && (
+                        <div className="flex items-center gap-1.5 text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded px-2.5 py-1.5 font-mono">
+                            <AlertTriangle size={12} /> {error}
+                        </div>
+                    )}
+                </div>
+                <div className="p-4 border-t border-[#222] flex justify-end gap-2">
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="px-3.5 py-1.5 rounded-lg bg-[#151515] hover:bg-[#1C1C1C] text-neutral-300 text-xs font-mono"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="button"
+                        disabled={saving}
+                        onClick={submit}
+                        className="px-3.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-mono font-bold flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                        {saving && <Loader2 size={12} className="animate-spin" />} Start Maintenance
+                    </button>
+                </div>
+            </div>
+        </InfraModalBackdrop>
+    );
 };
 
 // ── CopyButton ─────────────────────────────────────────────────────────────
@@ -924,6 +1074,8 @@ const ServerDetailPanel: React.FC<{
     const [shipperToken, setShipperToken] = useState<RegisterShipperResponse | null>(null);
     const [shipperActionLoading, setShipperActionLoading] = useState(false);
     const [shipperActionError, setShipperActionError] = useState('');
+    const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
+    const [maintClearing, setMaintClearing] = useState(false);
     const [containersLoadSlow, setContainersLoadSlow] = useState(false);
     const containersListAbortRef = useRef<AbortController | null>(null);
 
@@ -1188,6 +1340,95 @@ const ServerDetailPanel: React.FC<{
                 {/* ── OVERVIEW ── */}
                 {tab === 'overview' && detail && !loading && (
                     <div className="space-y-4">
+                        {/* Monitoring & Freshness Status */}
+                        {(() => {
+                            const h = detail.health ?? server.health;
+                            return (
+                                <div className={`border rounded-xl p-4 space-y-3 ${
+                                    h?.inMaintenance
+                                        ? 'bg-amber-950/15 border-amber-500/35'
+                                        : h?.status === 'warning'
+                                        ? 'bg-rose-950/15 border-amber-500/40'
+                                        : 'bg-[#111] border-[#222]'
+                                }`}>
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <h4 className="text-xs font-bold text-[#AAA] uppercase tracking-widest font-mono">
+                                                Heartbeat &amp; Freshness
+                                            </h4>
+                                            {connectionHealthBadge(h, detail.agent.isRegistered ? (detail.agent as any).Status : 'none')}
+                                            {eventFreshnessBadge(h)}
+                                        </div>
+                                        {(demoMode || can('infrastructure.servers.manage')) && (
+                                            h?.inMaintenance ? (
+                                                <button
+                                                    type="button"
+                                                    disabled={demoMode || maintClearing}
+                                                    onClick={async () => {
+                                                        setMaintClearing(true);
+                                                        try {
+                                                            await agentService.clearServerMaintenance(server.ServerId);
+                                                            await loadDetail();
+                                                            onRefreshList();
+                                                        } catch (e: any) {
+                                                            setError(e?.response?.data?.message ?? 'Failed to end maintenance');
+                                                        } finally {
+                                                            setMaintClearing(false);
+                                                        }
+                                                    }}
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 text-[10px] font-mono font-bold disabled:opacity-50"
+                                                >
+                                                    {maintClearing ? <Loader2 size={10} className="animate-spin" /> : <Wrench size={10} />}
+                                                    End Maintenance
+                                                </button>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    disabled={demoMode}
+                                                    title={demoMode ? DEMO_INFRA_TOOLTIP : 'Suppress alerts during maintenance'}
+                                                    onClick={() => !demoMode && setShowMaintenanceModal(true)}
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#333] bg-[#151515] text-neutral-300 hover:text-white hover:border-neutral-500 text-[10px] font-mono disabled:opacity-50"
+                                                >
+                                                    <Wrench size={10} /> Schedule Maintenance
+                                                </button>
+                                            )
+                                        )}
+                                    </div>
+                                    {h && (
+                                        <p className="text-xs text-neutral-300 font-mono leading-relaxed">{h.detail}</p>
+                                    )}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs font-mono pt-1">
+                                        <div>
+                                            <span className="text-neutral-600">Last Server Heartbeat: </span>
+                                            <span className="text-neutral-200">
+                                                {h?.lastHeartbeatAt
+                                                    ? `${formatRelativeAge(h.lastHeartbeatAt)} (${fmtDate(h.lastHeartbeatAt)})`
+                                                    : detail.server.LastHeartbeatAt
+                                                    ? fmtDate(detail.server.LastHeartbeatAt)
+                                                    : 'Never'}
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <span className="text-neutral-600">Last Event Ingested: </span>
+                                            <span className={h?.eventFreshnessStatus === 'stale' ? 'text-amber-300 font-bold' : 'text-neutral-200'}>
+                                                {h?.lastEventAt
+                                                    ? `${formatRelativeAge(h.lastEventAt)} (${fmtDate(h.lastEventAt)})`
+                                                    : detail.server.LastEventAt
+                                                    ? fmtDate(detail.server.LastEventAt)
+                                                    : 'Never'}
+                                            </span>
+                                        </div>
+                                        {h?.inMaintenance && h.maintenanceUntil && (
+                                            <div className="sm:col-span-2 text-amber-300">
+                                                Maintenance active until {fmtDate(h.maintenanceUntil)}
+                                                {h.maintenanceReason ? ` — ${h.maintenanceReason}` : ''}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })()}
+
                         {/* Server Info */}
                         <div className="bg-[#111] border border-[#222] rounded-xl p-4 space-y-3">
                             <h4 className="text-xs font-bold text-[#AAA] uppercase tracking-widest font-mono">Server Info</h4>
@@ -1282,6 +1523,8 @@ const ServerDetailPanel: React.FC<{
                                         {[
                                             ['Shipper ID', detail.shipper.ShipperId],
                                             ['Allowed IP', detail.shipper.AllowedIp],
+                                            ['Last Heartbeat', detail.shipper.LastHeartbeatAt || detail.shipper.LastSeenAt ? `${formatRelativeAge(detail.shipper.LastHeartbeatAt ?? detail.shipper.LastSeenAt)} (${fmtDate((detail.shipper.LastHeartbeatAt ?? detail.shipper.LastSeenAt)!)})` : 'Never'],
+                                            ['Last Event', detail.shipper.LastEventAt ? `${formatRelativeAge(detail.shipper.LastEventAt)} (${fmtDate(detail.shipper.LastEventAt)})` : 'Never'],
                                             ['Registered', fmtDate(detail.shipper.CreatedAt)],
                                         ].map(([k, v]) => (
                                             <div key={k}><span className="text-neutral-600">{k}: </span><span className="text-neutral-200">{v}</span></div>
@@ -1506,6 +1749,18 @@ const ServerDetailPanel: React.FC<{
                 />
             )}
             {confirm && <ConfirmDialog {...confirm} onConfirm={confirm.action} danger onCancel={() => setConfirm(null)} />}
+            {showMaintenanceModal && (
+                <MaintenanceWindowModal
+                    server={server}
+                    initialReason={server.MaintenanceReason}
+                    onSuccess={() => {
+                        setShowMaintenanceModal(false);
+                        loadDetail();
+                        onRefreshList();
+                    }}
+                    onClose={() => setShowMaintenanceModal(false)}
+                />
+            )}
         </div>
     );
 };
@@ -1707,7 +1962,8 @@ const ShippersPanel: React.FC<{
                                     <th className="text-left px-4 py-2">Server ID</th>
                                     <th className="text-left px-4 py-2">Allowed IP</th>
                                     <th className="text-left px-4 py-2">Status</th>
-                                    <th className="text-left px-4 py-2">Last Seen</th>
+                                    <th className="text-left px-4 py-2">Last Heartbeat</th>
+                                    <th className="text-left px-4 py-2">Last Event</th>
                                     <th className="text-left px-4 py-2">Registered</th>
                                     <th className="px-4 py-2">Action</th>
                                 </tr>
@@ -1728,7 +1984,12 @@ const ShippersPanel: React.FC<{
                                                 {s.Active ? 'ACTIVE' : 'INACTIVE'}
                                             </span>
                                         </td>
-                                        <td className="px-4 py-3 text-[#888]">{s.LastSeenAt ? fmtDate(s.LastSeenAt) : '—'}</td>
+                                        <td className="px-4 py-3 text-[#888]">
+                                            {(s.LastHeartbeatAt || s.LastSeenAt) ? `${formatRelativeAge(s.LastHeartbeatAt ?? s.LastSeenAt)} · ${fmtDate((s.LastHeartbeatAt ?? s.LastSeenAt)!)}` : '—'}
+                                        </td>
+                                        <td className="px-4 py-3 text-[#888]">
+                                            {s.LastEventAt ? `${formatRelativeAge(s.LastEventAt)} · ${fmtDate(s.LastEventAt)}` : '—'}
+                                        </td>
                                         <td className="px-4 py-3 text-[#888]">{fmtDate(s.CreatedAt)}</td>
                                         <td className="px-4 py-3">
                                             {can('infrastructure.shippers.manage') && (<div className="flex items-center justify-center gap-1.5">
@@ -1768,9 +2029,160 @@ const ShippersPanel: React.FC<{
     );
 };
 
+// ── Alerts Panel ───────────────────────────────────────────────────────────
+
+const ServerAlertsPanel: React.FC<{
+    alerts: ServerHealthAlertItem[];
+    unreadCount: number;
+    loading: boolean;
+    onRefresh: () => void;
+    onSelectServer: (serverId: string) => void;
+}> = ({ alerts, unreadCount, loading, onRefresh, onSelectServer }) => {
+    const can = useCan();
+    const demoMode = isPublicDemo();
+    const [filterType, setFilterType] = useState<'all' | 'warning' | 'recovery'>('all');
+    const [busyId, setBusyId] = useState<string | null>(null);
+
+    const displayed = alerts.filter((a) => (filterType === 'all' ? true : a.AlertType === filterType));
+
+    return (
+        <div className="flex flex-col h-full overflow-hidden">
+            <div className="p-4 border-b border-[#222] flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2">
+                    <Bell size={16} className="text-accent" />
+                    <h3 className="text-sm font-bold text-white font-cyber">
+                        SERVER HEALTH <span className="text-accent">ALERTS</span>
+                    </h3>
+                    <span className="text-xs text-[#888] font-mono">{unreadCount} unread</span>
+                </div>
+                <div className="flex items-center gap-2">
+                    <div className="flex gap-1">
+                        {(['all', 'warning', 'recovery'] as const).map((t) => (
+                            <button
+                                key={t}
+                                type="button"
+                                onClick={() => setFilterType(t)}
+                                className={`px-2 py-1 rounded text-[10px] font-mono uppercase transition-colors ${
+                                    filterType === t ? 'bg-[#1C1C1C] text-white' : 'text-[#888] hover:text-neutral-300'
+                                }`}
+                            >
+                                {t}
+                            </button>
+                        ))}
+                    </div>
+                    {!demoMode && can('infrastructure.servers.manage') && unreadCount > 0 && (
+                        <button
+                            type="button"
+                            onClick={async () => {
+                                setBusyId('all');
+                                try { await serverHealthAlertsStore.acknowledgeAll(); } finally { setBusyId(null); }
+                            }}
+                            disabled={busyId === 'all'}
+                            className="px-2.5 py-1 rounded border border-accent/30 bg-accent/10 text-accent text-[10px] font-mono font-bold hover:bg-accent/20"
+                        >
+                            Acknowledge All
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={onRefresh}
+                        disabled={loading}
+                        className="p-1.5 rounded hover:bg-[#151515] text-[#AAA] hover:text-white"
+                    >
+                        <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+                    </button>
+                </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-2.5">
+                {displayed.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-44 gap-2 text-neutral-500">
+                        <CheckCircle2 size={28} className="text-emerald-500/80" />
+                        <p className="text-sm font-mono text-neutral-300">No server health alerts recorded.</p>
+                        <p className="text-xs font-mono text-neutral-500 text-center max-w-md">
+                            Outage warnings and recovery notices appear automatically when a server connection or event stream stops outside maintenance windows.
+                        </p>
+                    </div>
+                ) : (
+                    displayed.map((alert) => {
+                        const isWarning = alert.AlertType === 'warning';
+                        return (
+                            <div
+                                key={alert.AlertId}
+                                className={`rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
+                                    isWarning
+                                        ? 'border-amber-500/35 bg-amber-950/10'
+                                        : 'border-emerald-500/30 bg-emerald-950/10'
+                                } ${alert.Acknowledged ? 'opacity-70' : ''}`}
+                            >
+                                <div className="flex items-start gap-3 min-w-0">
+                                    <div
+                                        className={`mt-0.5 p-1.5 rounded-lg border shrink-0 ${
+                                            isWarning
+                                                ? 'bg-amber-500/15 border-amber-500/35 text-amber-300'
+                                                : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+                                        }`}
+                                    >
+                                        {isWarning ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />}
+                                    </div>
+                                    <div className="space-y-1 min-w-0">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span
+                                                className={`px-1.5 py-0.5 rounded border text-[9px] font-mono font-bold uppercase ${
+                                                    isWarning
+                                                        ? 'text-amber-300 bg-amber-500/15 border-amber-500/30'
+                                                        : 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30'
+                                                }`}
+                                            >
+                                                {alert.AlertType}
+                                            </span>
+                                            <span className="text-xs font-bold text-white font-mono">{alert.Title}</span>
+                                        </div>
+                                        <p className="text-xs text-neutral-300 font-mono leading-relaxed">{alert.Message}</p>
+                                        <div className="flex flex-wrap items-center gap-3 text-[10px] font-mono text-neutral-500">
+                                            <span>{fmtDate(alert.CreatedAt)}</span>
+                                            <span>Connection: {alert.ConnectionStatus}</span>
+                                            <span>Events: {alert.EventFreshnessStatus}</span>
+                                            {alert.Acknowledged && alert.AcknowledgedBy && (
+                                                <span>Acked by {alert.AcknowledgedBy}</span>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => onSelectServer(alert.ServerId)}
+                                        className="px-2.5 py-1 rounded border border-[#333] bg-[#151515] hover:bg-[#1E1E1E] text-xs font-mono text-neutral-200"
+                                    >
+                                        Inspect Server
+                                    </button>
+                                    {!demoMode && can('infrastructure.servers.manage') && !alert.Acknowledged && (
+                                        <button
+                                            type="button"
+                                            disabled={busyId === alert.AlertId}
+                                            onClick={async () => {
+                                                setBusyId(alert.AlertId);
+                                                try { await serverHealthAlertsStore.acknowledgeOne(alert.AlertId); } finally { setBusyId(null); }
+                                            }}
+                                            className="px-2.5 py-1 rounded border border-accent/35 bg-accent/10 hover:bg-accent/20 text-xs font-mono text-accent font-bold"
+                                        >
+                                            Acknowledge
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })
+                )}
+            </div>
+        </div>
+    );
+};
+
 // ── Main InfrastructureView ────────────────────────────────────────────────
 
-type InfraTab = 'servers' | 'templates' | 'shippers';
+type InfraTab = 'servers' | 'shippers' | 'alerts' | 'templates';
 
 export const InfrastructureView: React.FC = () => {
     const can = useCan();
@@ -1788,6 +2200,13 @@ export const InfrastructureView: React.FC = () => {
     const [registerLoading, setRegisterLoading] = useState(false);
     const [registerError, setRegisterError] = useState('');
     const [showRegisterServer, setShowRegisterServer] = useState(false);
+    const [alerts, setAlerts] = useState<ServerHealthAlertItem[]>(() =>
+        serverHealthAlertsStore.getCached().data?.alerts ?? []
+    );
+    const [unreadAlertsCount, setUnreadAlertsCount] = useState<number>(() =>
+        serverHealthAlertsStore.getCached().data?.counts?.unacknowledged ?? 0
+    );
+    const [loadingAlerts, setLoadingAlerts] = useState(false);
     // Portainer health is a platform-staff endpoint (403 for customer accounts), so only query it for staff.
     const { admin, permissionsLoaded } = useAuth();
     const demoMode = isPublicDemo();
@@ -1849,6 +2268,13 @@ export const InfrastructureView: React.FC = () => {
         loadOverview();
         loadTemplates();
         loadShippers();
+        if (isPublicDemo()) return;
+        const unsubscribe = serverHealthAlertsStore.subscribe((snap) => {
+            setAlerts(snap.data?.alerts ?? []);
+            setUnreadAlertsCount(snap.data?.counts?.unacknowledged ?? 0);
+        });
+        serverHealthAlertsStore.fetch(true);
+        return unsubscribe;
     }, []);
 
     useEffect(() => {
@@ -1867,9 +2293,21 @@ export const InfrastructureView: React.FC = () => {
         } finally { setRegisterLoading(false); }
     };
 
+    const refreshAlerts = useCallback(async () => {
+        if (isPublicDemo()) return;
+        setLoadingAlerts(true);
+        try {
+            await serverHealthAlertsStore.fetch(true);
+        } finally {
+            setLoadingAlerts(false);
+        }
+    }, []);
+
     const onlineCount = overview?.servers.filter(s => s.agent.isRegistered && s.agent.status === 'online').length ?? 0;
     const pendingCount = overview?.servers.filter(s => s.agent.isRegistered && s.agent.status === 'pending').length ?? 0;
     const offlineCount = overview?.servers.filter(s => s.agent.isRegistered && s.agent.status === 'offline').length ?? 0;
+    const staleEventsCount = overview?.servers.filter(s => !s.health?.inMaintenance && s.health?.eventFreshnessStatus === 'stale').length ?? 0;
+    const maintenanceCount = overview?.servers.filter(s => s.health?.inMaintenance).length ?? 0;
     const totalServers = overview?.servers.length ?? 0;
 
     return (
@@ -1900,6 +2338,8 @@ export const InfrastructureView: React.FC = () => {
                         {onlineCount > 0 && <span className="text-white">{onlineCount} online</span>}
                         {pendingCount > 0 && <span className="text-white">{pendingCount} pending</span>}
                         {offlineCount > 0 && <span className="text-red-400">{offlineCount} offline</span>}
+                        {staleEventsCount > 0 && <span className="text-amber-300">{staleEventsCount} logs stale</span>}
+                        {maintenanceCount > 0 && <span className="text-amber-200">{maintenanceCount} maint</span>}
                     </div>
                     {/* Portainer Health */}
                     {isPlatformUser && (
@@ -1930,6 +2370,11 @@ export const InfrastructureView: React.FC = () => {
                 {([
                     { id: 'servers' as InfraTab, label: 'SERVERS & AGENTS', icon: Server },
                     { id: 'shippers' as InfraTab, label: 'SHIPPERS', icon: Radio },
+                    {
+                        id: 'alerts' as InfraTab,
+                        label: unreadAlertsCount > 0 ? `HEALTH ALERTS (${unreadAlertsCount})` : 'HEALTH ALERTS',
+                        icon: Bell,
+                    },
                     { id: 'templates' as InfraTab, label: 'TEMPLATES', icon: Layers },
                 ] as const).map(t => (
                     <button key={t.id} onClick={() => setInfraTab(t.id)} className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2.5 sm:py-3 text-[11px] sm:text-xs font-mono font-bold border-b-2 whitespace-nowrap shrink-0 transition-colors ${infraTab === t.id ? 'text-accent border-accent bg-accent/5' : 'text-[#888] border-transparent hover:text-neutral-300'}`}>
@@ -1981,19 +2426,30 @@ export const InfrastructureView: React.FC = () => {
                         )}
                         <div className="flex-1 overflow-y-auto custom-scrollbar">
                             {/* Table Header */}
-                            <div className="grid grid-cols-[1fr_auto_auto_auto] gap-3 px-4 py-2 text-[10px] text-neutral-600 font-mono font-bold uppercase tracking-widest border-b border-[#222] sticky top-0 bg-[#111]/80 backdrop-blur-sm">
+                            <div className="grid grid-cols-[1fr_auto_auto_auto_auto] gap-3 px-4 py-2 text-[10px] text-neutral-600 font-mono font-bold uppercase tracking-widest border-b border-[#222] sticky top-0 bg-[#111]/80 backdrop-blur-sm">
                                 <span>Server</span>
-                                <span>Agent</span>
+                                <span>Connection</span>
+                                <span className="hidden sm:inline">Events</span>
                                 <span>Shipper</span>
                                 <span>Deployments</span>
                             </div>
                             {overview?.servers.map(srv => (
-                                <button key={srv.ServerId} onClick={() => setSelectedServer(selectedServer?.ServerId === srv.ServerId ? null : srv)} className={`w-full grid grid-cols-[1fr_auto_auto_auto] gap-3 items-center px-4 py-3 border-b border-[#222] text-left transition-colors hover:bg-white/5 ${selectedServer?.ServerId === srv.ServerId ? 'bg-accent/5 border-l-2 border-l-accent' : ''}`}>
+                                <button key={srv.ServerId} onClick={() => setSelectedServer(selectedServer?.ServerId === srv.ServerId ? null : srv)} className={`w-full grid grid-cols-[1fr_auto_auto_auto_auto] gap-3 items-center px-4 py-3 border-b border-[#222] text-left transition-colors hover:bg-white/5 ${selectedServer?.ServerId === srv.ServerId ? 'bg-accent/5 border-l-2 border-l-accent' : ''}`}>
                                     <div className="min-w-0">
                                         <div className="text-sm font-bold text-white font-mono truncate">{srv.Hostname}</div>
-                                        <div className="text-[11px] text-[#888] font-mono">{srv.PublicIp} · {srv.Region} · {srv.Provider}</div>
+                                        <div className="text-[11px] text-[#888] font-mono truncate">
+                                            {srv.PublicIp} · {srv.Region} · {srv.Provider}
+                                        </div>
+                                        {(srv.health?.lastHeartbeatAt || srv.health?.lastEventAt || srv.health?.inMaintenance) && (
+                                            <div className="text-[10px] text-neutral-500 font-mono mt-0.5 truncate">
+                                                {srv.health?.inMaintenance
+                                                    ? `Maint until ${srv.health.maintenanceUntil ? fmtDate(srv.health.maintenanceUntil) : '—'}`
+                                                    : `HB: ${formatRelativeAge(srv.health?.lastHeartbeatAt)} · Events: ${formatRelativeAge(srv.health?.lastEventAt)}`}
+                                            </div>
+                                        )}
                                     </div>
-                                    <div>{agentStatusBadge(srv.agent.isRegistered ? srv.agent.status : 'none')}</div>
+                                    <div>{connectionHealthBadge(srv.health, srv.agent.isRegistered ? srv.agent.status : 'none')}</div>
+                                    <div className="hidden sm:block">{eventFreshnessBadge(srv.health)}</div>
                                     <div>
                                         {srv.shipper.isRegistered ? (
                                             <span className={`px-2 py-0.5 rounded border text-[10px] font-mono font-bold ${srv.shipper.active ? 'text-white bg-neutral-500/10 border-neutral-500/30' : 'text-[#AAA] bg-[#1C1C1C] border-neutral-600'}`}>
@@ -2047,6 +2503,23 @@ export const InfrastructureView: React.FC = () => {
                         shippers={shippers}
                         loading={loadingShippers}
                         onRefresh={loadShippers}
+                    />
+                </div>
+            )}
+
+            {/* Health Alerts Tab */}
+            {infraTab === 'alerts' && (
+                <div className="flex-1 min-h-0 overflow-hidden">
+                    <ServerAlertsPanel
+                        alerts={alerts}
+                        unreadCount={unreadAlertsCount}
+                        loading={loadingAlerts}
+                        onRefresh={refreshAlerts}
+                        onSelectServer={(serverId) => {
+                            const match = overview?.servers.find((s) => s.ServerId === serverId);
+                            if (match) setSelectedServer(match);
+                            setInfraTab('servers');
+                        }}
                     />
                 </div>
             )}

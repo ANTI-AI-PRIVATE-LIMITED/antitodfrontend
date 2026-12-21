@@ -35,6 +35,7 @@ const ROUTE_SLUGS: Record<string, string> = {
   access_control: 'access-control',
   billing: 'billing',
   accounts: 'accounts',
+  service_health: 'service-health',
   settings: 'settings',
 };
 

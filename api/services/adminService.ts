@@ -49,6 +49,8 @@ export interface Shipper {
     Active: boolean;
     CreatedAt: string;
     LastSeenAt?: string;
+    LastHeartbeatAt?: string | null;
+    LastEventAt?: string | null;
 }
 
 export interface RegisterShipperRequest {

@@ -1,7 +1,9 @@
 import { useEffect, useState, useRef } from 'react';
 import {
+  AlertTriangle,
   Bell,
   Calendar,
+  Check,
   CheckCircle,
   ChevronDown,
   ChevronRight,
@@ -22,6 +24,16 @@ import {
   billingService,
   type BillingUsageResponse,
 } from '../../../api/services/billingService';
+import {
+  getStatusPresentation,
+  serviceHealthService,
+  type ServiceHealthSnapshot,
+} from '../../../api/services/serviceHealthService';
+import {
+  formatRelativeAge,
+  serverHealthAlertsStore,
+  type ServerAlertsStoreSnapshot,
+} from '../../../api/services/serverHealthAlertsStore';
 import {
   PLAN_TIERS,
   formatInr,
@@ -50,9 +62,20 @@ export default function Header({
   onNavigate,
   onOpenSettings,
 }: HeaderProps) {
-  const { removeToken, admin } = useAuth();
+  const { removeToken, admin, account, permissions, permissionsLoaded } = useAuth();
+  const demoMode = isPublicDemo();
+  const isCustomer = Boolean(admin?.CustomerID || account?.CustomerID);
+  const isPlatformStaff = !demoMode && permissionsLoaded && !isCustomer;
+  const canViewServers = !demoMode && permissionsLoaded && permissions.includes('infrastructure.servers.view');
+  const canManageServers = !demoMode && permissionsLoaded && permissions.includes('infrastructure.servers.manage');
   const [time, setTime] = useState(new Date());
   const [usage, setUsage] = useState<BillingUsageResponse | null>(null);
+  const [healthSnapshot, setHealthSnapshot] = useState<ServiceHealthSnapshot>(() =>
+    serviceHealthService.getCached()
+  );
+  const [serverAlertsSnap, setServerAlertsSnap] = useState<ServerAlertsStoreSnapshot>(() =>
+    serverHealthAlertsStore.getCached()
+  );
   const [showPlanMenu, setShowPlanMenu] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -106,6 +129,46 @@ export default function Header({
 
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!isPlatformStaff) return;
+    const unsubscribe = serviceHealthService.subscribe(setHealthSnapshot);
+    serviceHealthService.fetchHealth(false);
+    const poll = window.setInterval(() => {
+      serviceHealthService.fetchHealth(true);
+    }, 30_000);
+    return () => {
+      unsubscribe();
+      window.clearInterval(poll);
+    };
+  }, [isPlatformStaff]);
+
+  useEffect(() => {
+    if (!canViewServers) return;
+    const unsubscribe = serverHealthAlertsStore.subscribe(setServerAlertsSnap);
+    serverHealthAlertsStore.fetch(false);
+    const poll = window.setInterval(() => {
+      serverHealthAlertsStore.fetch(true);
+    }, 60_000);
+    return () => {
+      unsubscribe();
+      window.clearInterval(poll);
+    };
+  }, [canViewServers]);
+
+  const unreadAlertsCount = canViewServers
+    ? serverAlertsSnap.data?.counts?.unacknowledged ?? 0
+    : 0;
+  const headerAlerts = canViewServers ? serverAlertsSnap.data?.alerts ?? [] : [];
+  const hasActiveServerWarning = headerAlerts.some(
+    (a) => !a.Acknowledged && a.AlertType === 'warning'
+  );
+
+  const statusUi = getStatusPresentation(healthSnapshot.report, {
+    error: healthSnapshot.error,
+    isDemo: demoMode,
+    isCustomer,
+  });
 
   useEffect(() => {
     let mounted = true;
@@ -250,16 +313,35 @@ export default function Header({
           <button
             type="button"
             className="at-header-quick-action at-header-notification"
-            title="Notifications"
-            aria-label="Notifications"
-            onClick={() => setShowNotifications((prev) => !prev)}
+            title={
+              unreadAlertsCount > 0
+                ? `${unreadAlertsCount} unread server health alert(s)`
+                : 'Notifications'
+            }
+            aria-label={
+              unreadAlertsCount > 0
+                ? `Notifications (${unreadAlertsCount} unread)`
+                : 'Notifications'
+            }
+            onClick={() => {
+              if (canViewServers && !showNotifications) {
+                serverHealthAlertsStore.fetch(true);
+              }
+              setShowNotifications((prev) => !prev);
+            }}
           >
             <Bell size={15} />
-            <span />
+            {unreadAlertsCount > 0 ? (
+              <span
+                className={hasActiveServerWarning ? '!bg-amber-400 animate-pulse' : '!bg-emerald-400'}
+              />
+            ) : (
+              <span className="!bg-neutral-600" />
+            )}
           </button>
 
           {showNotifications && (
-            <div className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[58px] sm:top-full sm:mt-2 w-auto sm:w-80 bg-[#111] border border-neutral-800 rounded-xl shadow-2xl p-4 z-50 animate-fade-in font-sans">
+            <div className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[58px] sm:top-full sm:mt-2 w-auto sm:w-96 bg-[#111] border border-neutral-800 rounded-xl shadow-2xl p-4 z-50 animate-fade-in font-sans">
               <div className="flex items-center justify-between pb-3 border-b border-neutral-800">
                 <div className="flex items-center gap-2">
                   <Bell size={14} className="text-accent" />
@@ -267,27 +349,139 @@ export default function Header({
                     Notifications
                   </span>
                 </div>
-                <span className="text-[10px] text-neutral-400 font-mono px-1.5 py-0.5 rounded bg-neutral-900 border border-neutral-800">
-                  0 Unread
-                </span>
-              </div>
-              <div className="py-6 flex flex-col items-center justify-center text-center">
-                <div className="w-8 h-8 rounded-full bg-neutral-900 border border-neutral-800 flex items-center justify-center text-neutral-500 mb-2">
-                  <CheckCircle size={15} className="text-emerald-500" />
+                <div className="flex items-center gap-2">
+                  {canManageServers && unreadAlertsCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => serverHealthAlertsStore.acknowledgeAll()}
+                      className="text-[10px] text-accent hover:underline font-mono cursor-pointer"
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                  <span
+                    className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                      unreadAlertsCount > 0
+                        ? hasActiveServerWarning
+                          ? 'text-amber-300 bg-amber-500/10 border-amber-500/30'
+                          : 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
+                        : 'text-neutral-400 bg-neutral-900 border-neutral-800'
+                    }`}
+                  >
+                    {unreadAlertsCount} Unread
+                  </span>
                 </div>
-                <span className="text-xs text-neutral-300 font-medium">
-                  All caught up
-                </span>
-                <span className="text-[11px] text-neutral-400 mt-0.5">
-                  Real-time alerts and sensor events will stream here
-                </span>
               </div>
+
+              {headerAlerts.length === 0 ? (
+                <div className="py-6 flex flex-col items-center justify-center text-center">
+                  <div className="w-8 h-8 rounded-full bg-neutral-900 border border-neutral-800 flex items-center justify-center text-neutral-500 mb-2">
+                    <CheckCircle size={15} className="text-emerald-500" />
+                  </div>
+                  <span className="text-xs text-neutral-300 font-medium">
+                    All caught up
+                  </span>
+                  <span className="text-[11px] text-neutral-400 mt-0.5">
+                    Server outage warnings and recovery notices appear here
+                  </span>
+                </div>
+              ) : (
+                <div className="py-2 max-h-72 overflow-y-auto custom-scrollbar divide-y divide-neutral-800/80">
+                  {headerAlerts.slice(0, 8).map((alert) => {
+                    const isWarning = alert.AlertType === 'warning';
+                    return (
+                      <div
+                        key={alert.AlertId}
+                        className={`py-2.5 flex items-start gap-2.5 ${
+                          alert.Acknowledged ? 'opacity-65' : ''
+                        }`}
+                      >
+                        <div
+                          className={`mt-0.5 p-1 rounded border shrink-0 ${
+                            isWarning
+                              ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                              : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                          }`}
+                        >
+                          {isWarning ? <AlertTriangle size={12} /> : <CheckCircle size={12} />}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowNotifications(false);
+                                onNavigate?.('infrastructure');
+                              }}
+                              className="text-xs font-semibold text-white hover:text-accent text-left truncate cursor-pointer"
+                            >
+                              {alert.Title}
+                            </button>
+                            <span className="text-[10px] font-mono text-neutral-500 shrink-0">
+                              {formatRelativeAge(alert.CreatedAt)}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-neutral-400 mt-0.5 leading-snug line-clamp-2">
+                            {alert.Message}
+                          </p>
+                          <div className="flex items-center justify-between gap-2 mt-1 text-[10px] font-mono">
+                            <span className="text-neutral-500">
+                              Conn: {alert.ConnectionStatus} · Logs: {alert.EventFreshnessStatus}
+                            </span>
+                            {canManageServers && !alert.Acknowledged && (
+                              <button
+                                type="button"
+                                onClick={() => serverHealthAlertsStore.acknowledgeOne(alert.AlertId)}
+                                className="inline-flex items-center gap-1 text-accent hover:underline cursor-pointer"
+                              >
+                                <Check size={10} /> Ack
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
               <div className="pt-2.5 border-t border-neutral-800/80 flex items-center justify-between text-[10px] text-neutral-400 font-mono">
                 <span>Telemetry Ingestion</span>
-                <span className="text-emerald-400 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />{' '}
-                  Active
-                </span>
+                {isPlatformStaff && onNavigate ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowNotifications(false);
+                      onNavigate('service_health');
+                    }}
+                    className={`flex items-center gap-1 hover:underline cursor-pointer ${
+                      statusUi.tone === 'down'
+                        ? 'text-rose-400'
+                        : statusUi.tone === 'degraded'
+                        ? 'text-amber-300'
+                        : statusUi.tone === 'neutral'
+                        ? 'text-neutral-400'
+                        : 'text-emerald-400'
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        statusUi.tone === 'down'
+                          ? 'bg-rose-500'
+                          : statusUi.tone === 'degraded'
+                          ? 'bg-amber-400 animate-pulse'
+                          : statusUi.tone === 'neutral'
+                          ? 'bg-neutral-500'
+                          : 'bg-emerald-500 animate-pulse'
+                      }`}
+                    />{' '}
+                    {statusUi.ingestionLabel}
+                  </button>
+                ) : (
+                  <span className="text-emerald-400 flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />{' '}
+                    {statusUi.ingestionLabel}
+                  </span>
+                )}
               </div>
             </div>
           )}
@@ -602,19 +796,44 @@ export default function Header({
 
         <div className="at-header-divider" />
 
-        <div className="at-header-session" aria-label="System status">
-          <span className="at-header-session-dot" />
-          <span className="at-header-session-copy">
-            <strong>Operational</strong>
-            <small>
-              {time.toLocaleTimeString('en-US', {
-                hour12: false,
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-            </small>
-          </span>
-        </div>
+        {isPlatformStaff && onNavigate ? (
+          <button
+            type="button"
+            onClick={() => onNavigate('service_health')}
+            className={`at-header-session at-header-session--button is-${statusUi.tone}`}
+            aria-label={`System status: ${statusUi.headerLabel}`}
+            title={
+              healthSnapshot.report?.summary ||
+              'Inspect platform service health, ingestion lag, and background workers'
+            }
+          >
+            <span className="at-header-session-dot" />
+            <span className="at-header-session-copy">
+              <strong>{statusUi.headerLabel}</strong>
+              <small>
+                {time.toLocaleTimeString('en-US', {
+                  hour12: false,
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </small>
+            </span>
+          </button>
+        ) : (
+          <div className={`at-header-session is-${statusUi.tone}`} aria-label="System status">
+            <span className="at-header-session-dot" />
+            <span className="at-header-session-copy">
+              <strong>{statusUi.headerLabel}</strong>
+              <small>
+                {time.toLocaleTimeString('en-US', {
+                  hour12: false,
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </small>
+            </span>
+          </div>
+        )}
 
         <div className="relative" ref={userMenuRef}>
           <button

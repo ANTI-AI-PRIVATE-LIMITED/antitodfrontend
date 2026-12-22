@@ -664,6 +664,7 @@ export default function SupportTicketsPage({ onNavigate }: SupportTicketsPagePro
                 >
                   <textarea
                     rows={3}
+                    maxLength={20000}
                     value={replyBody}
                     onChange={(e) => setReplyBody(e.target.value)}
                     placeholder="Write a reply to ANTITODE security support..."
@@ -802,6 +803,7 @@ export default function SupportTicketsPage({ onNavigate }: SupportTicketsPagePro
                 <textarea
                   required
                   rows={5}
+                  maxLength={20000}
                   value={newBody}
                   onChange={(e) => setNewBody(e.target.value)}
                   placeholder="Describe the issue, impacted servers/sensors, and steps already taken..."

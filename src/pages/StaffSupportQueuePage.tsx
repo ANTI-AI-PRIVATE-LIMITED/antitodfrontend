@@ -69,14 +69,20 @@ export default function StaffSupportQueuePage() {
   const [showResolve, setShowResolve] = useState(false);
   const [resolutionReply, setResolutionReply] = useState('');
 
+  // Reassign confirmation (claiming an already-claimed ticket away from its current owner)
+  const [showReassignConfirm, setShowReassignConfirm] = useState(false);
+
   useEffect(() => {
-    if (!showResolve) return;
+    if (!showResolve && !showReassignConfirm) return;
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape' && !submitting) setShowResolve(false);
+      if (ev.key === 'Escape' && !submitting) {
+        setShowResolve(false);
+        setShowReassignConfirm(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [showResolve, submitting]);
+  }, [showResolve, showReassignConfirm, submitting]);
 
   const flash = (msg: string) => {
     setNotice(msg);
@@ -133,6 +139,11 @@ export default function StaffSupportQueuePage() {
   }, [loadQueue]);
 
   useEffect(() => {
+    // Reset the composer to the safe default (public reply) on every ticket switch so an
+    // internal-note selection never silently carries over to the next ticket's composer.
+    setChannel('reply');
+    setComposerBody('');
+    setComposerFiles([]);
     if (selectedId) {
       void loadDetail(selectedId);
     } else {
@@ -469,7 +480,9 @@ export default function StaffSupportQueuePage() {
                       <button
                         type="button"
                         disabled={submitting}
-                        onClick={() => void handleClaim()}
+                        onClick={() =>
+                          activeTicket.assignee_id ? setShowReassignConfirm(true) : void handleClaim()
+                        }
                         className="at-btn at-btn-secondary at-btn-sm"
                       >
                         <UserCheck size={13} />
@@ -653,6 +666,7 @@ export default function StaffSupportQueuePage() {
 
                   <textarea
                     rows={3}
+                    maxLength={20000}
                     value={composerBody}
                     onChange={(e) => setComposerBody(e.target.value)}
                     placeholder={
@@ -803,6 +817,66 @@ export default function StaffSupportQueuePage() {
               >
                 <CheckCircle2 size={13} />
                 {submitting ? 'Resolving…' : 'Confirm Resolve'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reassign Confirmation Modal */}
+      {showReassignConfirm && activeTicket && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          onClick={() => !submitting && setShowReassignConfirm(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Reassign support ticket"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border border-[var(--at-border-strong)] bg-[var(--at-surface)] shadow-2xl p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-[var(--at-text)]">
+                Reassign {activeTicket.reference_code}
+              </h3>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setShowReassignConfirm(false)}
+                className="text-[var(--at-muted)]"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <p className="text-xs text-[var(--at-muted)] leading-5">
+              This ticket is currently owned by{' '}
+              <strong className="text-[var(--at-text-secondary)]">
+                {activeTicket.assignee_email || activeTicket.assignee_id}
+              </strong>
+              . Reassigning it to yourself takes over active triage and is recorded in the audit
+              trail.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setShowReassignConfirm(false)}
+                className="at-btn at-btn-secondary at-btn-sm"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => {
+                  setShowReassignConfirm(false);
+                  void handleClaim();
+                }}
+                className="at-btn at-btn-primary at-btn-sm"
+              >
+                <UserCheck size={13} />
+                {submitting ? 'Reassigning…' : 'Confirm Reassign'}
               </button>
             </div>
           </div>

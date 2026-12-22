@@ -158,14 +158,41 @@ function loadRazorpayScript(): Promise<void> {
   });
 }
 
+const USAGE_CACHE_TTL_MS = 10_000;
+let cachedUsage: { at: number; data: BillingUsage } | null = null;
+let inflightUsage: Promise<BillingUsage> | null = null;
+
+export function invalidateBillingUsageCache(): void {
+  cachedUsage = null;
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('plan-changed', invalidateBillingUsageCache);
+  window.addEventListener('auth-changed', invalidateBillingUsageCache);
+}
+
 export const billingService = {
   /**
    * Get current customer's plan, usage quotas, and expiration details.
    * Returns { platform: true } if called by platform staff.
    */
   getUsage: async (): Promise<BillingUsage> => {
-    const { data } = await api.get<BillingUsage>(API_ENDPOINTS.BILLING_USAGE);
-    return data;
+    if (cachedUsage && Date.now() - cachedUsage.at < USAGE_CACHE_TTL_MS) {
+      return cachedUsage.data;
+    }
+    if (inflightUsage) {
+      return inflightUsage;
+    }
+    inflightUsage = api
+      .get<BillingUsage>(API_ENDPOINTS.BILLING_USAGE)
+      .then(({ data }) => {
+        cachedUsage = { at: Date.now(), data };
+        return data;
+      })
+      .finally(() => {
+        inflightUsage = null;
+      });
+    return inflightUsage;
   },
 
   /**
@@ -201,6 +228,7 @@ export const billingService = {
       plan,
       totalCount,
     });
+    invalidateBillingUsageCache();
     return data;
   },
 
@@ -213,6 +241,7 @@ export const billingService = {
       plan,
       scheduleChangeAt,
     });
+    invalidateBillingUsageCache();
     return data;
   },
 
@@ -222,6 +251,7 @@ export const billingService = {
    */
   cancel: async (atPeriodEnd = true) => {
     const { data } = await api.post(API_ENDPOINTS.BILLING_CANCEL, { atPeriodEnd });
+    invalidateBillingUsageCache();
     return data;
   },
 

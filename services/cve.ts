@@ -1,21 +1,29 @@
 
 import { CveEntry } from '../types';
-import { toProxyUrl } from './proxy';
+import { toProxyUrl, getProxyHeaders } from './proxy';
 
 const NVD_API_URL = 'https://services.nvd.nist.gov/rest/json/cves/2.0';
 const CISA_KEV_GITHUB_MAIN = 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json';
+const CVE_CACHE_KEY = 'xyberah_cve_updates_cache_v1';
+const CVE_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+let inflightCveFetch: Promise<CveEntry[]> | null = null;
+let memoryCveCache: { timestamp: number; data: CveEntry[] } | null = null;
 
 // Proxy order: Backend proxy (Task 101 & 102) - direct fetch workarounds removed
 const PROXIES = [
     (url: string) => toProxyUrl(url),
 ];
 
-// Helper to fetch with proxy rotation
-const fetchJsonWithProxy = async (targetUrl: string): Promise<any> => {
+// Helper to fetch with proxy rotation and bounded timeout
+const fetchJsonWithProxy = async (targetUrl: string, timeoutMs = 10000): Promise<any> => {
     for (const proxyGen of PROXIES) {
         try {
             const proxyEndpoint = proxyGen(targetUrl);
-            const res = await fetch(proxyEndpoint);
+            const init: RequestInit = { headers: getProxyHeaders() };
+            if (typeof AbortSignal !== 'undefined' && typeof (AbortSignal as any).timeout === 'function') {
+                init.signal = (AbortSignal as any).timeout(timeoutMs);
+            }
+            const res = await fetch(proxyEndpoint, init);
 
             if (res.ok) {
                 const text = await res.text();
@@ -125,101 +133,161 @@ export const parseNvdCve = async (file: File): Promise<CveEntry[]> => {
     });
 };
 
-export const fetchCveUpdates = async (
-    lastUpdate?: Date,
-    options?: { throwOnAllFailed?: boolean }
-): Promise<CveEntry[]> => {
+const runCveUpdateFetch = async (lastUpdate?: Date): Promise<CveEntry[]> => {
     const cves: CveEntry[] = [];
     const seenIds = new Set<string>();
     let kevSucceeded = false;
     let nvdSucceeded = false;
 
-    // 1. Fetch CISA KEV
-    try {
-        const kevData = await fetchJsonWithProxy(CISA_KEV_GITHUB_MAIN);
-        if (kevData && kevData.vulnerabilities) {
-            kevSucceeded = true;
-            kevData.vulnerabilities.forEach((vuln: any) => {
-                if (lastUpdate && new Date(vuln.dateAdded) <= lastUpdate) {
-                    return;
-                }
+    const params = new URLSearchParams();
+    params.append('resultsPerPage', '500');
 
-                const entry = {
-                    id: vuln.cveID,
-                    sourceIdentifier: 'CISA',
-                    published: vuln.dateAdded,
-                    lastModified: vuln.dateAdded,
-                    status: 'Active',
-                    description: vuln.shortDescription,
-                    cvssScore: 0,
-                    severity: 'HIGH', // Implicit for KEV
-                    vectorString: '',
-                    weaknesses: [],
-                    references: [{ url: 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog', tags: ['CISA KEV'] }],
-                    configurations: [vuln.product],
-                    vendor: vuln.vendorProject,
-                    product: vuln.product,
-                    cweCategory: 'Unknown',
-                    hasExploit: true,
-                    isKev: true,
-                    tags: ['KEV', 'Exploited'],
-                    vector: {}
-                };
-
-                cves.push(entry);
-                seenIds.add(vuln.cveID);
-            });
-        }
-    } catch (e) {
-        console.warn("Failed to fetch CISA KEV", e);
+    if (lastUpdate) {
+        const start = lastUpdate.toISOString().replace(/\.\d{3}Z$/, '');
+        const end = new Date().toISOString().replace(/\.\d{3}Z$/, '');
+        params.append('lastModStartDate', start);
+        params.append('lastModEndDate', end);
+    } else {
+        // Hour-rounded bounds let the backend proxy cache serve repeated callers instead of missing on every second.
+        const HOUR = 60 * 60 * 1000;
+        const endDate = new Date(Math.floor(Date.now() / HOUR) * HOUR);
+        const startDate = new Date(endDate.getTime() - 120 * 24 * HOUR);
+        const start = startDate.toISOString().replace(/\.\d{3}Z$/, '');
+        const end = endDate.toISOString().replace(/\.\d{3}Z$/, '');
+        params.append('pubStartDate', start);
+        params.append('pubEndDate', end);
     }
 
-    // 2. Fetch NVD (Recent)
-    try {
-        const params = new URLSearchParams();
-        params.append('resultsPerPage', '500'); // Fetch a batch
+    // Fetch CISA KEV and NVD in parallel so NVD latency never delays CISA KEV processing.
+    const [kevResult, nvdResult] = await Promise.allSettled([
+        fetchJsonWithProxy(CISA_KEV_GITHUB_MAIN, 9000),
+        Promise.race([
+            fetchJsonWithProxy(`${NVD_API_URL}?${params.toString()}`, 10000),
+            new Promise<never>((_, reject) => setTimeout(() => reject(new Error('NVD timeout')), 10000)),
+        ]),
+    ]);
 
-        if (lastUpdate) {
-            // NVD API format for dates: YYYY-MM-DDTHH:mm:ss.SSS
-            const start = lastUpdate.toISOString().replace(/\.\d{3}Z$/, '');
-            const end = new Date().toISOString().replace(/\.\d{3}Z$/, '');
-            params.append('lastModStartDate', start);
-            params.append('lastModEndDate', end);
-        } else {
-            // Initial load: Fetch last 120 days to populate database with relevant recent data
-            const daysAgo = new Date();
-            daysAgo.setDate(daysAgo.getDate() - 120);
-            const start = daysAgo.toISOString().replace(/\.\d{3}Z$/, '');
-            const end = new Date().toISOString().replace(/\.\d{3}Z$/, '');
-            params.append('pubStartDate', start);
-            params.append('pubEndDate', end);
-        }
+    if (kevResult.status === 'fulfilled' && kevResult.value?.vulnerabilities) {
+        kevSucceeded = true;
+        kevResult.value.vulnerabilities.forEach((vuln: any) => {
+            if (lastUpdate && new Date(vuln.dateAdded) <= lastUpdate) {
+                return;
+            }
 
-        // NVD is slow and often 502s. Do not hold the whole CVE page hostage for it: give up after 12s and keep the CISA KEV data.
-        const nvdData = await Promise.race([
-            fetchJsonWithProxy(`${NVD_API_URL}?${params.toString()}`),
-            new Promise<never>((_, reject) => setTimeout(() => reject(new Error('NVD timeout')), 12000)),
-        ]);
+            const entry: CveEntry = {
+                id: vuln.cveID,
+                sourceIdentifier: 'CISA',
+                published: vuln.dateAdded,
+                lastModified: vuln.dateAdded,
+                status: 'Active',
+                description: vuln.shortDescription,
+                cvssScore: 0,
+                severity: 'HIGH', // Implicit for KEV
+                vectorString: '',
+                weaknesses: [],
+                references: [{ url: 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog', tags: ['CISA KEV'] }],
+                configurations: [vuln.product],
+                vendor: vuln.vendorProject,
+                product: vuln.product,
+                cweCategory: 'Unknown',
+                hasExploit: true,
+                isKev: true,
+                tags: ['KEV', 'Exploited'],
+                vector: {}
+            };
 
-        if (nvdData && nvdData.vulnerabilities) {
-            nvdSucceeded = true;
-            for (const item of nvdData.vulnerabilities) {
-                const entry = transformNvdCve(item);
-                if (!seenIds.has(entry.id)) {
-                    cves.push(entry);
-                    seenIds.add(entry.id);
-                }
+            cves.push(entry);
+            seenIds.add(vuln.cveID);
+        });
+    } else if (kevResult.status === 'rejected') {
+        console.warn("Failed to fetch CISA KEV", kevResult.reason);
+    }
+
+    if (nvdResult.status === 'fulfilled' && nvdResult.value?.vulnerabilities) {
+        nvdSucceeded = true;
+        for (const item of nvdResult.value.vulnerabilities) {
+            const entry = transformNvdCve(item);
+            if (!seenIds.has(entry.id)) {
+                cves.push(entry);
+                seenIds.add(entry.id);
             }
         }
-    } catch (e) {
-        console.warn("Failed to fetch NVD data", e);
+    } else if (nvdResult.status === 'rejected') {
+        console.warn("Failed to fetch NVD data", nvdResult.reason);
     }
 
-    if (options?.throwOnAllFailed && !kevSucceeded && !nvdSucceeded) {
+    if (!kevSucceeded && !nvdSucceeded) {
         throw new Error('Failed to load CVE intelligence feeds');
     }
 
+    if (!lastUpdate && cves.length > 0) {
+        const snapshot = { timestamp: Date.now(), data: cves };
+        memoryCveCache = snapshot;
+        try {
+            if (typeof localStorage !== 'undefined') {
+                // Trim storage payload if needed so localStorage quota is respected
+                localStorage.setItem(CVE_CACHE_KEY, JSON.stringify({
+                    timestamp: snapshot.timestamp,
+                    data: cves.slice(0, 600),
+                }));
+            }
+        } catch {
+            /* ignore localStorage quota or restricted storage */
+        }
+    }
+
     return cves;
+};
+
+export const fetchCveUpdates = async (
+    lastUpdate?: Date,
+    options?: { throwOnAllFailed?: boolean }
+): Promise<CveEntry[]> => {
+    if (!lastUpdate) {
+        if (memoryCveCache && Date.now() - memoryCveCache.timestamp < CVE_CACHE_TTL_MS && memoryCveCache.data.length > 0) {
+            return memoryCveCache.data;
+        }
+        try {
+            if (typeof localStorage !== 'undefined') {
+                const raw = localStorage.getItem(CVE_CACHE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Date.now() - parsed.timestamp < CVE_CACHE_TTL_MS && Array.isArray(parsed.data) && parsed.data.length > 0) {
+                        memoryCveCache = { timestamp: parsed.timestamp, data: parsed.data };
+                        return parsed.data;
+                    }
+                }
+            }
+        } catch {
+            /* ignore cache read error */
+        }
+
+        if (inflightCveFetch) {
+            try {
+                return await inflightCveFetch;
+            } catch (err) {
+                if (options?.throwOnAllFailed) throw err;
+                return [];
+            }
+        }
+
+        inflightCveFetch = runCveUpdateFetch();
+        try {
+            return await inflightCveFetch;
+        } catch (err) {
+            if (options?.throwOnAllFailed) throw err;
+            return [];
+        } finally {
+            inflightCveFetch = null;
+        }
+    }
+
+    try {
+        return await runCveUpdateFetch(lastUpdate);
+    } catch (err) {
+        if (options?.throwOnAllFailed) throw err;
+        return [];
+    }
 };
 
 

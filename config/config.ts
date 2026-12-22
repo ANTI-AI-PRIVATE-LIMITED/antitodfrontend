@@ -64,6 +64,20 @@ export const API_ENDPOINTS = {
     // Marketing / launch campaigns (public tracking beacon — no auth, mounted at root)
     TRACK_CAMPAIGN_EVENT: '/track/campaign-event',
 
+    // Support Tickets (#35 Customer + #48 Staff Queue)
+    TICKETS: '/AdminRoutes/tickets',
+    TICKET_DETAIL: '/AdminRoutes/tickets/:id',
+    TICKET_REPLY: '/AdminRoutes/tickets/:id/reply',
+    TICKET_REOPEN: '/AdminRoutes/tickets/:id/reopen',
+    TICKET_ATTACHMENT: '/AdminRoutes/tickets/:id/attachments/:attachmentId',
+    STAFF_TICKETS: '/AdminRoutes/staff/tickets',
+    STAFF_TICKET_DETAIL: '/AdminRoutes/staff/tickets/:id',
+    STAFF_TICKET_CLAIM: '/AdminRoutes/staff/tickets/:id/claim',
+    STAFF_TICKET_NOTE: '/AdminRoutes/staff/tickets/:id/note',
+    STAFF_TICKET_REPLY: '/AdminRoutes/staff/tickets/:id/reply',
+    STAFF_TICKET_RESOLVE: '/AdminRoutes/staff/tickets/:id/resolve',
+    STAFF_TICKET_ATTACHMENT: '/AdminRoutes/staff/tickets/:id/attachments/:attachmentId',
+
     // V1 HoneyPot endpoints (legacy)
     INGEST_LOGS_V1: '/HoneyPotRoutes/ingestHoneyPotLogs',
     GET_LOGS_V1: '/HoneyPotRoutes/getHoneyPotLogs',
@@ -108,6 +122,10 @@ export const API_ENDPOINTS = {
     // Server overview
     SERVERS_OVERVIEW: '/AdminRoutes/servers/overview',
     SERVER_OVERVIEW: '/AdminRoutes/servers/:serverId/overview',
+    SERVER_HEALTH_ALERTS: '/AdminRoutes/servers/health-alerts',
+    SERVER_HEALTH_ALERT_ACK: '/AdminRoutes/servers/health-alerts/:alertId/acknowledge',
+    SERVER_HEALTH_ALERTS_ACK_ALL: '/AdminRoutes/servers/health-alerts/acknowledge-all',
+    SERVER_MAINTENANCE: '/AdminRoutes/servers/:serverId/maintenance',
 
     // Agent management
     AGENTS_LIST: '/AdminRoutes/agents',
@@ -145,6 +163,7 @@ export const API_ENDPOINTS = {
     AGENT_METRICS: '/AdminRoutes/agents/:agentId/metrics',
     AGENT_DOCKER_INFO: '/AdminRoutes/agents/:agentId/docker-info',
     PORTAINER_HEALTH: '/AdminRoutes/portainer/health',
+    PLATFORM_SERVICE_HEALTH: '/AdminRoutes/platform/service-health',
 
     // ── Native ASM Scan Routes (/AsmScanRoutes/*) ──────────────────────────
     ASM_BOOTSTRAP: '/AsmScanRoutes/bootstrap',

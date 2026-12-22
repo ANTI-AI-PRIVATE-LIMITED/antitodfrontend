@@ -1579,7 +1579,12 @@ const THEME_PALETTES: Record<
 
         initialFeedRefreshStarted.current = true;
 
-        void handleRefreshAll();
+        // Yield briefly on initial mount so the active view's critical telemetry calls get connection priority.
+        const timer = window.setTimeout(() => {
+            void handleRefreshAll();
+        }, 450);
+
+        return () => window.clearTimeout(timer);
     }, [isStorageLoaded]);
 
     const handleClearData = async () => {

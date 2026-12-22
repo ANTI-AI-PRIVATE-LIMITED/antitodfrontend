@@ -17,6 +17,7 @@ import {
     Share2,
     Cpu,
     AlertTriangle,
+    LifeBuoy,
 } from 'lucide-react';
 
 const Rocket = ({ size, className }: { size: number; className?: string }) => (
@@ -52,7 +53,7 @@ const KeyShortcut = ({ keys, desc }: { keys: string[]; desc: string }) => (
     </div>
 );
 
-export const HelpView: React.FC = () => {
+export const HelpView: React.FC<{ onNavigate?: (viewId: string) => void }> = ({ onNavigate }) => {
     return (
         <div className="h-[calc(100vh-70px)] bg-cyber-grid flex flex-col">
             <div className="bg-[#111]/40 border-b border-[#222] p-4 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center gap-4 shrink-0">
@@ -68,13 +69,24 @@ export const HelpView: React.FC = () => {
                         <p className="text-xs sm:text-sm text-[#888] font-mono mt-1">ANTITODE Platform Operations Manual & Architecture Reference</p>
                     </div>
                 </div>
-                <button
-                    type="button"
-                    onClick={() => window.dispatchEvent(new Event('antitode-restart-tour'))}
-                    className="px-3 py-2 rounded-lg border border-accent/30 text-accent text-xs font-mono hover:bg-accent/10 transition-colors shrink-0 w-full sm:w-auto"
-                >
-                    Replay Guided Walkthrough
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
+                    {onNavigate && (
+                        <button
+                            type="button"
+                            onClick={() => onNavigate('support_tickets')}
+                            className="px-3 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-mono font-semibold transition-colors flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
+                        >
+                            <LifeBuoy size={14} /> Support Tickets
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => window.dispatchEvent(new Event('antitode-restart-tour'))}
+                        className="px-3 py-2 rounded-lg border border-accent/30 text-accent text-xs font-mono hover:bg-accent/10 transition-colors shrink-0 flex-1 sm:flex-initial"
+                    >
+                        Replay Guided Walkthrough
+                    </button>
+                </div>
             </div>
 
             <div className="flex-1 overflow-y-auto custom-scrollbar p-6 md:p-8">
@@ -219,13 +231,24 @@ export const HelpView: React.FC = () => {
                             </ul>
                         </HelpSection>
 
-                        <HelpSection title="Troubleshooting" icon={AlertTriangle}>
-                            <p>If telemetry or diagnostic views fail to populate:</p>
+                        <HelpSection title="Troubleshooting & Support" icon={AlertTriangle}>
+                            <p>If telemetry or diagnostic views fail to populate, or if you need assistance from ANTITODE Security Operations:</p>
                             <ul className="list-disc list-inside space-y-2 ml-2 mt-2">
                                 <li>Confirm active sensor shippers show a recent heartbeat in <strong>Infrastructure</strong> and match the registered source IP.</li>
                                 <li>Check <strong>Access Control</strong> permissions or <strong>Billing</strong> capacity limits if plan/RBAC notices (`402` / `403` / `429`) appear.</li>
                                 <li>Use <strong>Settings &gt; Sign out</strong> to clear tenant-scoped browser caches and reset your active session cleanly.</li>
                             </ul>
+                            {onNavigate && (
+                                <div className="pt-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => onNavigate('support_tickets')}
+                                        className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-accent/40 bg-accent/10 text-accent text-xs font-mono font-semibold hover:bg-accent/20 transition-colors"
+                                    >
+                                        <LifeBuoy size={14} /> Open Support Tickets
+                                    </button>
+                                </div>
+                            )}
                         </HelpSection>
                     </div>
 

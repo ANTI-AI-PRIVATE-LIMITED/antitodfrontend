@@ -60,6 +60,8 @@ import NewsPage from '../pages/NewsPage';
 import AttackMapPage from '../pages/AttackMapPage';
 import IocPage from '../pages/IocPage';
 import AnalysisPage from '../pages/AnalysisPage';
+import SupportTicketsPage from '../pages/SupportTicketsPage';
+import StaffSupportQueuePage from '../pages/StaffSupportQueuePage';
 import PlaceholderPage from '../pages/PlaceholderPage';
 
 /* -------------------------------------------------------------------------- */
@@ -364,8 +366,40 @@ export default function ViewRouter({
     case 'help':
       renderedView = (
         <LegacyWrapper>
-          <HelpView />
+          <HelpView onNavigate={onNavigate} />
         </LegacyWrapper>
+      );
+      break;
+
+    case 'support_tickets':
+      renderedView = <SupportTicketsPage onNavigate={onNavigate} />;
+      break;
+
+    case 'support_queue':
+      renderedView = !demoMode && !permissionsLoaded ? (
+        <div className="flex-1 min-h-0 flex items-center justify-center p-6 text-neutral-400">
+          <div className="flex items-center gap-3">
+            <div className="w-5 h-5 rounded-full border-2 border-accent border-t-transparent animate-spin" />
+            <span className="text-xs font-mono">Verifying permissions…</span>
+          </div>
+        </div>
+      ) : !isPlatformStaff ? (
+        <div className="flex-1 min-h-0 flex items-center justify-center p-6">
+          <div className="max-w-md w-full p-8 rounded-2xl border border-neutral-800 bg-[#0c0d10] text-center shadow-2xl">
+            <div className="w-12 h-12 mx-auto rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mb-4">
+              <Lock size={22} />
+            </div>
+            <h2 className="text-lg font-bold text-white mb-2">Access Restricted</h2>
+            <p className="text-xs text-neutral-400 mb-6">
+              Platform Support Queue is restricted to authenticated platform staff accounts.
+            </p>
+            <div className="p-3 rounded-lg bg-neutral-900 border border-neutral-800 text-[11px] text-neutral-400 font-mono">
+              Required: Platform staff login
+            </div>
+          </div>
+        </div>
+      ) : (
+        <StaffSupportQueuePage />
       );
       break;
 

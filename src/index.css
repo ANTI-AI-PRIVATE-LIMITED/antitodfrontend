@@ -18115,6 +18115,14 @@
   --theme-accent-glow: rgba(239, 68, 68, 0.35);
 }
 
+/* Derive readable text and surface colors from the active Appearance palette. */
+body {
+  --ui-accent-text: color-mix(in srgb, var(--theme-accent, #ef4444) 59%, white);
+  --ui-accent-wash: rgb(var(--theme-accent-rgb, 239 68 68) / 0.11);
+  --ui-accent-border: rgb(var(--theme-accent-rgb, 239 68 68) / 0.42);
+  --ui-on-accent: #050505;
+}
+
 body.theme-cyber {
   --theme-accent: #f72585;
   --theme-accent-rgb: 247 37 133;
@@ -18164,6 +18172,8 @@ body.theme-dark {
 }
 
 body.theme-light {
+  --ui-on-accent: white;
+  --button-hover-tint: black;
   --theme-accent: #2563eb;
   --theme-accent-rgb: 37 99 235;
   --theme-accent-hover: #1d4ed8;

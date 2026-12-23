@@ -1,10 +1,9 @@
-import { LegalLinks } from './LegalView';
+import { AuthLayout } from './AuthLayout';
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { authService } from "../../api/services";
 import { handleApiError } from "../../api/client";
 import {
-  ShieldCheck,
   Lock,
   Mail,
   AlertCircle,
@@ -13,7 +12,6 @@ import {
   EyeOff,
   KeyRound,
   RotateCcw,
-  Sparkles,
   X,
 } from "lucide-react";
 import { isPublicDemo, enterDemoMode } from "../../src/utils/demoMode";
@@ -248,43 +246,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
   };
 
   return (
-    <div className="fixed inset-0 overflow-y-auto overflow-x-hidden bg-[#0a0a0a] flex flex-col items-center py-6 sm:py-10 px-4 custom-scrollbar">
-      {/* Cyber grid background */}
-      <div className="cyber-grid-bg fixed inset-0 pointer-events-none"></div>
-
-      {/* Scanlines effect */}
-      <div className="scanlines pointer-events-none fixed inset-0 z-50 opacity-5 mix-blend-overlay"></div>
-
-      {/* Animated background elements */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-accent/5 rounded-full blur-3xl animate-pulse"></div>
-        <div
-          className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-neutral-500/5 rounded-full blur-3xl animate-pulse"
-          style={{ animationDelay: "1s" }}
-        ></div>
-      </div>
-
-      {/* Login container */}
-      <div className="relative z-10 w-full max-w-md my-auto py-2">
-        {/* Logo and branding */}
-        <div className="text-center mb-5 animate-fade-in">
-          <img
-            src="/logo-mark.png"
-            alt=""
-            width={64}
-            height={64}
-            className="mx-auto mb-2.5 h-16 w-16 object-contain drop-shadow-[0_0_18px_var(--theme-accent-glow)]"
-          />
-          <h1 className="text-3xl font-cyber font-bold text-white tracking-wider mb-1">
-            ANTITODE
-          </h1>
-          <p className="text-neutral-400 font-mono text-xs">
-            Cyber Threat &amp; Honeypot Operations
-          </p>
-        </div>
-
-        {/* Login card */}
-        <div className="bg-[#111]/60 backdrop-blur-md border border-neutral-800 rounded-2xl p-8 shadow-2xl animate-slide-in-up">
+    <AuthLayout>
           {isEmailUnverified ? (
             <div className="space-y-6 text-center animate-fade-in font-mono">
               <div className="w-16 h-16 mx-auto bg-amber-500/10 border border-amber-500/30 rounded-2xl flex items-center justify-center text-amber-400">
@@ -355,20 +317,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
             </div>
           ) : (
             <>
-              <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-2">
-                {step === "password" ? (
-                  <>
-                    <Lock className="w-6 h-6 text-accent" />
-                    Admin Login
-                  </>
-                ) : (
-                  <>
-                    <KeyRound className="w-6 h-6 text-accent" />
-                    Verify Identity
-                  </>
-                )}
-              </h2>
-
+              <h1>{step === "password" ? "Welcome back" : "Check your email"}</h1>
+              {step === "password" && <p className="intro">Sign in to your Antitode workspace.</p>}
           {error && (
             <div className="mb-6 p-4 bg-red-900/20 border border-red-500/50 rounded-lg space-y-2 animate-shake">
               <div className="flex items-start gap-3">
@@ -403,7 +353,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
                   htmlFor="email"
                   className="block text-sm font-bold text-neutral-300 uppercase tracking-wide"
                 >
-                  Email Address
+                  Email address
                 </label>
                 <div className="relative group">
                   <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-500 group-focus-within:text-accent transition-colors" />
@@ -415,7 +365,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
                     required
                     disabled={isLoading}
                     className="w-full bg-[#111]/50 border border-neutral-700 rounded-lg pl-12 pr-4 py-3 text-white font-mono text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                    placeholder="admin@example.com"
+                    placeholder="you@company.com"
                     autoComplete="email"
                   />
                 </div>
@@ -452,11 +402,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
                     required
                     disabled={isLoading}
                     className="w-full bg-[#111]/50 border border-neutral-700 rounded-lg pl-12 pr-12 py-3 text-white font-mono text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                    placeholder="••••••••"
+                    placeholder="Enter your password"
                     autoComplete="current-password"
                   />
                   <button
                     type="button"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                     onClick={() => setShowPassword(!showPassword)}
                     disabled={isLoading}
                     className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-white transition-colors disabled:opacity-50"
@@ -483,37 +434,19 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
                   </>
                 ) : (
                   <>
-                    <ShieldCheck className="w-5 h-5" />
-                    <span>Continue to MFA</span>
+
+                    <span>Continue →</span>
                   </>
                 )}
               </button>
 
-              {/* Public Demo Entrypoint (Task 62) */}
-              <div className="pt-2">
-                <div className="relative flex py-2 items-center">
-                  <div className="flex-grow border-t border-neutral-800"></div>
-                  <span className="flex-shrink mx-3 text-[10px] font-mono uppercase text-neutral-500 tracking-wider">
-                    Or explore without credentials
-                  </span>
-                  <div className="flex-grow border-t border-neutral-800"></div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => enterDemoMode()}
-                  disabled={isLoading}
-                  className="w-full mt-1 bg-gradient-to-r from-neutral-900 to-neutral-800 hover:from-neutral-800 hover:to-neutral-700 text-neutral-200 border border-neutral-700/80 hover:border-amber-500/50 font-bold py-2.5 px-4 rounded-lg transition-all duration-200 flex items-center justify-center gap-2 group shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <Sparkles className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
-                  <span className="text-xs font-mono">Launch Public Demo (Read Only)</span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 uppercase tracking-wider font-bold">
-                    No Honeypot Needed
-                  </span>
+              <div className="demo-wrap">
+                <div className="or">or</div>
+                <button type="button" onClick={() => enterDemoMode()} disabled={isLoading} className="demo">
+                  Explore read-only demo <span aria-hidden="true">↗</span>
                 </button>
-
-                <div className="pt-3 text-center border-t border-neutral-800/80 mt-2 font-mono text-xs text-neutral-400">
-                  Don't have an account?{' '}
+                <div className="switch">
+                  New to Antitode?{' '}
                   <button
                     type="button"
                     onClick={() => {
@@ -525,17 +458,17 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
                     }}
                     className="text-accent hover:opacity-80 font-bold hover:underline"
                   >
-                    Create an account →
+                    Create an account
                   </button>
                 </div>
-                <LegalLinks className="pt-2" />
+
               </div>
             </form>
           ) : (
             <form onSubmit={handleOtpSubmit} className="space-y-6">
               <div className="p-3 bg-neutral-900/60 border border-neutral-800 rounded-lg space-y-1">
                 <p className="text-xs text-neutral-400 font-mono">
-                  6-digit verification code dispatched to:
+                  Enter the six-digit code sent to:
                 </p>
                 <p className="text-sm text-accent font-mono font-bold truncate">
                   {email}
@@ -596,7 +529,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
                   </>
                 ) : (
                   <>
-                    <ShieldCheck className="w-5 h-5" />
+
                     <span>Verify &amp; Sign In</span>
                   </>
                 )}
@@ -618,24 +551,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
             </form>
           )}
 
-          {/* Additional info */}
-          <div className="mt-6 pt-6 border-t border-neutral-800">
-            <p className="text-center text-xs text-neutral-500 font-mono">
-              Secure admin access only • MFA via email OTP
-            </p>
-          </div>
         </>
       )}
-    </div>
-
-        {/* Footer */}
-        <div className="mt-8 text-center">
-          <p className="text-xs text-neutral-600 font-mono">
-            © 2026 ANTITODE Security Platform • v2.0
-          </p>
-        </div>
-      </div>
-
       {/* Forgot Password / Account Unlock Modal */}
       {showForgotModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in">
@@ -676,7 +593,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
                   type="email"
                   value={forgotEmail}
                   onChange={(e) => setForgotEmail(e.target.value)}
-                  placeholder="admin@example.com"
+                  placeholder="you@company.com"
                   disabled={isForgotLoading}
                   className="w-full bg-[#181818] border border-neutral-700 rounded-lg pl-10 pr-3 py-2 text-white text-sm focus:border-accent focus:outline-none"
                 />
@@ -710,6 +627,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
           </div>
         </div>
       )}
-    </div>
+    </AuthLayout>
   );
 };

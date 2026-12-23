@@ -449,6 +449,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
                 <button
                   key={t.id}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => onUpdateSettings({ ...settings, theme: t.id })}
                   className={`group relative rounded-xl border p-4 text-left transition-all duration-150 flex flex-col justify-between ${
                     isSelected
@@ -462,12 +463,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
                         className="w-3.5 h-3.5 rounded-full shadow-sm flex-shrink-0"
                         style={{ backgroundColor: t.color, boxShadow: `0 0 10px ${t.color}` }}
                       />
-                      <span className={`text-sm font-semibold ${isSelected ? 'text-white' : 'text-neutral-300'}`}>
+                      <span className={`text-sm font-semibold ${isSelected ? 'text-[var(--ui-accent-text)]' : 'text-neutral-300'}`}>
                         {t.label}
                       </span>
                     </div>
                     {isSelected && (
-                      <Check size={14} className="text-[var(--theme-accent)]" />
+                      <Check size={14} className="text-[var(--ui-accent-text)]" />
                     )}
                   </div>
                   <span className="text-[11px] text-neutral-500 group-hover:text-neutral-400">

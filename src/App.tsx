@@ -1647,9 +1647,8 @@ const THEME_PALETTES: Record<
     const [sidebarCollapsed, setSidebarCollapsed] =
         useState(
             () =>
-                localStorage.getItem(
-                    SIDEBAR_STORAGE_KEY,
-                ) !== 'false',
+                window.innerWidth <= 900 ||
+                (localStorage.getItem(SIDEBAR_STORAGE_KEY) ?? String(window.innerWidth < 1200)) !== 'false',
         );
 
     const [searchOpen, setSearchOpen] =

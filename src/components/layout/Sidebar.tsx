@@ -3,8 +3,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Command,
-  MoreHorizontal,
+  ListFilter,
   Search,
   Star,
   X,
@@ -61,6 +60,7 @@ function SidebarItem({ item, active, collapsed, favorite, onNavigate, onToggleFa
         className={`at-sidebar-item ${active ? 'is-active' : ''}`}
         onClick={() => onNavigate(item.id)}
         title={collapsed ? `${item.label}${preview ? ' (Preview)' : ''} • ${routeForView(item.id)}` : item.label}
+        aria-label={item.label}
         aria-current={active ? 'page' : undefined}
       >
         <span className="at-sidebar-item-icon"><Icon size={16} strokeWidth={active ? 2.1 : 1.8} /></span>
@@ -137,6 +137,7 @@ function SidebarGroup({
       <button
         type="button"
         className={`at-sidebar-group-title ${hasActive ? 'has-active' : ''}`}
+        aria-expanded={!groupCollapsed}
         onClick={() => onToggleGroup(group.title)}
       >
         <span>{group.title}</span>
@@ -337,7 +338,7 @@ export default function Sidebar({ activeView, collapsed, onToggle, onNavigate, o
   };
 
   const handleSidebarLeave = () => {
-    if (!autoPeek) return;
+    if (!autoPeek || document.activeElement === searchRef.current) return;
 
     hoverSuppressedUntil.current = 0;
 
@@ -350,7 +351,13 @@ export default function Sidebar({ activeView, collapsed, onToggle, onNavigate, o
   };
 
   return (
-    <aside
+    <aside aria-label="Workspace navigation"
+      onKeyDown={(event) => {
+        if (!autoPeek && event.key === 'Escape' && !menuSearch) {
+          onToggle();
+          document.querySelector<HTMLButtonElement>('.at-header-menu')?.focus();
+        }
+      }}
       className={`at-sidebar ${!visuallyExpanded ? 'is-collapsed' : ''} ${
         hoverPeek ? 'is-peeked' : ''
       } ${autoPeek && collapsed ? 'is-auto-peek' : ''}`}
@@ -364,8 +371,7 @@ export default function Sidebar({ activeView, collapsed, onToggle, onNavigate, o
             <img className="at-sidebar-brand-logo" src="/logo-mark.png" alt="" width={30} height={30} />
             {visuallyExpanded && (
               <span className="at-sidebar-brand-copy">
-                <strong>ANTITODE</strong>
-                <small>THREAT PROCESSOR</small>
+                <strong>Antitode</strong>
               </span>
             )}
           </button>
@@ -399,12 +405,16 @@ export default function Sidebar({ activeView, collapsed, onToggle, onNavigate, o
 
         {visuallyExpanded ? (
           <div className="at-sidebar-search-row">
-            <Search size={14} />
+            <ListFilter size={16} />
             <input
               ref={searchRef}
+              onBlur={(event) => {
+                if (!event.currentTarget.closest('aside')?.matches(':hover')) handleSidebarLeave();
+              }}
               value={menuSearch}
               onChange={(event) => setMenuSearch(event.target.value)}
-              placeholder="Search modules"
+              placeholder="Filter navigation"
+              onKeyDown={(event) => { if (event.key === "Escape") setMenuSearch(""); }}
               aria-label="Search modules"
             />
             {menuSearch ? (
@@ -412,7 +422,7 @@ export default function Sidebar({ activeView, collapsed, onToggle, onNavigate, o
                 <X size={13} />
               </button>
             ) : (
-              <kbd><Command size={10} /> K</kbd>
+              <kbd>/</kbd>
             )}
           </div>
         ) : (
@@ -444,12 +454,15 @@ export default function Sidebar({ activeView, collapsed, onToggle, onNavigate, o
           </section>
         )}
 
+        {menuSearch.trim() && !filteredGroups.length && visuallyExpanded && (
+          <p className="nav-empty" role="status">No matching modules</p>
+        )}
         {filteredGroups.map((group) => (
           <SidebarGroup
             key={group.title}
             group={group}
             collapsed={!visuallyExpanded}
-            groupCollapsed={collapsedGroups.includes(group.title)}
+            groupCollapsed={!menuSearch.trim() && collapsedGroups.includes(group.title)}
             activeView={activeView}
             favorites={favorites}
             onToggleGroup={toggleGroup}
@@ -483,7 +496,7 @@ export default function Sidebar({ activeView, collapsed, onToggle, onNavigate, o
               <div className="at-sidebar-status-head">
                 <span className="at-sidebar-status-dot" />
                 <span>{statusUi.sidebarTitle}</span>
-                <MoreHorizontal size={13} />
+                <ChevronRight size={15} />
               </div>
               <span>{statusUi.sidebarSubtitle}</span>
             </button>
@@ -492,7 +505,6 @@ export default function Sidebar({ activeView, collapsed, onToggle, onNavigate, o
               <div className="at-sidebar-status-head">
                 <span className="at-sidebar-status-dot" />
                 <span>{statusUi.sidebarTitle}</span>
-                <MoreHorizontal size={13} />
               </div>
               <span>{statusUi.sidebarSubtitle}</span>
             </div>

@@ -44,7 +44,7 @@ export default function PlanUsageBanner({
 }: PlanUsageBannerProps) {
   const [currentPlan, setCurrentPlan] = useState<PlanTier>(() => (isPublicDemo() ? 'pro' : getStoredPlan()));
   const [isBannerDismissed, setIsBannerDismissed] = useState(false);
-  const [mobileExpanded, setMobileExpanded] = useState(false);
+  const [usageExpanded, setUsageExpanded] = useState(false);
   // Server-side plan and server usage (the source of truth, same as the header). Falls back to local values.
   const [serverUsage, setServerUsage] = useState<{ used: number; limit: number } | null>(null);
 
@@ -179,43 +179,21 @@ export default function PlanUsageBanner({
         </div>
       )}
 
-      {/* ── Mobile Compact Quota Summary Bar ── */}
       <button
         type="button"
-        className="at-saas-panel at-plan-mobile-bar"
-        onClick={() => setMobileExpanded((prev) => !prev)}
-        aria-expanded={mobileExpanded}
+        className="usage-summary"
+        onClick={() => setUsageExpanded((prev) => !prev)}
+        aria-expanded={usageExpanded}
+        aria-controls="dashboard-usage"
       >
-        <div className="at-plan-mobile-bar-top">
-          <span className={`at-plan-tag at-plan-tag-${currentPlan}`}>
-            <CreditCard size={11} />
-            {plan.name}
-          </span>
-          <span className="at-plan-mobile-metrics">
-            <strong>{honeypotUsed}</strong>/{maxHoneypots >= 9999 ? '∞' : maxHoneypots} hosts
-            {' · '}
-            <strong>{eventsUsed.toLocaleString()}</strong>/{maxEvents >= 1000000 ? '∞' : maxEvents.toLocaleString()} events
-          </span>
-          <span className="at-plan-mobile-toggle">
-            {mobileExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-          </span>
-        </div>
-        <div className="at-plan-progress-track at-plan-mobile-track">
-          <div
-            className={`at-plan-progress-fill ${
-              honeypotRatio >= 90 || eventRatio >= 90
-                ? 'is-danger'
-                : honeypotRatio >= 70 || eventRatio >= 70
-                  ? 'is-warning'
-                  : 'is-normal'
-            }`}
-            style={{ width: `${Math.max(8, Math.max(honeypotRatio, eventRatio))}%` }}
-          />
-        </div>
+        <strong><CreditCard size={15} />{plan.name} usage</strong>
+        <span>{honeypotUsed.toLocaleString()} / {maxHoneypots >= 9999 ? '∞' : maxHoneypots} honeypots</span>
+        <span>{eventsUsed.toLocaleString()} / {maxEvents >= 1000000 ? '∞' : maxEvents.toLocaleString()} events</span>
+        {(eventsBlocked || isNearLimit) && <b>{eventsBlocked ? 'Ingestion blocked' : 'Approaching limit'}</b>}
+        {usageExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
       </button>
 
-      {/* ── Main Plan & Usage Quota Card ── */}
-      <div className={`at-saas-panel at-plan-quota-card ${mobileExpanded ? '' : 'at-plan-quota-card--collapsed'}`}>
+      <div id="dashboard-usage" hidden={!usageExpanded} className="at-saas-panel at-plan-quota-card">
         <div className="at-plan-quota-header">
           <div className="at-plan-quota-title-wrap">
             <div className="at-plan-badge-group">
@@ -358,6 +336,8 @@ export default function PlanUsageBanner({
           </div>
         </div>
 
+      </div>
+
         {meeting.visible && (
           <div className="at-onboarding-call-strip" role="region" aria-label="Onboarding call status">
             <div className="at-onboarding-call-left">
@@ -423,7 +403,6 @@ export default function PlanUsageBanner({
             </div>
           </div>
         )}
-      </div>
     </div>
   );
 }

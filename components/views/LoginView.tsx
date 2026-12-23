@@ -30,7 +30,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [timeLeft, setTimeLeft] = useState<number>(300);
+  const [timeLeft, setTimeLeft] = useState(0);
+  const [expiresAt, setExpiresAt] = useState(0);
+  const [resending, setResending] = useState(false);
+  const [resent, setResent] = useState(false);
+  const [cursor, setCursor] = useState(0);
+  const otpInput = React.useRef<HTMLInputElement>(null);
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotMessage, setForgotMessage] = useState<string | null>(null);
@@ -98,14 +103,29 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
     }
   }, [isAuthenticated]);
 
-  // Countdown timer when on OTP step
+  const startChallenge = (id: string, seconds = 300) => {
+    setAdminId(id);
+    setOtp("");
+    setCursor(0);
+    setTimeLeft(seconds);
+    setExpiresAt(Date.now() + seconds * 1000);
+    setStep("otp");
+  };
+
   useEffect(() => {
     if (step !== "otp") return;
-    const interval = setInterval(() => {
-      setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [step]);
+    const tick = () => setTimeLeft(Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000)));
+    const timer = window.setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [step, expiresAt]);
+
+  useEffect(() => {
+    if (step === "otp" && !isLoading && !resending) otpInput.current?.focus();
+  }, [step, isLoading, resending]);
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,9 +139,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
       });
 
       if ("mfaRequired" in response && response.mfaRequired) {
-        setAdminId(response.AdminID);
-        setTimeLeft(response.otpExpiresInSeconds ?? 300);
-        setStep("otp");
+        setResent(false);
+        startChallenge(response.AdminID, response.otpExpiresInSeconds);
       } else if ("token" in response && response.token) {
         saveToken(response.token, {
           expiresAt: response.expiresAt,
@@ -159,6 +178,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
 
   const handleOtpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading || resending || otp.length !== 6) return;
+    if (Date.now() >= expiresAt) {
+      setTimeLeft(0);
+      return;
+    }
+    setResent(false);
     if (!adminId) {
       setError("Session expired. Please log in again.");
       setStep("password");
@@ -219,23 +244,25 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
   };
 
   const handleResendOtp = async () => {
+    if (isLoading || resending) return;
     setError(null);
-    setIsLoading(true);
+    setResent(false);
+    setResending(true);
     try {
       const response = await authService.login({
         AdminEmail: email,
         AdminPassword: password,
       });
       if ("mfaRequired" in response && response.mfaRequired) {
-        setAdminId(response.AdminID);
-        setTimeLeft(response.otpExpiresInSeconds ?? 300);
-        setOtp("");
+        startChallenge(response.AdminID, response.otpExpiresInSeconds);
+        setResent(true);
+      } else {
+        setError("Couldn’t request another code. Go back and sign in again.");
       }
     } catch (err) {
-      const errorMessage = handleApiError(err);
-      setError(errorMessage);
+      setError(handleApiError(err));
     } finally {
-      setIsLoading(false);
+      setResending(false);
     }
   };
 
@@ -318,9 +345,11 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
           ) : (
             <>
               <h1>{step === "password" ? "Welcome back" : "Check your email"}</h1>
-              {step === "password" && <p className="intro">Sign in to your Antitode workspace.</p>}
+              {step === "password" ? <p className="intro">Sign in to your Antitode workspace.</p> : (
+                <p className="intro otp-intro">Enter the six-digit code we sent to <strong>{email}</strong></p>
+              )}
           {error && (
-            <div className="mb-6 p-4 bg-red-900/20 border border-red-500/50 rounded-lg space-y-2 animate-shake">
+            <div role="alert" className="mb-6 p-4 bg-red-900/20 border border-red-500/50 rounded-lg space-y-2 animate-shake">
               <div className="flex items-start gap-3">
                 <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
                 <div className="flex-1">
@@ -465,89 +494,69 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
               </div>
             </form>
           ) : (
-            <form onSubmit={handleOtpSubmit} className="space-y-6">
-              <div className="p-3 bg-neutral-900/60 border border-neutral-800 rounded-lg space-y-1">
-                <p className="text-xs text-neutral-400 font-mono">
-                  Enter the six-digit code sent to:
-                </p>
-                <p className="text-sm text-accent font-mono font-bold truncate">
-                  {email}
-                </p>
-                <div className="flex items-center justify-between text-xs text-neutral-500 font-mono pt-1">
-                  <span>Expires in: {formatTimer(timeLeft)}</span>
-                  <button
-                    type="button"
-                    onClick={handleResendOtp}
-                    disabled={isLoading}
-                    className="text-accent hover:opacity-80 flex items-center gap-1 disabled:opacity-50"
-                  >
-                    <RotateCcw className="w-3 h-3" /> Resend
-                  </button>
-                </div>
+            <form onSubmit={handleOtpSubmit} className="otp-form">
+              <div className="otp-heading">
+                <label htmlFor="otp">Verification code</label>
+                {timeLeft > 0 && <span role="timer">Expires in {formatTimer(timeLeft)}</span>}
               </div>
-
-              {/* OTP field */}
-              <div className="space-y-2">
-                <label
-                  htmlFor="otp"
-                  className="block text-sm font-bold text-neutral-300 uppercase tracking-wide"
-                >
-                  One-Time Passcode
-                </label>
-                <div className="relative group">
-                  <KeyRound className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-500 group-focus-within:text-accent transition-colors" />
-                  <input
-                    id="otp"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    pattern="[0-9]{6}"
-                    maxLength={6}
-                    value={otp}
-                    onChange={(e) =>
-                      setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
-                    }
-                    required
-                    autoFocus
-                    disabled={isLoading}
-                    className="w-full bg-[#111]/50 border border-neutral-700 rounded-lg pl-12 pr-4 py-3 text-white font-mono text-xl tracking-[0.4em] focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                    placeholder="000000"
-                  />
-                </div>
+              <div className="otp-cells">
+                <input
+                  ref={otpInput}
+                  id="otp"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  value={otp}
+                  onChange={(e) => {
+                    setOtp(e.target.value.replace(/\D/g, "").slice(0, 6));
+                    setError(null);
+                  }}
+                  onPaste={(e) => {
+                    const digits = e.clipboardData.getData("text").replace(/\D/g, "");
+                    if (digits.length !== 6) return;
+                    e.preventDefault();
+                    setOtp(digits);
+                    setError(null);
+                    setCursor(6);
+                    requestAnimationFrame(() => otpInput.current?.setSelectionRange(6, 6));
+                  }}
+                  onClick={(e) => {
+                    if (!e.detail) return;
+                    const input = e.currentTarget;
+                    const bounds = input.getBoundingClientRect();
+                    const index = Math.max(0, Math.min(otp.length, Math.floor(6 * (e.clientX - bounds.left) / bounds.width)));
+                    input.setSelectionRange(index, index + 1);
+                  }}
+                  onSelect={(e) => setCursor(e.currentTarget.selectionStart ?? 0)}
+                  aria-describedby="otp-status"
+                  required
+                  disabled={isLoading || resending || !timeLeft}
+                />
+                {Array.from({length: 6}, (_, i) => (
+                  <span key={i} aria-hidden="true" data-current={Math.min(cursor, 5) === i}>
+                    {otp[i] || ""}
+                  </span>
+                ))}
               </div>
-
-              {/* Submit button */}
-              <button
-                type="submit"
-                disabled={isLoading || otp.length !== 6 || timeLeft === 0}
-                className="w-full bg-accent hover:bg-accent/90 text-white font-bold py-3 px-6 rounded-lg transition-all duration-200 flex items-center justify-center gap-2 shadow-lg shadow-accent/20 hover:shadow-accent/30 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    <span>Verifying...</span>
-                  </>
-                ) : (
-                  <>
-
-                    <span>Verify &amp; Sign In</span>
-                  </>
-                )}
+              <div id="otp-status" role="status">
+                {!timeLeft ? "This code has expired. Request a new one." : resent ? "New code sent. Use the latest email." : ""}
+              </div>
+              <button type="submit" disabled={isLoading || resending || otp.length !== 6 || !timeLeft}>
+                {isLoading ? "Verifying…" : "Verify and sign in →"}
               </button>
-
-              <button
-                type="button"
-                disabled={isLoading}
-                onClick={() => {
+              <div className="otp-options">
+                <button type="button" disabled={isLoading || resending} onClick={() => {
                   setStep("password");
                   setOtp("");
                   setAdminId(null);
                   setError(null);
-                }}
-                className="w-full text-sm text-neutral-500 hover:text-accent font-mono transition-colors text-center block"
-              >
-                ← Back to password
-              </button>
+                }}>← Back to password</button>
+                <button type="button" onClick={handleResendOtp} disabled={isLoading || resending}>
+                  {resending ? "Sending…" : "Resend code"}
+                </button>
+              </div>
             </form>
           )}
 

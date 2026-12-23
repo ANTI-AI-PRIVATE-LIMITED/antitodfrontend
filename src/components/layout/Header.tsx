@@ -1,3 +1,4 @@
+import "./navigation.css";
 import { useEffect, useState, useRef } from 'react';
 import {
   AlertTriangle,
@@ -7,7 +8,6 @@ import {
   CheckCircle,
   ChevronDown,
   ChevronRight,
-  Command,
   CreditCard,
   Crown,
   ExternalLink,
@@ -110,6 +110,20 @@ export default function Header({
     }
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showUserMenu]);
+
+  useEffect(() => {
+    const menu = showUserMenu ? userMenuRef : showNotifications ? notificationsRef : showPlanMenu ? planMenuRef : null;
+    if (!menu) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setShowUserMenu(false);
+      setShowNotifications(false);
+      setShowPlanMenu(false);
+      menu.current?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.focus();
+    };
+    document.addEventListener('keydown', dismiss);
+    return () => document.removeEventListener('keydown', dismiss);
+  }, [showUserMenu, showNotifications, showPlanMenu]);
 
   const handleSignOut = () => {
     if (isPublicDemo()) {
@@ -264,6 +278,7 @@ export default function Header({
         <button
           type="button"
           className={`at-header-menu ${sidebarCollapsed ? "is-visible" : ""}`}
+          aria-expanded={!sidebarCollapsed}
           onClick={onToggleSidebar}
           aria-label={sidebarCollapsed ? 'Open sidebar' : 'Collapse sidebar'}
           title={sidebarCollapsed ? 'Open navigation' : 'Collapse navigation'}
@@ -290,9 +305,9 @@ export default function Header({
         aria-label="Open global search"
       >
         <Search size={15} />
-        <span>Search modules, indicators, CVEs, actors…</span>
+        <span>Search workspace</span>
         <span className="at-command-hint">
-          <Command size={10} /> K
+          {/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}
         </span>
       </button>
 
@@ -305,14 +320,15 @@ export default function Header({
           aria-label="Open help"
           onClick={() => onNavigate && onNavigate('help')}
         >
-          <HelpCircle size={15} />
+          <HelpCircle size={18} />
         </button>
 
         {/* Notifications Popover */}
-        <div className="relative" ref={notificationsRef}>
+        <div className="relative nav-alerts" ref={notificationsRef}>
           <button
             type="button"
             className="at-header-quick-action at-header-notification"
+            aria-expanded={showNotifications}
             title={
               unreadAlertsCount > 0
                 ? `${unreadAlertsCount} unread server health alert(s)`
@@ -330,14 +346,12 @@ export default function Header({
               setShowNotifications((prev) => !prev);
             }}
           >
-            <Bell size={15} />
+            <Bell size={18} />
             {unreadAlertsCount > 0 ? (
               <span
                 className={hasActiveServerWarning ? '!bg-amber-400 animate-pulse' : '!bg-emerald-400'}
               />
-            ) : (
-              <span className="!bg-neutral-600" />
-            )}
+            ) : null}
           </button>
 
           {showNotifications && (
@@ -487,34 +501,11 @@ export default function Header({
           )}
         </div>
 
-        {onOpenSettings && (
-          <button
-            type="button"
-            className="at-header-quick-action at-header-quick-action--secondary"
-            onClick={onOpenSettings}
-            aria-label="Open settings"
-            title="Settings"
-          >
-            <Settings size={15} />
-          </button>
-        )}
-
-        {/* Sign Out / Logout */}
-        <button
-          type="button"
-          className="at-header-quick-action at-header-quick-action--secondary hover:text-red-400"
-          onClick={handleSignOut}
-          aria-label="Sign out"
-          title="Sign out / Logout"
-        >
-          <LogOut size={15} />
-        </button>
-
         {/* Public Demo Badge (Task 62) */}
         {isPublicDemo() && (
           <div className="at-header-demo-pill flex items-center gap-1.5 h-7 px-2 sm:px-2.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-amber-950/60 text-amber-300 border border-amber-500/40 shadow-sm shrink-0">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse shrink-0" />
-            <span className="hidden sm:inline">Public Demo (Read Only)</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+            <span className="hidden sm:inline">Read-only demo</span>
             <span className="sm:hidden">Demo</span>
             <button
               type="button"
@@ -538,6 +529,7 @@ export default function Header({
               <>
                   <button
                   type="button"
+                  aria-expanded={showPlanMenu}
                   onClick={() => setShowPlanMenu((prev) => !prev)}
                   className={`flex items-center gap-1 sm:gap-1.5 h-7 sm:h-auto px-2 sm:px-2.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-wider border transition-all whitespace-nowrap ${
                     usage.plan.id === 'pro'
@@ -551,7 +543,7 @@ export default function Header({
                   ) : (
                     <Zap size={12} className="text-neutral-400 shrink-0" />
                   )}
-                  <span className="hidden sm:inline">{usage.plan.label}</span>
+                  <span className="hidden sm:inline">{isPublicDemo() ? "Usage" : usage.plan.label}</span>
                   <span className="sm:hidden">{usage.plan.label.replace(/\s*Demo$/i, '')}</span>
                   {typeof usage.usage?.servers?.used === 'number' &&
                     typeof usage.usage?.servers?.limit === 'number' && (
@@ -839,6 +831,7 @@ export default function Header({
           <button
             type="button"
             className="at-header-user hover:ring-2 hover:ring-accent/50 transition-all cursor-pointer"
+            aria-expanded={showUserMenu}
             aria-label="Account menu"
             title="Account profile & sign out"
             onClick={() => setShowUserMenu((prev) => !prev)}
@@ -859,9 +852,9 @@ export default function Header({
                     {admin?.DisplayName?.trim() || admin?.AdminEmail || 'Security Admin'}
                   </div>
                   <div className="text-[10px] text-neutral-400 flex items-center gap-1.5 pt-0.5">
-                    <span className="truncate">ID: {admin?.AdminID || 'ADM-01'}</span>
+                    <span className="truncate">{admin?.AdminID ? 'ID: ' + admin.AdminID : admin?.AdminEmail}</span>
                     <span className="px-1.5 py-0.2 rounded text-[9px] bg-neutral-800 text-neutral-300">
-                      {isPublicDemo() ? 'DEMO' : 'PRO'}
+                      {isPublicDemo() ? 'Demo' : usage?.platform ? 'Staff' : usage?.plan?.label ?? 'Account'}
                     </span>
                   </div>
                 </div>

@@ -1,3 +1,4 @@
+import './dashboard.css';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 
 import {
@@ -683,52 +684,38 @@ export default function DashboardPage({
     100,
   );
 
-  const highPct = Math.round(
-    (hostMetrics.high /
-      postureTotal) *
-    100,
-  );
-
-  const mediumPct = Math.round(
-    (hostMetrics.medium /
-      postureTotal) *
-    100,
-  );
-
-  const lowPct = totalHosts === 0
-    ? 0
-    : Math.max(
-        0,
-        100 -
-        criticalPct -
-        highPct -
-        mediumPct,
-      );
+  const [mutedSeries, setMutedSeries] = useState<string[]>([]);
+  const toggleSeries = (key: string) => {
+    setMutedSeries((current) => {
+      if (current.includes(key)) return current.filter((series) => series !== key);
+      return current.length === 3 ? [] : [...current, key];
+    });
+  };
 
   const severityCounts = [
     {
       key: 'critical',
       label: 'Critical',
       value: hostMetrics.critical,
-      colorClass: 'critical',
+      colorClass: 'critical', color: '#ff6764',
     },
     {
       key: 'high',
       label: 'High',
       value: hostMetrics.high,
-      colorClass: 'high',
+      colorClass: 'high', color: '#ff975c',
     },
     {
       key: 'medium',
       label: 'Medium',
       value: hostMetrics.medium,
-      colorClass: 'medium',
+      colorClass: 'medium', color: '#e2c06d',
     },
     {
       key: 'low',
       label: 'Low',
       value: hostMetrics.low,
-      colorClass: 'low',
+      colorClass: 'low', color: '#829ec1',
     },
   ];
 
@@ -763,9 +750,8 @@ export default function DashboardPage({
           { label: 'Operations' },
           { label: 'Dashboard' },
         ]}
-        title="Command Center"
-        description="A live operational view of threats, exposed infrastructure, telemetry and intelligence coverage."
-        timeRange="Last 24 Hours"
+        title="Threat overview"
+        timeRange="Last 24 hours"
         actions={
           <div className="at-dashboard-header-actions">
             <button
@@ -797,7 +783,7 @@ export default function DashboardPage({
               }
             >
               <Radio size={14} />
-              Open SOC Wall
+              SOC wall
             </button>
           </div>
         }
@@ -995,177 +981,364 @@ export default function DashboardPage({
           </section>
 
           {/* ---------------------------------------------------------------- */}
-          {/* Posture + operational pulse                                      */}
-          {/* ---------------------------------------------------------------- */}
-
-          <section className="at-dashboard-hero-grid">
-
-            <article className="at-saas-panel at-posture-card">
+          <section className="activity-grid">
+            <article className="at-saas-panel at-chart-panel">
               <div className="at-saas-panel-header at-panel-header-large">
                 <div>
-                  <span className="at-eyebrow">
-                    THREAT POSTURE
-                  </span>
-
-                  <h3>
-                    Current security posture
-                  </h3>
-
-                  <p>
-                    Risk distribution across the
-                    analyzed host population.
-                  </p>
+                  <h3>Events by hour</h3>
                 </div>
-
-                <button
-                  type="button"
-                  className="at-dashboard-text-action"
-                  onClick={() =>
-                    onNavigate('analysis')
-                  }
-                >
-                  Inspect hosts
-                  <ArrowUpRight size={13} />
-                </button>
+                <div className="series-toggle" role="group" aria-label="Visible severity levels">
+                  {severityCounts.map(item => (
+                    <button type="button" key={item.key} aria-pressed={!mutedSeries.includes(item.key)}
+                      onClick={() => toggleSeries(item.key)}>
+                      <i style={{background: item.color}} />{item.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              <div className="at-posture-body">
-                <div className="at-posture-main-number">
-                  <span className="at-posture-icon">
-                    <ShieldAlert size={18} />
-                  </span>
-
-                  <div>
-                    <strong>
-                      {hostsDataUnavailable
-                        ? '—'
-                        : numberFormatter.format(totalHighValue)}
-                    </strong>
-
-                    <span>
-                      high-priority hosts
-                    </span>
+              <div className="at-chart-wrap at-chart-wrap-large">
+                {timelineDataUnavailable ? (
+                  <div className="at-dashboard-chart-empty" style={{ minHeight: '260px' }}>
+                    <AlertTriangle size={28} className="text-red-400" />
+                    <strong>Unable to load threat timeline</strong>
+                    <span>The timeline API failed to respond. Retry to load hourly severity activity.</span>
+                    <button
+                      type="button"
+                      className="at-btn at-btn-secondary at-btn-sm mt-2"
+                      onClick={() => void refresh()}
+                    >
+                      Retry
+                    </button>
                   </div>
-                </div>
-
-                <div
-                  className="at-posture-segmented-bar"
-                  aria-label="Risk distribution"
-                >
-                  <span
-                    className="critical"
+                ) : totalEvents === 0 && !isPublicDemo() && (isLoading || inventoryStatus === 'loading') ? (
+                  <div role="status" className="flex min-h-[260px] items-end gap-3 px-6 py-5">
+                    <span className="sr-only">Loading honeypot activity</span>
+                    {[24, 42, 34, 65, 48, 76, 56, 84].map(height => (
+                      <span key={height} aria-hidden="true" className="flex-1 rounded-t bg-neutral-800 motion-safe:animate-pulse" style={{ height: height * 2 }} />
+                    ))}
+                  </div>
+                ) : totalEvents === 0 && !isPublicDemo() ? (
+                  <div
                     style={{
-                      width: `${criticalPct}%`,
+                      height: '100%',
+                      minHeight: '260px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      textAlign: 'center',
+                      padding: '32px 20px',
                     }}
-                  />
-
-                  <span
-                    className="high"
-                    style={{
-                      width: `${highPct}%`,
-                    }}
-                  />
-
-                  <span
-                    className="medium"
-                    style={{
-                      width: `${mediumPct}%`,
-                    }}
-                  />
-
-                  <span
-                    className="low"
-                    style={{
-                      width: `${lowPct}%`,
-                    }}
-                  />
-                </div>
-
-                <div className="at-posture-stats">
-                  {severityCounts.map(
-                    (item) => (
-                      <button
-                        key={item.key}
-                        type="button"
-                        className="at-posture-stat"
-                        onClick={() =>
-                          onNavigate(
-                            'analysis',
-                          )
-                        }
+                  >
+                    <ShieldAlert
+                      size={36}
+                      style={{
+                        color: 'var(--at-text-tertiary, #64748b)',
+                        marginBottom: '12px',
+                        opacity: 0.85,
+                      }}
+                    />
+                    <div
+                      style={{
+                        fontSize: '15px',
+                        fontWeight: 600,
+                        color: 'var(--at-text-primary, #f8fafc)',
+                        marginBottom: '6px',
+                      }}
+                    >
+                      {hasConnectedServers || deployedHoneypotCount > 0
+                        ? 'Waiting for incoming events'
+                        : inventoryStatus === 'unavailable' ? 'Honeypot activity unavailable' : 'No honeypot activity yet'}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: '13px',
+                        color: 'var(--at-text-secondary, #94a3b8)',
+                        maxWidth: '380px',
+                        marginBottom: '16px',
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      {hasConnectedServers || deployedHoneypotCount > 0
+                        ? 'Your honeypot node is connected and listening on network interfaces. Once adversary traffic or port scans hit your honeypot, hourly attack volume will graph here.'
+                        : inventoryStatus === 'unavailable' ? 'Reload this page to check the latest activity.' : 'Once your honeypots begin receiving traffic, hourly attack distribution and threat severity spikes will appear here.'}
+                    </div>
+                    {hasConnectedServers || deployedHoneypotCount > 0 ? (
+                      <div
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          padding: '6px 14px',
+                          borderRadius: '6px',
+                          border: '1px solid rgba(255, 255, 255, 0.1)',
+                          backgroundColor: 'rgba(255, 255, 255, 0.04)',
+                          fontSize: '12px',
+                          fontFamily: 'monospace',
+                          color: '#e2e8f0',
+                        }}
                       >
                         <span
-                          className={`at-severity-dot ${item.colorClass}`}
+                          style={{
+                            width: '8px',
+                            height: '8px',
+                            borderRadius: '50%',
+                            backgroundColor: '#34d399',
+                            boxShadow: '0 0 8px #34d399',
+                          }}
+                        />
+                        SENSOR ACTIVE &amp; LISTENING
+                      </div>
+                    ) : showHoneypotOnboarding && (
+                      <button
+                        type="button"
+                        className="at-btn at-btn-primary at-btn-sm"
+                        onClick={() => onNavigate('infrastructure')}
+                      >
+                        Connect Your First Honeypot
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <ResponsiveContainer
+                    width="100%"
+                    height="100%"
+                    minWidth={1}
+                    minHeight={220}
+                    initialDimension={{ width: 640, height: 276 }}
+                    debounce={50}
+                  >
+                  <AreaChart
+                    data={timeline}
+                    margin={{
+                      top: 12,
+                      right: 18,
+                      left: -24,
+                      bottom: 0,
+                    }}
+                  >
+                    <defs>
+                      <linearGradient
+                        id="atCriticalFill"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                      >
+                        <stop
+                          offset="0%"
+                          stopColor="#ff6764"
+                          stopOpacity={0.18}
                         />
 
-                        <span>
-                          {item.label}
-                        </span>
+                        <stop
+                          offset="100%"
+                          stopColor="#ff6764"
+                          stopOpacity={0}
+                        />
+                      </linearGradient>
 
-                        <strong>
-                          {hostsDataUnavailable
-                            ? '—'
-                            : numberFormatter.format(item.value)}
-                        </strong>
-                      </button>
-                    ),
-                  )}
-                </div>
-              </div>
+                      <linearGradient
+                        id="atHighFill"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                      >
+                        <stop
+                          offset="0%"
+                          stopColor="#ff975c"
+                          stopOpacity={0.14}
+                        />
 
-              <div className="at-posture-footer">
-                <div>
-                  <span>
-                    Observed countries
-                  </span>
-                  <strong>
-                    {hostsDataUnavailable
-                      ? '—'
-                      : numberFormatter.format(hostMetrics.countries)}
-                  </strong>
-                </div>
+                        <stop
+                          offset="100%"
+                          stopColor="#ff975c"
+                          stopOpacity={0}
+                        />
+                      </linearGradient>
 
-                <div>
-                  <span>
-                    Active events
-                  </span>
-                  <strong>
-                    {eventsDataUnavailable
-                      ? '—'
-                      : numberFormatter.format(totalEvents)}
-                  </strong>
-                </div>
+                      <linearGradient
+                        id="atMediumFill"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                      >
+                        <stop
+                          offset="0%"
+                          stopColor="#e2c06d"
+                          stopOpacity={0.12}
+                        />
 
-                <div>
-                  <span>
-                    Blocklist matches
-                  </span>
-                  <strong>
-                    {hostsDataUnavailable
-                      ? '—'
-                      : numberFormatter.format(hostMetrics.blacklisted)}
-                  </strong>
-                </div>
+                        <stop
+                          offset="100%"
+                          stopColor="#e2c06d"
+                          stopOpacity={0}
+                        />
+                      </linearGradient>
 
-                <div>
-                  <span>
-                    Data sources
-                  </span>
-                  <strong>
-                    {hostsDataUnavailable
-                      ? '—'
-                      : numberFormatter.format(distinctDataSources)}
-                  </strong>
-                </div>
+                      <linearGradient
+                        id="atLowFill"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                      >
+                        <stop
+                          offset="0%"
+                          stopColor="#829ec1"
+                          stopOpacity={0.1}
+                        />
+
+                        <stop
+                          offset="100%"
+                          stopColor="#829ec1"
+                          stopOpacity={0}
+                        />
+                      </linearGradient>
+                    </defs>
+
+                    <CartesianGrid
+                      stroke="rgba(255,255,255,0.045)"
+                      vertical={false}
+                    />
+
+                    <XAxis
+                      dataKey="hour"
+                      tick={{
+                        fill: '#a0a0ad',
+                        fontSize: 10,
+                      }}
+                      axisLine={false}
+                      tickLine={false}
+                      minTickGap={22}
+                    />
+
+                    <YAxis
+                      tick={{
+                        fill: '#a0a0ad',
+                        fontSize: 10,
+                      }}
+                      axisLine={false}
+                      tickLine={false}
+                      allowDecimals={false}
+                    />
+
+                    <Tooltip
+                      cursor={{
+                        stroke:
+                          'var(--ui-accent-border)',
+                      }}
+                      contentStyle={{
+                        background:
+                          '#111216',
+                        border:
+                          '1px solid var(--ui-accent-border)',
+                        borderRadius: 8,
+                        color: '#f4f4f5',
+                        fontSize: 11,
+                      }}
+                      labelStyle={{
+                        color: '#a1a1aa',
+                        marginBottom: 5,
+                      }}
+                    />
+
+                    <Area
+                      isAnimationActive={false}
+                      type="monotone"
+                      dataKey="low"
+                      hide={mutedSeries.includes('low')}
+                      name="Low"
+                      stroke="#829ec1"
+                      fill="url(#atLowFill)"
+                      strokeWidth={1.2}
+                    />
+
+                    <Area
+                      isAnimationActive={false}
+                      type="monotone"
+                      dataKey="medium"
+                      hide={mutedSeries.includes('medium')}
+                      name="Medium"
+                      stroke="#e2c06d"
+                      fill="url(#atMediumFill)"
+                      strokeWidth={1.3}
+                    />
+
+                    <Area
+                      isAnimationActive={false}
+                      type="monotone"
+                      dataKey="high"
+                      hide={mutedSeries.includes('high')}
+                      name="High"
+                      stroke="#ff975c"
+                      fill="url(#atHighFill)"
+                      strokeWidth={1.4}
+                    />
+
+                    <Area
+                      isAnimationActive={false}
+                      type="monotone"
+                      dataKey="critical"
+                      hide={mutedSeries.includes('critical')}
+                      name="Critical"
+                      stroke="#ff6764"
+                      fill="url(#atCriticalFill)"
+                      strokeWidth={1.6}
+                    />
+                  </AreaChart>
+                  </ResponsiveContainer>
+                )}
               </div>
             </article>
 
+            <article className="at-saas-panel host-risk">
+              <div className="at-saas-panel-header">
+                <h3>Host risk</h3>
+                <button type="button" className="at-dashboard-text-action" onClick={() => onNavigate('analysis')}>
+                  Inspect hosts <ArrowUpRight size={14} />
+                </button>
+              </div>
+              <div className="risk-body">
+                <div className="risk-ring">
+                  <svg viewBox="0 0 120 120" aria-hidden="true">
+                    <circle cx="60" cy="60" r="51" stroke="#303036" />
+                    {!hostsDataUnavailable && severityCounts.map((item, index) => {
+                      const share = 100 * item.value / postureTotal;
+                      const offset = severityCounts.slice(0, index).reduce((sum, row) => sum + row.value, 0);
+                      return item.value > 0 && (
+                        <circle key={item.key} cx="60" cy="60" r="51" pathLength="100"
+                          stroke={item.color} strokeDashoffset={-100 * offset / postureTotal}
+                          strokeDasharray={`${share === 100 ? 100 : share - Math.min(0.9, share / 4)} 100`} />
+                      );
+                    })}
+                  </svg>
+                  <strong>{hostsDataUnavailable ? '—' : numberFormatter.format(totalHighValue)}</strong>
+                  <span>High + critical</span>
+                </div>
+                <div className="risk-key">
+                  {severityCounts.map(item => (
+                    <button type="button" key={item.key} onClick={() => onNavigate('analysis')}>
+                      <i style={{background: item.color}} />{item.label}
+                      <strong>{hostsDataUnavailable ? '—' : numberFormatter.format(item.value)}</strong>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="risk-foot">
+                <span>Countries <b>{hostsDataUnavailable ? '—' : numberFormatter.format(hostMetrics.countries)}</b></span>
+                <span>Sources <b>{hostsDataUnavailable ? '—' : numberFormatter.format(distinctDataSources)}</b></span>
+              </div>
+            </article>
+          </section>
+
+          <section className="activity-grid">
             <article className="at-saas-panel at-ops-pulse-card">
               <div className="at-saas-panel-header at-panel-header-large">
                 <div>
-                  <span className="at-eyebrow">
-                    OPERATIONS PULSE
-                  </span>
 
                   <h3>
                     Workspace activity
@@ -1174,7 +1347,7 @@ export default function DashboardPage({
 
                 <span className="at-live-pill">
                   <i />
-                  Live
+                  {isPublicDemo() ? 'Demo' : 'Live'}
                 </span>
               </div>
 
@@ -1290,349 +1463,9 @@ export default function DashboardPage({
                 </button>
               </div>
             </article>
-          </section>
-
-          {/* ---------------------------------------------------------------- */}
-          {/* Main analytics                                                     */}
-          {/* ---------------------------------------------------------------- */}
-
-          <section className="at-dashboard-main-grid">
-
-            <article className="at-saas-panel at-chart-panel">
-              <div className="at-saas-panel-header at-panel-header-large">
-                <div>
-                  <span className="at-eyebrow">
-                    THREAT ACTIVITY
-                  </span>
-
-                  <h3>
-                    Telemetry volume by severity
-                  </h3>
-
-                  <p>
-                    Last 24 hours · bucketed by hour.
-                  </p>
-                </div>
-
-                <div className="at-chart-legend at-chart-legend-large">
-                  <span>
-                    <i className="critical" />
-                    Critical
-                  </span>
-
-                  <span>
-                    <i className="high" />
-                    High
-                  </span>
-
-                  <span>
-                    <i className="medium" />
-                    Medium
-                  </span>
-
-                  <span>
-                    <i className="low" />
-                    Low
-                  </span>
-                </div>
-              </div>
-
-              <div className="at-chart-wrap at-chart-wrap-large">
-                {timelineDataUnavailable ? (
-                  <div className="at-dashboard-chart-empty" style={{ minHeight: '260px' }}>
-                    <AlertTriangle size={28} className="text-red-400" />
-                    <strong>Unable to load threat timeline</strong>
-                    <span>The timeline API failed to respond. Retry to load hourly severity activity.</span>
-                    <button
-                      type="button"
-                      className="at-btn at-btn-secondary at-btn-sm mt-2"
-                      onClick={() => void refresh()}
-                    >
-                      Retry
-                    </button>
-                  </div>
-                ) : totalEvents === 0 && !isPublicDemo() && (isLoading || inventoryStatus === 'loading') ? (
-                  <div role="status" className="flex min-h-[260px] items-end gap-3 px-6 py-5">
-                    <span className="sr-only">Loading honeypot activity</span>
-                    {[24, 42, 34, 65, 48, 76, 56, 84].map(height => (
-                      <span key={height} aria-hidden="true" className="flex-1 rounded-t bg-neutral-800 motion-safe:animate-pulse" style={{ height: height * 2 }} />
-                    ))}
-                  </div>
-                ) : totalEvents === 0 && !isPublicDemo() ? (
-                  <div
-                    style={{
-                      height: '100%',
-                      minHeight: '260px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      textAlign: 'center',
-                      padding: '32px 20px',
-                    }}
-                  >
-                    <ShieldAlert
-                      size={36}
-                      style={{
-                        color: 'var(--at-text-tertiary, #64748b)',
-                        marginBottom: '12px',
-                        opacity: 0.85,
-                      }}
-                    />
-                    <div
-                      style={{
-                        fontSize: '15px',
-                        fontWeight: 600,
-                        color: 'var(--at-text-primary, #f8fafc)',
-                        marginBottom: '6px',
-                      }}
-                    >
-                      {hasConnectedServers || deployedHoneypotCount > 0
-                        ? 'Awaiting Inbound Adversary Traffic'
-                        : inventoryStatus === 'unavailable' ? 'Honeypot activity unavailable' : 'No Honeypot Activity Yet'}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: '13px',
-                        color: 'var(--at-text-secondary, #94a3b8)',
-                        maxWidth: '380px',
-                        marginBottom: '16px',
-                        lineHeight: 1.5,
-                      }}
-                    >
-                      {hasConnectedServers || deployedHoneypotCount > 0
-                        ? 'Your honeypot node is connected and listening on network interfaces. Once adversary traffic or port scans hit your honeypot, hourly attack volume will graph here.'
-                        : inventoryStatus === 'unavailable' ? 'Reload this page to check the latest activity.' : 'Once your honeypots begin receiving traffic, hourly attack distribution and threat severity spikes will appear here.'}
-                    </div>
-                    {hasConnectedServers || deployedHoneypotCount > 0 ? (
-                      <div
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          padding: '6px 14px',
-                          borderRadius: '6px',
-                          border: '1px solid rgba(255, 255, 255, 0.1)',
-                          backgroundColor: 'rgba(255, 255, 255, 0.04)',
-                          fontSize: '12px',
-                          fontFamily: 'monospace',
-                          color: '#e2e8f0',
-                        }}
-                      >
-                        <span
-                          style={{
-                            width: '8px',
-                            height: '8px',
-                            borderRadius: '50%',
-                            backgroundColor: '#34d399',
-                            boxShadow: '0 0 8px #34d399',
-                          }}
-                        />
-                        SENSOR ACTIVE &amp; LISTENING
-                      </div>
-                    ) : showHoneypotOnboarding && (
-                      <button
-                        type="button"
-                        className="at-btn at-btn-primary at-btn-sm"
-                        onClick={() => onNavigate('infrastructure')}
-                      >
-                        Connect Your First Honeypot
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <ResponsiveContainer
-                    width="100%"
-                    height="100%"
-                    minWidth={1}
-                    minHeight={220}
-                    initialDimension={{ width: 640, height: 276 }}
-                    debounce={50}
-                  >
-                  <AreaChart
-                    data={timeline}
-                    margin={{
-                      top: 12,
-                      right: 18,
-                      left: -24,
-                      bottom: 0,
-                    }}
-                  >
-                    <defs>
-                      <linearGradient
-                        id="atCriticalFill"
-                        x1="0"
-                        y1="0"
-                        x2="0"
-                        y2="1"
-                      >
-                        <stop
-                          offset="0%"
-                          stopColor="#ef4444"
-                          stopOpacity={0.18}
-                        />
-
-                        <stop
-                          offset="100%"
-                          stopColor="#ef4444"
-                          stopOpacity={0}
-                        />
-                      </linearGradient>
-
-                      <linearGradient
-                        id="atHighFill"
-                        x1="0"
-                        y1="0"
-                        x2="0"
-                        y2="1"
-                      >
-                        <stop
-                          offset="0%"
-                          stopColor="#f97316"
-                          stopOpacity={0.14}
-                        />
-
-                        <stop
-                          offset="100%"
-                          stopColor="#f97316"
-                          stopOpacity={0}
-                        />
-                      </linearGradient>
-
-                      <linearGradient
-                        id="atMediumFill"
-                        x1="0"
-                        y1="0"
-                        x2="0"
-                        y2="1"
-                      >
-                        <stop
-                          offset="0%"
-                          stopColor="#a97816"
-                          stopOpacity={0.12}
-                        />
-
-                        <stop
-                          offset="100%"
-                          stopColor="#a97816"
-                          stopOpacity={0}
-                        />
-                      </linearGradient>
-
-                      <linearGradient
-                        id="atLowFill"
-                        x1="0"
-                        y1="0"
-                        x2="0"
-                        y2="1"
-                      >
-                        <stop
-                          offset="0%"
-                          stopColor="#6e6e6e"
-                          stopOpacity={0.1}
-                        />
-
-                        <stop
-                          offset="100%"
-                          stopColor="#6e6e6e"
-                          stopOpacity={0}
-                        />
-                      </linearGradient>
-                    </defs>
-
-                    <CartesianGrid
-                      stroke="rgba(255,255,255,0.045)"
-                      vertical={false}
-                    />
-
-                    <XAxis
-                      dataKey="hour"
-                      tick={{
-                        fill: '#6f737c',
-                        fontSize: 10,
-                      }}
-                      axisLine={false}
-                      tickLine={false}
-                      interval={3}
-                    />
-
-                    <YAxis
-                      tick={{
-                        fill: '#5d626b',
-                        fontSize: 10,
-                      }}
-                      axisLine={false}
-                      tickLine={false}
-                      allowDecimals={false}
-                    />
-
-                    <Tooltip
-                      cursor={{
-                        stroke:
-                          'rgba(229,72,77,0.30)',
-                      }}
-                      contentStyle={{
-                        background:
-                          '#111216',
-                        border:
-                          '1px solid #2a2b30',
-                        borderRadius: 8,
-                        color: '#f4f4f5',
-                        fontSize: 11,
-                      }}
-                      labelStyle={{
-                        color: '#a1a1aa',
-                        marginBottom: 5,
-                      }}
-                    />
-
-                    <Area
-                      type="monotone"
-                      dataKey="low"
-                      name="Low"
-                      stroke="#6e6e6e"
-                      fill="url(#atLowFill)"
-                      strokeWidth={1.2}
-                    />
-
-                    <Area
-                      type="monotone"
-                      dataKey="medium"
-                      name="Medium"
-                      stroke="#a97816"
-                      fill="url(#atMediumFill)"
-                      strokeWidth={1.3}
-                    />
-
-                    <Area
-                      type="monotone"
-                      dataKey="high"
-                      name="High"
-                      stroke="#f97316"
-                      fill="url(#atHighFill)"
-                      strokeWidth={1.4}
-                    />
-
-                    <Area
-                      type="monotone"
-                      dataKey="critical"
-                      name="Critical"
-                      stroke="#ef4444"
-                      fill="url(#atCriticalFill)"
-                      strokeWidth={1.6}
-                    />
-                  </AreaChart>
-                  </ResponsiveContainer>
-                )}
-              </div>
-            </article>
-
             <article className="at-saas-panel at-feed-panel">
               <div className="at-saas-panel-header at-panel-header-large">
                 <div>
-                  <span className="at-eyebrow">
-                    LIVE TELEMETRY
-                  </span>
 
                   <h3>
                     Latest high-value events
@@ -1760,9 +1593,6 @@ export default function DashboardPage({
             <article className="at-saas-panel">
               <div className="at-saas-panel-header">
                 <div>
-                  <span className="at-eyebrow">
-                    PRIORITY REVIEW
-                  </span>
 
                   <h3>
                     Hosts requiring attention
@@ -1857,9 +1687,6 @@ export default function DashboardPage({
             <article className="at-saas-panel">
               <div className="at-saas-panel-header">
                 <div>
-                  <span className="at-eyebrow">
-                    ORIGIN INTELLIGENCE
-                  </span>
 
                   <h3>
                     Top attack origins
@@ -1964,9 +1791,6 @@ export default function DashboardPage({
           <section className="at-saas-panel at-dashboard-table-card">
             <div className="at-saas-panel-header at-panel-header-large">
               <div>
-                <span className="at-eyebrow">
-                  RECENT ACTIVITY
-                </span>
 
                 <h3>
                   Latest honeypot telemetry
@@ -2030,12 +1854,6 @@ export default function DashboardPage({
                         event,
                         index,
                       ) => {
-                        const score =
-                          event.threat_score ??
-                          event.threat
-                            ?.threat_score ??
-                          0;
-
                         const severity = eventSeverityFromEvent(event);
 
                         return (
@@ -2059,9 +1877,14 @@ export default function DashboardPage({
                             </td>
 
                             <td>
-                              <strong className="at-dashboard-code-strong">
+                              <button type="button" className="at-dashboard-code-strong"
+                                aria-label={`Open logs for source ${event.src_ip}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onNavigate('honeypot_logs');
+                                }}>
                                 {event.src_ip}
-                              </strong>
+                              </button>
                             </td>
 
                             <td>
@@ -2269,13 +2092,9 @@ export default function DashboardPage({
 
           <section className="at-dashboard-utility-row">
             <div className="at-dashboard-utility-copy">
-              <span className="at-eyebrow">
-                QUICK OPERATIONS
-              </span>
 
               <strong>
-                Move directly into an investigation
-                surface.
+                Investigation tools
               </strong>
             </div>
 

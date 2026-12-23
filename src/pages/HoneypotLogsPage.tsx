@@ -1,3 +1,4 @@
+import './honeypot.css';
 import {
   useEffect,
   useMemo,
@@ -278,6 +279,7 @@ export default function HoneypotLogsPage({
   const [honeypotFilter, setHoneypotFilter] =
     useState('ALL');
 
+  const [loadFailed, setLoadFailed] = useState(false);
   const latestFetchRef = useRef(0);
 
   useEffect(() => {
@@ -299,6 +301,7 @@ export default function HoneypotLogsPage({
       currentSeverity = sevFilter,
     ) => {
       const requestId = ++latestFetchRef.current;
+      setLoadFailed(false);
       setIsLoadingEvents(true);
       try {
         const resp = await dataProvider.getLogEventsPaged({
@@ -314,6 +317,7 @@ export default function HoneypotLogsPage({
       } catch (err) {
         if (requestId !== latestFetchRef.current) return;
         console.error('Failed to load honeypot logs:', err);
+        setLoadFailed(true);
         setEvents([]);
         setTotal(0);
       } finally {
@@ -343,25 +347,8 @@ export default function HoneypotLogsPage({
   const [isRefreshing, setIsRefreshing] =
     useState(false);
 
-  useEffect(() => {
-    if (events.length === 0) {
-      setSelectedEventId(null);
-      return;
-    }
-
-    const exists =
-      selectedEventId !== null &&
-      events.some(
-        (event) =>
-          event.event_id === selectedEventId,
-      );
-
-    if (!exists) {
-      setSelectedEventId(
-        events[0].event_id,
-      );
-    }
-  }, [events, selectedEventId]);
+  const tableWrap = useRef<HTMLDivElement>(null);
+  const inspector = useRef<HTMLDialogElement>(null);
 
   const selectedEvent = useMemo(
     () =>
@@ -372,6 +359,21 @@ export default function HoneypotLogsPage({
       ) ?? null,
     [events, selectedEventId],
   );
+
+  useEffect(() => {
+    const dialog = inspector.current;
+    if (selectedEvent && dialog) {
+      dialog.showModal();
+      return () => dialog.close();
+    }
+    if (selectedEventId !== null) setSelectedEventId(null);
+  }, [selectedEvent, selectedEventId]);
+
+  const filterSource = (ip: string) => {
+    setSelectedEventId(null);
+    setSearch(ip);
+    setOffset(0);
+  };
 
   const uniqueHoneypots = useMemo(() => {
     const fromEvents = events.map((event) => event.honeypot).filter(Boolean);
@@ -527,6 +529,7 @@ export default function HoneypotLogsPage({
     keyboardEvent: KeyboardEvent<HTMLTableRowElement>,
     eventId: string,
   ) => {
+    if (keyboardEvent.target !== keyboardEvent.currentTarget) return;
     if (
       keyboardEvent.key === 'Enter' ||
       keyboardEvent.key === ' '
@@ -542,6 +545,8 @@ export default function HoneypotLogsPage({
       Math.max(1, page),
     );
 
+    tableWrap.current?.scrollTo({ top: 0 });
+    tableWrap.current?.scrollIntoView({ block: 'start' });
     setPage(
       (nextPage - 1) * limit,
     );
@@ -561,12 +566,11 @@ export default function HoneypotLogsPage({
           { label: 'Honeypot Logs' },
         ]}
         title="Honeypot Logs"
-        description="Analyze incoming honeypot telemetry, pivot on source indicators, and inspect individual attack events."
         actions={
           <>
             <button
               type="button"
-              className="at-btn at-btn-secondary at-btn-sm"
+              className="at-btn at-btn-primary at-btn-sm"
               onClick={handleRefresh}
               disabled={
                 isRefreshing ||
@@ -624,7 +628,7 @@ export default function HoneypotLogsPage({
                     event.target.value,
                   )
                 }
-                placeholder="Search IPs, commands, event types, honeypots..."
+                placeholder="Search IP, command or event type"
                 aria-label="Search honeypot events"
                 spellCheck={false}
               />
@@ -643,9 +647,10 @@ export default function HoneypotLogsPage({
             </div>
 
             <label className="at-hp-filter">
-              <span>SEVERITY</span>
+              <span>Severity</span>
 
               <select
+                aria-label="Severity"
                 value={sevFilter}
                 onChange={(event) => {
                   setSevFilter(
@@ -676,9 +681,10 @@ export default function HoneypotLogsPage({
             </label>
 
             <label className="at-hp-filter">
-              <span>HONEYPOT</span>
+              <span>Honeypot</span>
 
               <select
+                aria-label="Honeypot"
                 value={honeypotFilter}
                 onChange={(event) => {
                   setHoneypotFilter(
@@ -725,138 +731,60 @@ export default function HoneypotLogsPage({
               Analytics strip
              =============================================================== */}
 
-          <section className="at-hp-summary">
-            <div className="at-hp-summary-card">
-              <div>
-                <span>VISIBLE EVENTS</span>
-                <Activity size={15} />
+          <section className="at-hp-summary" aria-label="Metrics for this page">
+            {[
+              { label: 'Visible events', count: stats.total, Icon: Activity },
+              { label: 'Critical', count: stats.critical, Icon: ShieldAlert },
+              { label: 'Source IPs', count: stats.uniqueSources, Icon: Globe2 },
+              { label: 'Countries', count: stats.uniqueCountries, Icon: Globe2 },
+              { label: 'Event types', count: stats.uniqueTypes, Icon: Command },
+            ].map(({ label, count, Icon }) => (
+              <div className={`at-hp-summary-card${label === 'Critical' ? ' danger' : ''}`} key={label}>
+                <div><span>{label}</span><Icon size={15} /></div>
+                <strong>{loadFailed || (isLoadingEvents && !events.length) ? '—' : count.toLocaleString()}</strong>
               </div>
-
-              <strong>
-                {stats.total.toLocaleString()}
-              </strong>
-
-              <small>
-                Current filtered result set
-              </small>
-            </div>
-
-            <div className="at-hp-summary-card danger">
-              <div>
-                <span>CRITICAL</span>
-                <ShieldAlert size={15} />
-              </div>
-
-              <strong>
-                {stats.critical.toLocaleString()}
-              </strong>
-
-              <small>
-                Immediate review priority
-              </small>
-            </div>
-
-            <div className="at-hp-summary-card">
-              <div>
-                <span>UNIQUE SOURCES</span>
-                <Globe2 size={15} />
-              </div>
-
-              <strong>
-                {stats.uniqueSources.toLocaleString()}
-              </strong>
-
-              <small>
-                Distinct source IPs
-              </small>
-            </div>
-
-            <div className="at-hp-summary-card">
-              <div>
-                <span>COUNTRIES</span>
-                <Globe2 size={15} />
-              </div>
-
-              <strong>
-                {stats.uniqueCountries.toLocaleString()}
-              </strong>
-
-              <small>
-                Enriched source origins
-              </small>
-            </div>
-
-            <div className="at-hp-summary-card">
-              <div>
-                <span>EVENT TYPES</span>
-                <Command size={15} />
-              </div>
-
-              <strong>
-                {stats.uniqueTypes.toLocaleString()}
-              </strong>
-
-              <small>
-                Distinct attack signatures
-              </small>
-            </div>
+            ))}
           </section>
 
           {/* ===============================================================
               Workspace
              =============================================================== */}
 
-          <section className={`at-hp-workspace ${!selectedEvent ? 'no-inspector' : ''}`}>
+          <section className="at-hp-workspace no-inspector">
 
             {/* Event stream */}
 
             <div className="at-hp-stream-panel">
               <div className="at-hp-stream-header">
-                <div>
-                  <span className="at-eyebrow">
-                    EVENT STREAM
-                  </span>
-
-                  <div className="at-hp-stream-title-row">
-                    <h2>
-                      Incoming honeypot activity
-                    </h2>
-
-                    <span
-                      className={`at-hp-live-state ${isLoadingEvents
-                          ? 'loading'
-                          : events.length > 0
-                            ? 'active'
-                            : 'idle'
-                        }`}
-                    >
-                      <i />
-
-                      {isLoadingEvents
-                        ? 'SYNCING'
-                        : events.length > 0
-                          ? 'LIVE'
-                          : 'STANDBY'}
+                <div className="hp-log-title">
+                  <h2>Event log</h2>
+                  {stats.total > 0 && (
+                    <span className="hp-mix" role="img"
+                      aria-label={`This page: ${stats.critical} critical, ${stats.high} high, ${stats.medium} medium, ${stats.low} low`}
+                      title={`This page: ${stats.critical} critical, ${stats.high} high, ${stats.medium} medium, ${stats.low} low`}>
+                      {(['critical', 'high', 'medium', 'low'] as const).map(level =>
+                        stats[level] > 0 && <i key={level} className={level} style={{ flexGrow: stats[level] }} />
+                      )}
                     </span>
-                  </div>
+                  )}
                 </div>
-
-                <span className="at-hp-record-count">
-                  {total.toLocaleString()} records
+                <span className="at-hp-record-count" role="status">
+                  {isLoadingEvents ? 'Updating…' : loadFailed ? 'Unavailable' :
+                    `${total.toLocaleString()} ${isPublicDemo() ? 'demo ' : ''}${total === 1 ? 'event' : 'events'}`}
                 </span>
               </div>
 
-              <div className="at-hp-table-wrap">
+              <div ref={tableWrap} className="at-hp-table-wrap">
                 <table className="at-hp-table">
                   <thead>
                     <tr>
-                      <th>TIME</th>
-                      <th>SOURCE</th>
-                      <th>EVENT</th>
-                      <th>HONEYPOT</th>
-                      <th>ORIGIN</th>
-                      <th>SCORE</th>
-                      <th>SEVERITY</th>
+                      <th scope="col">Time</th>
+                      <th scope="col">Source</th>
+                      <th scope="col">Event</th>
+                      <th scope="col">Honeypot</th>
+                      <th scope="col">Origin</th>
+                      <th scope="col">Score</th>
+                      <th scope="col">Severity</th>
                       <th />
                     </tr>
                   </thead>
@@ -884,6 +812,11 @@ export default function HoneypotLogsPage({
                           </span>
                         </td>
                       </tr>
+                    ) : loadFailed ? (
+                      <tr><td colSpan={8} className="at-hp-empty">
+                        <strong role="alert">Couldn’t load events</strong>
+                        <button type="button" onClick={handleRefresh}>Try again</button>
+                      </td></tr>
                     ) : filtered.length === 0 ? (
                       <tr>
                         <td
@@ -895,13 +828,13 @@ export default function HoneypotLogsPage({
                           <strong>
                             {hasFilters
                               ? 'No events match the current filters'
-                              : 'Sensor active — Awaiting inbound attack telemetry'}
+                              : 'No events yet'}
                           </strong>
 
                           <span>
                             {hasFilters
                               ? 'Try changing the search or severity filters.'
-                              : 'Your honeypot node is connected and listening. Incoming adversary traffic will stream here in real time.'}
+                              : 'Check your honeypot connection or refresh to look for new events.'}
                           </span>
 
                           {hasFilters && (
@@ -931,6 +864,7 @@ export default function HoneypotLogsPage({
                                 ? 'active'
                                 : ''
                             }
+                            aria-haspopup="dialog"
                             tabIndex={0}
                             aria-selected={active}
                             onClick={() =>
@@ -973,13 +907,12 @@ export default function HoneypotLogsPage({
                               <div className="at-hp-source-cell">
                                 <button
                                   type="button"
-                                  className="at-hp-source"
+                                  title="Filter by source IP"
+                                className="at-hp-source"
                                   onClick={(clickEvent) => {
                                     clickEvent.stopPropagation();
 
-                                    setSearch(
-                                      event.src_ip,
-                                    );
+                                    filterSource(event.src_ip);
                                   }}
                                 >
                                   {event.src_ip}
@@ -1070,7 +1003,7 @@ export default function HoneypotLogsPage({
                                 {
                                   SEVERITY_CONFIG[
                                     severity
-                                  ].short
+                                  ].label
                                 }
                               </span>
                             </td>
@@ -1151,14 +1084,18 @@ export default function HoneypotLogsPage({
             {/* Inspector */}
 
             {selectedEvent && (
-              <aside className="at-hp-inspector">
+              <dialog ref={inspector} className="at-hp-inspector" aria-labelledby="hp-detail-title"
+                onCancel={() => setSelectedEventId(null)}
+                onClick={(event) => {
+                  if (event.target === event.currentTarget && event.clientX < event.currentTarget.getBoundingClientRect().left) setSelectedEventId(null);
+                }}>
                   <div className="at-hp-inspector-header">
                     <div>
                       <span className="at-eyebrow">
                         EVENT DETAIL
                       </span>
 
-                      <h2>
+                      <h2 id="hp-detail-title">
                         {prettyEventType(
                           selectedEvent.event_type,
                         )}
@@ -1208,9 +1145,7 @@ export default function HoneypotLogsPage({
                         type="button"
                         className="at-hp-source-ip"
                         onClick={() =>
-                          setSearch(
-                            selectedEvent.src_ip,
-                          )
+                          filterSource(selectedEvent.src_ip)
                         }
                       >
                         {selectedEvent.src_ip}
@@ -1223,7 +1158,7 @@ export default function HoneypotLogsPage({
 
                         <strong>
                           {selectedEvent.threat_score ??
-                            0}
+                            '—'}
                         </strong>
                       </div>
                     </section>
@@ -1403,9 +1338,7 @@ export default function HoneypotLogsPage({
                       type="button"
                       className="at-hp-pivot"
                       onClick={() =>
-                        setSearch(
-                          selectedEvent.src_ip,
-                        )
+                        filterSource(selectedEvent.src_ip)
                       }
                     >
                       <Globe2 size={13} />
@@ -1416,7 +1349,7 @@ export default function HoneypotLogsPage({
                       <ChevronRight size={13} />
                     </button>
                   </div>
-              </aside>
+              </dialog>
             )}
           </section>
         </div>

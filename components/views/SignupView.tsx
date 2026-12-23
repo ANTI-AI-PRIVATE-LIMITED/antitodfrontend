@@ -1,7 +1,6 @@
-import { LegalLinks } from './LegalView';
+import { AuthLayout } from './AuthLayout';
 import React, { useState } from 'react';
 import {
-  ShieldCheck,
   Lock,
   Mail,
   Building,
@@ -9,8 +8,6 @@ import {
   Loader2,
   Eye,
   EyeOff,
-  CheckCircle2,
-  XCircle,
   RotateCcw,
 } from 'lucide-react';
 import { authService } from '../../api/services';
@@ -141,40 +138,7 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
   };
 
   return (
-    <div className="fixed inset-0 overflow-y-auto overflow-x-hidden bg-[#0a0a0a] flex flex-col items-center py-6 sm:py-10 px-4 custom-scrollbar">
-      {/* Cyber grid background */}
-      <div className="cyber-grid-bg fixed inset-0 pointer-events-none"></div>
-
-      {/* Scanlines overlay */}
-      <div className="scanlines pointer-events-none fixed inset-0 z-50 opacity-5 mix-blend-overlay"></div>
-
-      {/* Ambient lighting */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-accent/5 rounded-full blur-3xl animate-pulse"></div>
-        <div
-          className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-neutral-500/5 rounded-full blur-3xl animate-pulse"
-          style={{ animationDelay: '1s' }}
-        ></div>
-      </div>
-
-      <div className="relative z-10 w-full max-w-lg my-auto py-2">
-        {/* Brand header */}
-        <div className="text-center mb-5 animate-fade-in">
-          <img
-            src="/logo-mark.png"
-            alt=""
-            width={64}
-            height={64}
-            className="mx-auto mb-2.5 h-16 w-16 object-contain drop-shadow-[0_0_18px_var(--theme-accent-glow)]"
-          />
-          <h1 className="text-2xl sm:text-3xl font-cyber font-bold text-white tracking-wider mb-1">ANTITODE</h1>
-          <p className="text-neutral-400 font-mono text-xs">
-            Cyber Threat &amp; Honeypot Operations Platform
-          </p>
-        </div>
-
-        {/* Main signup card */}
-        <div className="bg-[#111]/90 backdrop-blur-md border border-neutral-800 rounded-2xl p-6 sm:p-8 shadow-2xl animate-slide-in-up">
+    <AuthLayout signup>
           {isSuccessUnverified ? (
             /* Confirm your email first screen state (Task 100) */
             <div className="space-y-6 text-center animate-fade-in font-mono">
@@ -242,16 +206,8 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
           ) : (
             /* Signup registration form */
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-neutral-800">
-                <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2 font-cyber tracking-wide">
-                  <ShieldCheck className="w-5 h-5 text-accent shrink-0" />
-                  <span>Create Platform Account</span>
-                </h2>
-                <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider bg-neutral-900/90 px-2 py-0.5 rounded border border-neutral-800">
-                  Self-Serve Setup
-                </span>
-              </div>
-
+              <div><h1>Create your account</h1>
+                <p className="intro">Set up your team’s Antitode workspace.</p></div>
               {error && (
                 <div
                   role="alert"
@@ -294,17 +250,17 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
 
               {/* Organization name */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider font-mono">
-                  Organization / Team Name
+                <label htmlFor="org" className="block text-xs font-bold text-neutral-300 uppercase tracking-wider font-mono">
+                  Organization
                 </label>
                 <div className="relative group">
                   <Building className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500 group-focus-within:text-accent transition-colors pointer-events-none" />
-                  <input
+                  <input id="org" autoComplete="organization"
                     type="text"
                     required
                     value={accountName}
                     onChange={(e) => setAccountName(e.target.value)}
-                    placeholder="e.g. Acme Corp Cyber SOC"
+                    placeholder="Company or team name"
                     disabled={isLoading}
                     className="w-full bg-neutral-950/80 border border-neutral-700/80 hover:border-neutral-600 focus:border-accent focus:ring-1 focus:ring-accent/30 rounded-lg pl-10 pr-4 py-2.5 text-white placeholder-neutral-500 font-mono text-xs focus:outline-none transition-all disabled:opacity-50"
                   />
@@ -313,12 +269,12 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
 
               {/* Admin Email */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider font-mono">
-                  Administrator Email
+                <label htmlFor="email" className="block text-xs font-bold text-neutral-300 uppercase tracking-wider font-mono">
+                  Admin email
                 </label>
                 <div className="relative group">
                   <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500 group-focus-within:text-accent transition-colors pointer-events-none" />
-                  <input
+                  <input id="email" autoComplete="email"
                     type="email"
                     required
                     value={email}
@@ -340,17 +296,17 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
 
               {/* Password with live rule verification */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider font-mono">
-                  Master Password
+                <label htmlFor="password" className="block text-xs font-bold text-neutral-300 uppercase tracking-wider font-mono">
+                  Password
                 </label>
                 <div className="relative group">
                   <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500 group-focus-within:text-accent transition-colors pointer-events-none" />
-                  <input
+                  <input id="password" autoComplete="new-password"
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••••••"
+                    placeholder="Create a password"
                     disabled={isLoading}
                     className="w-full bg-neutral-950/80 border border-neutral-700/80 hover:border-neutral-600 focus:border-accent focus:ring-1 focus:ring-accent/30 rounded-lg pl-10 pr-10 py-2.5 text-white placeholder-neutral-500 font-mono text-xs focus:outline-none transition-all disabled:opacity-50"
                   />
@@ -364,94 +320,22 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
                   </button>
                 </div>
 
-                {/* Password rule helper (Task 100) */}
-                <div className="p-2.5 bg-neutral-950/60 border border-neutral-800/80 rounded-lg space-y-1.5 text-[11px] font-mono">
-                  <div className="text-neutral-400 font-bold uppercase tracking-wider text-[10px] flex items-center justify-between">
-                    <span>Complexity requirements (12+ chars):</span>
-                    <span className={isPasswordValid ? 'text-emerald-400 font-semibold' : 'text-neutral-500'}>
-                      {Object.values(passwordCriteria).filter(Boolean).length}/5 met
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-1 text-[10px]">
-                    <span
-                      className={`flex items-center gap-1.5 transition-colors ${passwordCriteria.length ? 'text-emerald-400 font-medium' : 'text-neutral-500'
-                        }`}
-                    >
-                      {passwordCriteria.length ? <CheckCircle2 size={12} className="shrink-0 text-emerald-400" /> : <XCircle size={12} className="shrink-0" />}
-                      12+ Characters
-                    </span>
-                    <span
-                      className={`flex items-center gap-1.5 transition-colors ${passwordCriteria.hasUpper ? 'text-emerald-400 font-medium' : 'text-neutral-500'
-                        }`}
-                    >
-                      {passwordCriteria.hasUpper ? <CheckCircle2 size={12} className="shrink-0 text-emerald-400" /> : <XCircle size={12} className="shrink-0" />}
-                      Uppercase (A-Z)
-                    </span>
-                    <span
-                      className={`flex items-center gap-1.5 transition-colors ${passwordCriteria.hasLower ? 'text-emerald-400 font-medium' : 'text-neutral-500'
-                        }`}
-                    >
-                      {passwordCriteria.hasLower ? <CheckCircle2 size={12} className="shrink-0 text-emerald-400" /> : <XCircle size={12} className="shrink-0" />}
-                      Lowercase (a-z)
-                    </span>
-                    <span
-                      className={`flex items-center gap-1.5 transition-colors ${passwordCriteria.hasNumber ? 'text-emerald-400 font-medium' : 'text-neutral-500'
-                        }`}
-                    >
-                      {passwordCriteria.hasNumber ? <CheckCircle2 size={12} className="shrink-0 text-emerald-400" /> : <XCircle size={12} className="shrink-0" />}
-                      Number (0-9)
-                    </span>
-                    <span
-                      className={`col-span-2 flex items-center gap-1.5 transition-colors ${passwordCriteria.hasSymbol ? 'text-emerald-400 font-medium' : 'text-neutral-500'
-                        }`}
-                    >
-                      {passwordCriteria.hasSymbol ? <CheckCircle2 size={12} className="shrink-0 text-emerald-400" /> : <XCircle size={12} className="shrink-0" />}
-                      Special Symbol (!@#$%...)
-                    </span>
-                  </div>
-                </div>
+                <ul className="requirements" aria-live="polite">
+                  {([['length','12+ characters'],['hasUpper','Uppercase'],['hasLower','Lowercase'],['hasNumber','Number'],['hasSymbol','Symbol']] as const).map(([key,label]) =>
+                    <li key={key} data-met={passwordCriteria[key]}>{passwordCriteria[key] ? '✓' : '○'} {label}</li>)}
+                </ul>
               </div>
-
               {/* Initial subscription tier */}
               <div className="space-y-1.5 pt-0.5">
                 <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider font-mono">
-                  Select Plan
+                  Choose a plan
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setPlan('free')}
-                    aria-pressed={plan === 'free'}
-                    className={`p-3 rounded-lg border text-left transition-all font-mono cursor-pointer ${plan === 'free'
-                      ? 'border-accent/80 bg-accent/15 text-white shadow-[0_0_15px_var(--theme-accent-muted)] ring-1 ring-accent/40'
-                      : 'border-neutral-800 bg-neutral-900/40 text-neutral-400 hover:border-neutral-700 hover:text-neutral-300'
-                      }`}
-                  >
-                    <div className="text-xs font-bold text-white flex items-center justify-between gap-2">
-                      <span>Free</span>
-                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold">No card needed</span>
-                    </div>
-                    <div className="text-[10px] text-neutral-400 mt-1 leading-snug">
-                      {FREE_PLAN_DAYS} days • 1 honeypot • 1,000 events/month • CSV export
-                    </div>
+                <div className="tiers">
+                  <button type="button" onClick={() => setPlan('free')} aria-pressed={plan === 'free'}>
+                    <strong>Free</strong>No card needed<br/>1 honeypot · 1,000 events/month · CSV export
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setPlan('basic')}
-                    aria-pressed={plan === 'basic'}
-                    className={`p-3 rounded-lg border text-left transition-all font-mono cursor-pointer ${plan === 'basic'
-                      ? 'border-accent/80 bg-accent/15 text-white shadow-[0_0_15px_var(--theme-accent-muted)] ring-1 ring-accent/40'
-                      : 'border-neutral-800 bg-neutral-900/40 text-neutral-400 hover:border-neutral-700 hover:text-neutral-300'
-                      }`}
-                  >
-                    <div className="text-xs font-bold text-white flex items-center justify-between gap-2">
-                      <span>Basic trial</span>
-                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold">14 days</span>
-                    </div>
-                    <div className="text-[10px] text-neutral-400 mt-1 leading-snug">
-                      15 Honeypots • 1 seat • CSV export • then {formatInr(PLAN_TIERS.basic.priceMonthly)}/mo
-                    </div>
+                  <button type="button" onClick={() => setPlan('basic')} aria-pressed={plan === 'basic'}>
+                    <strong>Basic trial</strong>14 days, then {formatInr(PLAN_TIERS.basic.priceMonthly)}/mo<br/>15 honeypots · 1 seat · CSV export
                   </button>
                 </div>
                 {plan === 'free' && (
@@ -474,8 +358,8 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
                   </>
                 ) : (
                   <>
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>Create Account &amp; Continue</span>
+
+                    <span>Create account →</span>
                   </>
                 )}
               </button>
@@ -486,25 +370,22 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
                 and{' '}
                 <a href="/privacy" target="_blank" rel="noopener" className="underline hover:text-neutral-300">Privacy Policy</a>.
               </p>
-              <LegalLinks />
+
 
               {/* Already have an account link */}
-              <div className="pt-2 text-center border-t border-neutral-800/80 font-mono text-xs text-neutral-400">
+              <div className="switch">
                 Already have an account?{' '}
                 <button
                   type="button"
                   onClick={goToLogin}
                   className="text-accent hover:opacity-80 font-bold hover:underline cursor-pointer"
                 >
-                  Sign in here →
+                  Sign in
                 </button>
               </div>
             </form>
           )}
-        </div>
-      </div>
-    </div>
+    </AuthLayout>
   );
 };
-
 export default SignupView;

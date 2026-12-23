@@ -1,0 +1,62 @@
+.access{height:100dvh;overflow:auto;background:#101012;color:#f6f5f4;display:grid;grid-template-columns:50% 50%;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:dark}
+.access-panel{display:flex;flex-direction:column;padding:36px clamp(28px,5vw,90px) 24px;min-width:0;min-height:100dvh;height:max-content}
+.access-panel header{display:flex;align-items:center;gap:10px;font-size:23px;font-weight:650;letter-spacing:-1px}
+.access-body{width:100%;max-width:396px;margin:auto;padding:48px 0;overflow-wrap:anywhere}
+.register .access-body{max-width:450px;padding:26px 0}
+.access h1{font-family:inherit;font-weight:600;font-size:clamp(30px,3vw,40px);line-height:1.14;letter-spacing:-.047em}
+.access .intro{margin:10px 0 28px;color:#aaaab1;font-size:15px}
+.register .intro{margin-bottom:20px}
+.access .font-mono,.access .font-cyber{font-family:inherit}
+.access label,.access label.block{font-family:inherit;font-weight:500;font-size:14px;text-transform:none;letter-spacing:0;color:#efeff1}
+.access input:not(#otp){background:#19191c;border:1px solid #39393e;border-radius:9px;height:48px;font:inherit;font-size:16px;padding:0 44px 0 14px;box-shadow:none;width:100%}
+.access input::placeholder{color:#93939b;font-size:14px}
+.access input:not(#otp):focus{outline:2px solid #fa7069;outline-offset:2px}
+.access .relative:has(input:not(#otp))>svg,.access button[type=submit]>svg:not(.animate-spin){display:none}
+.access button{transition:background-color .15s,color .15s,border-color .15s;cursor:pointer}
+.access button:focus-visible,.access a:focus-visible{outline:2px solid #ff7970;outline-offset:3px}
+.access button:disabled{cursor:not-allowed}
+.access button[type=submit],.access .demo{width:100%;height:48px;border-radius:9px;font:600 15px/1.2 system-ui;box-shadow:none;background:#d8322e;color:white;opacity:1}
+.access button[type=submit]:enabled:hover{background:#e7423c}
+.access button[type=submit]:disabled{background:#ad312e;color:#fff0ed}
+.access .demo{background:transparent;border:1px solid #444449;font-weight:500}
+.access .demo:hover,.tiers button:hover{background:#242428}
+.access .demo span{margin-left:6px}
+.access .demo-wrap{margin-top:16px}
+.or{display:flex;align-items:center;gap:16px;color:#98989e;font-size:13px;margin-bottom:16px}
+.or:before,.or:after{content:"";height:1px;background:#303035;flex:1}
+.access .switch{text-align:center;color:#aaaab1;font-size:14px;margin-top:24px}
+.access .switch button,.access .switch button:hover{color:white;font-weight:550;margin-left:3px;text-decoration:underline;text-underline-offset:4px}
+.access .flex:has(>label) button{font-size:13px;color:#ff867e}
+.access .relative:has(input)>button{right:4px;width:40px;height:40px;display:grid;place-items:center;color:#adadb4}
+.access footer a{color:#99999f;font:12px system-ui;text-transform:none;letter-spacing:normal}
+.access footer>div{flex-wrap:wrap}
+.access .requirements{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:12px;color:#adadb4}
+.requirements li[data-met=true]{color:#6adbaa}
+.tiers{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tiers button{border:1px solid #414145;border-radius:10px;padding:13px;text-align:left;font-size:12px;line-height:1.55;color:#bdbdc3}
+.tiers strong{display:block;color:white;font-size:15px;margin-bottom:3px}
+.tiers strong:after{content:"";float:right;width:15px;height:15px;border:1px solid #777;border-radius:50%;margin-top:4px}
+.tiers button[aria-pressed=true]{border-color:#ec625b;background:#261919}
+.tiers button[aria-pressed=true] strong:after{border:4px solid #ff655d;background:white}
+.access .tiers+p,.register form>p{color:#aaaab1;font-size:12px}
+.signal{position:sticky;top:16px;height:calc(100dvh - 32px);margin:16px 16px 16px 0;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;background:radial-gradient(ellipse at 48% 54%,#321513,transparent 64%),#151416;border:1px solid #2b2729;border-radius:18px;padding:32px}
+.signal canvas{position:absolute;top:50%;left:50%;width:min(110%,92vh);transform:translate(-50%,-50%) rotate(-18deg)}
+.register canvas{transform:translate(-50%,-50%) rotate(14deg)}
+.signal div{position:relative;z-index:1;display:flex;justify-content:space-between;color:#bdb7b6;font:12px ui-monospace,monospace;gap:20px}
+.signal span{white-space:nowrap}
+@media(max-width:940px){
+.access{display:block}
+.signal{display:none}
+.access-panel{max-width:540px;margin:auto;padding:28px 24px}
+.access-body{max-width:none}
+.access h1{font-size:32px}
+}
+@media(max-width:480px){
+.access-panel{padding:24px 20px}
+.access-panel header{font-size:21px}
+.access-body{padding:36px 0}
+.access .tiers{grid-template-columns:1fr}
+.tiers button{padding:10px 13px}
+.access .intro{font-size:14px}
+.access .fixed{overflow:auto;align-items:safe center}
+}

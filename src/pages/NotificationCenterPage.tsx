@@ -46,43 +46,50 @@ const CATEGORY_TABS: Array<{ id: CategoryTab; label: string }> = [
 
 const PAGE_LIMIT = 25;
 
-function categoryMeta(cat: NotificationCategory): { label: string; icon: React.ReactNode; badgeClass: string } {
+function categoryMeta(cat: NotificationCategory): { label: string; icon: React.ReactNode; badgeClass: string; iconClass: string } {
+  const neutralPill = 'bg-white/[0.04] text-neutral-300 border-white/15';
   switch (cat) {
     case 'threat':
       return {
         label: 'Threat',
         icon: <ShieldAlert size={14} />,
-        badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
+        badgeClass: neutralPill,
+        iconClass: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
       };
     case 'health':
       return {
         label: 'Health',
         icon: <Activity size={14} />,
-        badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
+        badgeClass: neutralPill,
+        iconClass: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
       };
     case 'agent':
       return {
         label: 'Agent',
         icon: <Server size={14} />,
-        badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
+        badgeClass: neutralPill,
+        iconClass: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
       };
     case 'watchlist':
       return {
         label: 'Watchlist',
         icon: <Eye size={14} />,
-        badgeClass: 'bg-purple-500/15 text-purple-300 border-purple-500/35',
+        badgeClass: neutralPill,
+        iconClass: 'bg-purple-500/15 text-purple-300 border-purple-500/35',
       };
     case 'ticket':
       return {
         label: 'Support',
         icon: <LifeBuoy size={14} />,
-        badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
+        badgeClass: neutralPill,
+        iconClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
       };
     default:
       return {
         label: 'System',
         icon: <Sparkles size={14} />,
-        badgeClass: 'bg-neutral-500/15 text-neutral-300 border-neutral-500/35',
+        badgeClass: neutralPill,
+        iconClass: 'bg-neutral-500/15 text-neutral-300 border-neutral-500/35',
       };
   }
 }
@@ -177,6 +184,24 @@ export default function NotificationCenterPage({ onNavigate }: NotificationCente
     };
   }, [summary]);
 
+  const visibleUnreadCount =
+    categoryFilter === 'all' ? unreadCount : categoryCounts[categoryFilter] ?? 0;
+
+  const hasActiveFilters =
+    categoryFilter !== 'all' ||
+    severityFilter !== 'all' ||
+    unreadOnly ||
+    debouncedSearch.length > 0;
+
+  const clearAllFilters = () => {
+    setCategoryFilter('all');
+    setSeverityFilter('all');
+    setUnreadOnly(false);
+    setSearch('');
+    setDebouncedSearch('');
+    setOffset(0);
+  };
+
   const handleMarkRead = async (notificationId: string) => {
     setBusyId(notificationId);
     try {
@@ -222,7 +247,7 @@ export default function NotificationCenterPage({ onNavigate }: NotificationCente
               <RefreshCw size={13} className={snap.loading ? 'animate-spin' : ''} />
               Refresh
             </button>
-            {unreadCount > 0 && (
+            {visibleUnreadCount > 0 && (
               <button
                 type="button"
                 onClick={() => void handleMarkAll()}
@@ -289,7 +314,11 @@ export default function NotificationCenterPage({ onNavigate }: NotificationCente
                 {total}
               </div>
               <span className="text-[11px] text-[var(--at-muted)]">
-                {summary?.latestAt ? `Latest ${formatRelativeAge(summary.latestAt)}` : 'No active backlog'}
+                {items.length > 0
+                  ? `Latest ${formatRelativeAge(items[0].CreatedAt)}`
+                  : hasActiveFilters
+                  ? 'No matching events'
+                  : 'No active backlog'}
               </span>
             </div>
             <div className="w-10 h-10 rounded-lg border border-[var(--at-border)] bg-[var(--at-surface-2)] text-[var(--at-muted)] flex items-center justify-center">
@@ -300,7 +329,7 @@ export default function NotificationCenterPage({ onNavigate }: NotificationCente
 
         {/* Filters */}
         <div className="rounded-xl border border-[var(--at-border)] bg-[var(--at-surface)] p-3.5 space-y-3">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div role="tablist" aria-label="Notification categories" className="flex flex-wrap items-center gap-1.5">
             {CATEGORY_TABS.map((tab) => {
               const active = categoryFilter === tab.id;
               const badge = tab.id === 'all' ? unreadCount : categoryCounts[tab.id] ?? 0;
@@ -308,6 +337,8 @@ export default function NotificationCenterPage({ onNavigate }: NotificationCente
                 <button
                   key={tab.id}
                   type="button"
+                  role="tab"
+                  aria-selected={active}
                   onClick={() => {
                     setCategoryFilter(tab.id);
                     setOffset(0);
@@ -370,6 +401,7 @@ export default function NotificationCenterPage({ onNavigate }: NotificationCente
 
               <button
                 type="button"
+                aria-pressed={unreadOnly}
                 onClick={() => {
                   setUnreadOnly((v) => !v);
                   setOffset(0);
@@ -412,13 +444,26 @@ export default function NotificationCenterPage({ onNavigate }: NotificationCente
                 <CheckCircle2 size={20} />
               </div>
               <h3 className="text-sm font-semibold text-[var(--at-text)]">
-                {unreadOnly ? 'No unread notifications' : 'No matching notifications'}
+                {unreadOnly && categoryFilter === 'all'
+                  ? 'No unread notifications'
+                  : 'No matching notifications'}
               </h3>
               <p className="text-xs text-[var(--at-muted)] mt-1 max-w-md">
-                {unreadOnly
+                {categoryFilter !== 'all'
+                  ? `No ${unreadOnly ? 'unread ' : ''}${categoryFilter} events matched your filters.`
+                  : unreadOnly
                   ? 'Everything matching this view has already been read across your devices.'
                   : 'Threat spikes, server health transitions, agent connections, and ticket replies appear here as a durable event trail.'}
               </p>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className="mt-3 px-3 py-1.5 rounded-lg border border-[var(--at-border)] bg-white/5 hover:bg-white/10 text-xs text-[var(--at-text)] cursor-pointer"
+                >
+                  Clear filters
+                </button>
+              )}
             </div>
           ) : (
             <div className="divide-y divide-[var(--at-border)]">
@@ -441,7 +486,7 @@ export default function NotificationCenterPage({ onNavigate }: NotificationCente
                           item.read ? 'bg-neutral-600' : 'bg-accent'
                         }`}
                       />
-                      <div className={`p-2 rounded-lg border shrink-0 ${cat.badgeClass}`}>
+                      <div className={`p-2 rounded-lg border shrink-0 ${cat.iconClass}`}>
                         {cat.icon}
                       </div>
                       <div className="min-w-0 flex-1">
@@ -449,7 +494,7 @@ export default function NotificationCenterPage({ onNavigate }: NotificationCente
                           <button
                             type="button"
                             onClick={() => void handleOpenRecord(item)}
-                            className="text-sm font-semibold text-[var(--at-text)] hover:text-accent text-left cursor-pointer"
+                            className="text-sm font-semibold text-[var(--at-text)] hover:text-accent hover:underline text-left cursor-pointer"
                           >
                             {item.Title}
                           </button>
@@ -488,12 +533,12 @@ export default function NotificationCenterPage({ onNavigate }: NotificationCente
                       </div>
                     </div>
 
-                    <div className="flex sm:flex-col items-center sm:items-end justify-end gap-2 shrink-0 pl-8 sm:pl-0">
+                    <div className="flex sm:flex-col items-center sm:items-end justify-start sm:justify-end gap-2 shrink-0 pl-0 sm:pl-0 pt-1 sm:pt-0 w-full sm:w-auto">
                       {item.LinkPath && onNavigate && (
                         <button
                           type="button"
                           onClick={() => void handleOpenRecord(item)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-[var(--at-border)] text-xs text-[var(--at-text)] cursor-pointer whitespace-nowrap"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[36px] sm:min-h-0 rounded-lg bg-white/5 hover:bg-white/10 border border-[var(--at-border)] text-xs text-[var(--at-text)] cursor-pointer whitespace-nowrap"
                         >
                           <span>{item.LinkLabel || 'Inspect Record'}</span>
                           <ExternalLink size={11} />
@@ -504,7 +549,7 @@ export default function NotificationCenterPage({ onNavigate }: NotificationCente
                           type="button"
                           disabled={busy}
                           onClick={() => void handleMarkRead(item.NotificationId)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-mono text-accent hover:bg-accent/10 border border-accent/30 cursor-pointer whitespace-nowrap"
+                          className="inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-[36px] sm:min-h-0 rounded-lg text-[11px] font-mono text-accent hover:bg-accent/10 border border-accent/30 cursor-pointer whitespace-nowrap"
                         >
                           <Check size={12} />
                           {busy ? 'Saving...' : 'Mark read'}

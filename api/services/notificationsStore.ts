@@ -425,7 +425,11 @@ export const notificationsStore = {
     if (isPublicDemo()) {
       const readMap = readDemoReadMap();
       for (const item of DEMO_NOTIFICATIONS) {
-        if (!category || category === 'all' || item.Category === category) {
+        if (
+          (!category || category === 'all' || item.Category === category) &&
+          !item.read &&
+          !readMap[item.NotificationId]
+        ) {
           readMap[item.NotificationId] = readAt;
         }
       }

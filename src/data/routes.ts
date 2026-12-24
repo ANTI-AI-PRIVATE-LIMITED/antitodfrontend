@@ -34,6 +34,7 @@ const ROUTE_SLUGS: Record<string, string> = {
   help: 'system-guide',
   support_tickets: 'support-tickets',
   support_queue: 'support-queue',
+  notifications: 'notifications',
   access_control: 'access-control',
   billing: 'billing',
   accounts: 'accounts',

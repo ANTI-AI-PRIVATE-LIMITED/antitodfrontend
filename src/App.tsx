@@ -1655,18 +1655,26 @@ const THEME_PALETTES: Record<
         useState(false);
 
     const navigate = (viewId: string) => {
-        const next = canonicalViewId(viewId);
+        const [rawTarget, rawQuery] = viewId.split('?');
+        const nextQuery = rawQuery ? `?${rawQuery}` : '';
+        const next = canonicalViewId(
+            rawTarget.startsWith('/') ? viewForPath(rawTarget) : rawTarget,
+        );
 
         const currentPath =
             window.location.pathname;
+        const currentSearch =
+            window.location.search;
 
         const nextPath = routeForView(next);
+        const nextUrl = `${nextPath}${nextQuery}`;
 
         setSearchOpen(false);
 
         if (
             next === activeView &&
-            currentPath === nextPath
+            currentPath === nextPath &&
+            currentSearch === nextQuery
         ) {
             return;
         }
@@ -1676,8 +1684,9 @@ const THEME_PALETTES: Record<
         window.history.pushState(
             { view: next },
             '',
-            nextPath,
+            nextUrl,
         );
+        window.dispatchEvent(new Event('antitode:locationchange'));
 
         try {
             localStorage.setItem(
@@ -1738,7 +1747,7 @@ const THEME_PALETTES: Record<
             window.history.replaceState(
                 { view: activeView },
                 '',
-                desiredPath,
+                `${desiredPath}${window.location.search}`,
             );
         }
     }, [activeView]);

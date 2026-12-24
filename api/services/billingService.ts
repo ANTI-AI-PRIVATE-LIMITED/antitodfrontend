@@ -1,5 +1,6 @@
 import api from '../client';
 import { API_ENDPOINTS } from '../../config/config';
+import type { CustomerOnboardingProgress } from './onboardingService';
 
 export type BillingPlanId = 'free' | 'basic' | 'pro' | 'enterprise' | (string & {});
 
@@ -59,6 +60,7 @@ export interface BillingUsage {
   retentionDays?: number;
   exportFormats?: string[];
   warnings?: BillingWarning[];
+  onboardingProgress?: CustomerOnboardingProgress | null;
   onboardingCall?: BillingOnboardingCall;
   upgrade?: BillingUpgradeInfo;
   message?: string;

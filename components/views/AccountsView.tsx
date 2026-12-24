@@ -28,6 +28,8 @@ import {
   formatOnboardingCallTime,
   safeExternalHttpUrl,
 } from '../../src/utils/onboardingCall';
+import type { OnboardingStage } from '../../api/services/onboardingService';
+import { OnboardingFunnelPills } from '../../src/components/dashboard/OnboardingProgressCard';
 
 const PLAN_STYLES: Record<CustomerPlan, string> = {
   free: 'border-amber-500/35 text-amber-300 bg-amber-500/10',
@@ -85,6 +87,7 @@ export const AccountsView: React.FC = () => {
   const [query, setQuery] = useState('');
   const [planFilter, setPlanFilter] = useState<'all' | CustomerPlan>('all');
   const [onboardingFilter, setOnboardingFilter] = useState<OnboardingFilter>('all');
+  const [stageFilter, setStageFilter] = useState<'all' | OnboardingStage>('all');
 
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState('');
@@ -128,15 +131,17 @@ export const AccountsView: React.FC = () => {
       if (onboardingFilter === 'scheduled' && c.OnboardingCallStatus !== 'scheduled') return false;
       if (onboardingFilter === 'cancelled' && c.OnboardingCallStatus !== 'cancelled') return false;
       if (onboardingFilter === 'unbooked' && c.OnboardingCallStatus !== null) return false;
+      if (stageFilter !== 'all' && c.onboardingProgress?.stage !== stageFilter) return false;
       if (!q) return true;
       return (
         c.Name.toLowerCase().includes(q) ||
         c.CustomerID.toLowerCase().includes(q) ||
         c.Plan.toLowerCase().includes(q) ||
-        c.PlanStatus.toLowerCase().includes(q)
+        c.PlanStatus.toLowerCase().includes(q) ||
+        (c.onboardingProgress?.stageLabel ?? '').toLowerCase().includes(q)
       );
     });
-  }, [customers, query, planFilter, onboardingFilter]);
+  }, [customers, query, planFilter, onboardingFilter, stageFilter]);
 
   const counts = useMemo(() => {
     return {
@@ -146,6 +151,7 @@ export const AccountsView: React.FC = () => {
       ).length,
       free: customers.filter((c) => c.Plan === 'free').length,
       scheduledCalls: customers.filter((c) => c.OnboardingCallStatus === 'scheduled').length,
+      activated: customers.filter((c) => c.onboardingProgress?.stage === 'activated').length,
     };
   }, [customers]);
 
@@ -463,11 +469,12 @@ export const AccountsView: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 max-w-4xl">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 max-w-5xl">
           {[
             { label: 'Total Customers', value: counts.total },
             { label: 'Active / Trial', value: counts.activeOrTrial },
             { label: 'Free Plan', value: counts.free },
+            { label: 'Activated', value: counts.activated },
             { label: 'Calls Scheduled', value: counts.scheduledCalls },
           ].map((s) => (
             <div
@@ -523,10 +530,22 @@ export const AccountsView: React.FC = () => {
             value={onboardingFilter}
             onChange={(e) => setOnboardingFilter(e.target.value as OnboardingFilter)}
           >
-            <option value="all">All onboarding</option>
+            <option value="all">All call statuses</option>
             <option value="scheduled">Call scheduled</option>
             <option value="cancelled">Call cancelled</option>
             <option value="unbooked">Not booked</option>
+          </select>
+          <select
+            aria-label="Filter by activation milestone"
+            className={selectFilterClass}
+            value={stageFilter}
+            onChange={(e) => setStageFilter(e.target.value as 'all' | OnboardingStage)}
+          >
+            <option value="all">All activation stages</option>
+            <option value="pending_email_verification">Stopped: Email verification</option>
+            <option value="pending_server_connection">Stopped: Server connection</option>
+            <option value="pending_first_event">Stopped: First event</option>
+            <option value="activated">Activated (First event received)</option>
           </select>
         </div>
 
@@ -538,6 +557,7 @@ export const AccountsView: React.FC = () => {
                 <th className="px-4 py-3">Plan</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Usage</th>
+                <th className="px-4 py-3">Onboarding Progress</th>
                 <th className="px-4 py-3">Onboarding Call</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
@@ -545,7 +565,7 @@ export const AccountsView: React.FC = () => {
             <tbody>
               {loading && !customers.length ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-neutral-500">
+                  <td colSpan={7} className="px-4 py-12 text-center text-neutral-500">
                     <Loader2 className="inline animate-spin mr-2" size={16} />
                     Loading customers…
                   </td>
@@ -599,6 +619,9 @@ export const AccountsView: React.FC = () => {
                           {formatUsage(c.usage?.users?.used, c.usage?.users?.limit)}
                         </span>
                       </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <OnboardingFunnelPills progress={c.onboardingProgress} />
                     </td>
                     <td className="px-4 py-3 text-xs">
                       {c.OnboardingCallStatus === 'scheduled' ? (
@@ -655,7 +678,7 @@ export const AccountsView: React.FC = () => {
               })}
               {!loading && !filtered.length && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-neutral-500">
+                  <td colSpan={7} className="px-4 py-12 text-center text-neutral-500">
                     {customers.length
                       ? 'No customers match your filters'
                       : 'No customers yet — create one'}

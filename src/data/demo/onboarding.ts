@@ -1,0 +1,118 @@
+import type {
+  CustomerOnboardingProgress,
+  StaffOnboardingOverviewResponse,
+} from '../../../api/services/onboardingService';
+
+const agoIso = (mins: number) => new Date(Date.now() - mins * 60_000).toISOString();
+
+export const DEMO_CUSTOMER_ONBOARDING_PROGRESS: CustomerOnboardingProgress = {
+  customerId: 'demo-sandbox',
+  emailVerified: true,
+  emailVerifiedAt: agoIso(2880),
+  firstServerConnected: true,
+  firstServerConnectedAt: agoIso(1440),
+  firstServerId: 'demo-edge-sensor-01',
+  firstEventReceived: true,
+  firstEventReceivedAt: agoIso(420),
+  firstEventServerId: 'demo-edge-sensor-01',
+  completedSteps: 3,
+  totalSteps: 3,
+  percent: 100,
+  stage: 'activated',
+  stageLabel: 'Activated — first event ingested',
+  stoppedAt: null,
+  steps: [
+    {
+      key: 'email_verification',
+      label: 'Verify email address',
+      description: 'Confirm workspace admin email so account and telemetry alerts are active.',
+      completed: true,
+      completedAt: agoIso(2880),
+      serverId: null,
+    },
+    {
+      key: 'server_connection',
+      label: 'Connect first server',
+      description: 'Install an Edge Agent or log shipper and establish a live heartbeat.',
+      completed: true,
+      completedAt: agoIso(1440),
+      serverId: 'demo-edge-sensor-01',
+    },
+    {
+      key: 'first_event',
+      label: 'Receive first honeypot event',
+      description: 'Confirm live decoy traffic reaches ClickHouse and enters detection pipelines.',
+      completed: true,
+      completedAt: agoIso(420),
+      serverId: 'demo-edge-sensor-01',
+    },
+  ],
+};
+
+export const DEMO_STAFF_ONBOARDING_FUNNEL: StaffOnboardingOverviewResponse = {
+  counts: {
+    total: 4,
+    pending_email_verification: 1,
+    pending_server_connection: 1,
+    pending_first_event: 1,
+    activated: 1,
+  },
+  customers: [
+    {
+      ...DEMO_CUSTOMER_ONBOARDING_PROGRESS,
+      customerName: 'ANTITODE Demo Sandbox',
+      plan: 'pro',
+      planStatus: 'active',
+      createdAt: agoIso(2900),
+      primaryEmail: 'demo@antitode.io',
+    },
+    {
+      customerId: 'demo-cust-waiting-event',
+      customerName: 'FinShield Cloud',
+      plan: 'basic',
+      planStatus: 'trial',
+      createdAt: agoIso(600),
+      primaryEmail: 'secops@finshield.example',
+      emailVerified: true,
+      emailVerifiedAt: agoIso(590),
+      firstServerConnected: true,
+      firstServerConnectedAt: agoIso(180),
+      firstServerId: 'fin-edge-01',
+      firstEventReceived: false,
+      firstEventReceivedAt: null,
+      firstEventServerId: null,
+      completedSteps: 2,
+      totalSteps: 3,
+      percent: 67,
+      stage: 'pending_first_event',
+      stageLabel: 'Server connected — waiting for first ingested event',
+      stoppedAt: 'first_event',
+      steps: [
+        {
+          key: 'email_verification',
+          label: 'Verify email address',
+          description: '',
+          completed: true,
+          completedAt: agoIso(590),
+          serverId: null,
+        },
+        {
+          key: 'server_connection',
+          label: 'Connect first server',
+          description: '',
+          completed: true,
+          completedAt: agoIso(180),
+          serverId: 'fin-edge-01',
+        },
+        {
+          key: 'first_event',
+          label: 'Receive first honeypot event',
+          description: '',
+          completed: false,
+          completedAt: null,
+          serverId: null,
+        },
+      ],
+    },
+  ],
+};

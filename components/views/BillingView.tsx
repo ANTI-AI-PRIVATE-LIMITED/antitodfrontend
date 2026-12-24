@@ -36,6 +36,7 @@ import {
 import { PLAN_TIERS, FREE_PLAN_DAYS, formatInr, planPriceInr } from '../../src/data/planTiering';
 import { salesMailto } from '../../src/data/salesContact';
 import { normalizeOnboardingCall } from '../../src/utils/onboardingCall';
+import OnboardingProgressCard from '../../src/components/dashboard/OnboardingProgressCard';
 
 export interface BillingViewProps {
   onNavigate?: (viewId: string) => void;
@@ -426,6 +427,14 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigate }) => {
           </div>
         </div>
       </section>
+
+      {!usage?.platform && (
+        <OnboardingProgressCard
+          compact
+          onNavigate={onNavigate}
+          preloadedProgress={usage?.onboardingProgress ?? undefined}
+        />
+      )}
 
       {(() => {
         const meeting = normalizeOnboardingCall(usage?.onboardingCall);

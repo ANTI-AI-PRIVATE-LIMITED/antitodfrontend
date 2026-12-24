@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
@@ -18,6 +19,12 @@ import {
   X,
 } from 'lucide-react';
 import PageHeader from '../components/layout/PageHeader';
+import { OnboardingFunnelPills } from '../components/dashboard/OnboardingProgressCard';
+import {
+  onboardingService,
+  type OnboardingStage,
+  type StaffOnboardingOverviewResponse,
+} from '../../api/services/onboardingService';
 import { useAuth } from '../../contexts/AuthContext';
 import { handleApiError } from '../../api/client';
 import {
@@ -72,6 +79,34 @@ export default function StaffSupportQueuePage() {
   // Reassign confirmation (claiming an already-claimed ticket away from its current owner)
   const [showReassignConfirm, setShowReassignConfirm] = useState(false);
 
+  // View toggle between Ticket Queue and Customer Onboarding Funnel
+  const [queueTab, setQueueTab] = useState<'tickets' | 'onboarding'>('tickets');
+  const [onboardingFunnel, setOnboardingFunnel] = useState<StaffOnboardingOverviewResponse | null>(null);
+  const [onboardingLoading, setOnboardingLoading] = useState(false);
+  const [onboardingStage, setOnboardingStage] = useState<'all' | OnboardingStage>('all');
+  const [onboardingSearch, setOnboardingSearch] = useState('');
+
+  const loadOnboardingFunnel = useCallback(async () => {
+    setOnboardingLoading(true);
+    try {
+      const res = await onboardingService.listStaffProgress({
+        stage: onboardingStage !== 'all' ? onboardingStage : undefined,
+        search: onboardingSearch.trim() || undefined,
+      });
+      setOnboardingFunnel(res);
+    } catch (err) {
+      setError(handleApiError(err));
+    } finally {
+      setOnboardingLoading(false);
+    }
+  }, [onboardingStage, onboardingSearch]);
+
+  useEffect(() => {
+    if (queueTab === 'onboarding') {
+      void loadOnboardingFunnel();
+    }
+  }, [queueTab, loadOnboardingFunnel]);
+
   useEffect(() => {
     if (!showResolve && !showReassignConfirm) return;
     const onKey = (ev: KeyboardEvent) => {
@@ -105,7 +140,14 @@ export default function StaffSupportQueuePage() {
         search: debouncedSearch.trim() || undefined,
       });
       setTickets(list);
-      setSelectedId((cur) => (cur && list.some((t) => t.id === cur) ? cur : list[0]?.id ?? null));
+      const deepTicket =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('ticket')?.trim() || undefined
+          : undefined;
+      setSelectedId((cur) => {
+        if (deepTicket) return deepTicket;
+        return cur && list.some((t) => t.id === cur) ? cur : list[0]?.id ?? null;
+      });
     } catch (err) {
       setError(handleApiError(err));
     } finally {
@@ -137,6 +179,21 @@ export default function StaffSupportQueuePage() {
   useEffect(() => {
     void loadQueue();
   }, [loadQueue]);
+
+  useEffect(() => {
+    const onLoc = () => {
+      const deepTicket = new URLSearchParams(window.location.search).get('ticket')?.trim();
+      if (deepTicket) {
+        setSelectedId(deepTicket);
+      }
+    };
+    window.addEventListener('antitode:locationchange', onLoc);
+    window.addEventListener('popstate', onLoc);
+    return () => {
+      window.removeEventListener('antitode:locationchange', onLoc);
+      window.removeEventListener('popstate', onLoc);
+    };
+  }, []);
 
   useEffect(() => {
     // Reset the composer to the safe default (public reply) on every ticket switch so an
@@ -258,6 +315,10 @@ export default function StaffSupportQueuePage() {
   };
 
   const handleRefreshQueue = async () => {
+    if (queueTab === 'onboarding') {
+      await loadOnboardingFunnel();
+      return;
+    }
     await loadQueue();
     if (selectedId) {
       await loadDetail(selectedId);
@@ -269,19 +330,83 @@ export default function StaffSupportQueuePage() {
       <PageHeader
         breadcrumbs={[{ label: 'System' }, { label: 'Support Queue' }]}
         title="Platform Support Queue"
-        description={`${stats.total} matching · ${stats.unassigned} unassigned · ${stats.urgentHigh} urgent/high · ${stats.assignedToMe} assigned to you`}
+        description={
+          queueTab === 'onboarding' && onboardingFunnel
+            ? `${onboardingFunnel.counts.total} accounts · ${onboardingFunnel.counts.pending_server_connection} awaiting server · ${onboardingFunnel.counts.pending_first_event} awaiting first event`
+            : `${stats.total} matching · ${stats.unassigned} unassigned · ${stats.urgentHigh} urgent/high · ${stats.assignedToMe} assigned to you`
+        }
         actions={
-          <button
-            type="button"
-            onClick={() => void handleRefreshQueue()}
-            disabled={loadingList || loadingDetail}
-            className="at-btn at-btn-secondary at-btn-sm"
-          >
-            <RefreshCw size={13} className={loadingList || loadingDetail ? 'animate-spin' : ''} />
-            Refresh Queue
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="tablist" aria-label="Support workspace view" className="inline-flex rounded-lg border border-[var(--at-border-strong)] bg-[var(--at-bg)] p-0.5">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={queueTab === 'tickets'}
+                onClick={() => setQueueTab('tickets')}
+                className={`px-3 py-1 rounded-md text-xs font-mono transition-colors cursor-pointer ${
+                  queueTab === 'tickets'
+                    ? 'bg-accent text-white font-semibold'
+                    : 'text-[var(--at-muted)] hover:text-[var(--at-text)]'
+                }`}
+              >
+                Ticket Queue
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={queueTab === 'onboarding'}
+                onClick={() => setQueueTab('onboarding')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-mono transition-colors cursor-pointer ${
+                  queueTab === 'onboarding'
+                    ? 'bg-accent text-white font-semibold'
+                    : 'text-[var(--at-muted)] hover:text-[var(--at-text)]'
+                }`}
+              >
+                <Activity size={12} />
+                Onboarding Funnel
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleRefreshQueue()}
+              disabled={loadingList || loadingDetail || onboardingLoading}
+              className="at-btn at-btn-secondary at-btn-sm"
+            >
+              <RefreshCw
+                size={13}
+                className={loadingList || loadingDetail || onboardingLoading ? 'animate-spin' : ''}
+              />
+              Refresh
+            </button>
+          </div>
         }
         filters={
+          queueTab === 'onboarding' ? (
+            <div className="flex flex-wrap items-center gap-2 w-full">
+              <div className="relative flex-1 min-w-[200px] max-w-xs">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--at-muted)]" />
+                <input
+                  type="search"
+                  value={onboardingSearch}
+                  onChange={(e) => setOnboardingSearch(e.target.value)}
+                  placeholder="Search customer, email, or stage..."
+                  className="w-full rounded-lg border border-[var(--at-border-strong)] bg-[var(--at-surface)] pl-9 pr-3 py-1.5 text-xs text-[var(--at-text)] placeholder:text-[var(--at-muted)] focus:border-accent focus:outline-none"
+                />
+              </div>
+              <select
+                value={onboardingStage}
+                onChange={(e) => setOnboardingStage(e.target.value as 'all' | OnboardingStage)}
+                aria-label="Onboarding stage filter"
+                className="rounded-lg border border-[var(--at-border-strong)] bg-[var(--at-surface)] px-2.5 py-1.5 text-xs text-[var(--at-text)] focus:border-accent focus:outline-none"
+              >
+                <option value="all">All Activation Stages</option>
+                <option value="pending_email_verification">Stopped: Email Verification</option>
+                <option value="pending_server_connection">Stopped: Server Connection</option>
+                <option value="pending_first_event">Stopped: First Event</option>
+                <option value="activated">Activated</option>
+              </select>
+            </div>
+          ) : (
           <div className="flex flex-wrap items-center gap-2 w-full">
             <div className="relative flex-1 min-w-[200px] max-w-xs">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--at-muted)]" />
@@ -334,6 +459,7 @@ export default function StaffSupportQueuePage() {
               <option value="low">Low</option>
             </select>
           </div>
+          )
         }
       />
 
@@ -354,6 +480,105 @@ export default function StaffSupportQueuePage() {
         </div>
       )}
 
+      {queueTab === 'onboarding' ? (
+        <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-4">
+          {onboardingFunnel && (
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+              {[
+                { key: 'all' as const, label: 'Total Customers', value: onboardingFunnel.counts.total },
+                { key: 'pending_email_verification' as const, label: 'Stopped: Email', value: onboardingFunnel.counts.pending_email_verification },
+                { key: 'pending_server_connection' as const, label: 'Stopped: Server', value: onboardingFunnel.counts.pending_server_connection },
+                { key: 'pending_first_event' as const, label: 'Stopped: 1st Event', value: onboardingFunnel.counts.pending_first_event },
+                { key: 'activated' as const, label: 'Activated', value: onboardingFunnel.counts.activated },
+              ].map((card) => (
+                <button
+                  key={card.key}
+                  type="button"
+                  onClick={() => setOnboardingStage(card.key)}
+                  className={`text-left rounded-xl border p-3.5 transition-colors cursor-pointer ${
+                    onboardingStage === card.key
+                      ? 'border-accent/50 bg-accent/10'
+                      : 'border-[var(--at-border)] bg-[var(--at-surface)] hover:bg-white/[0.02]'
+                  }`}
+                >
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--at-muted)]">
+                    {card.label}
+                  </div>
+                  <div className="text-xl font-bold text-[var(--at-text)] font-mono mt-1 tabular-nums">
+                    {card.value}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="overflow-x-auto rounded-xl border border-[var(--at-border)] bg-[var(--at-surface)]">
+            <table className="w-full text-left text-xs font-mono">
+              <thead className="bg-[var(--at-bg)] text-[var(--at-muted)] text-[10px] uppercase tracking-wider">
+                <tr>
+                  <th className="px-4 py-3">Customer</th>
+                  <th className="px-4 py-3">Plan</th>
+                  <th className="px-4 py-3">Activation Funnel / Where They Stopped</th>
+                  <th className="px-4 py-3">Verified Email</th>
+                  <th className="px-4 py-3">1st Server Connected</th>
+                  <th className="px-4 py-3">1st Event Received</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--at-border)]">
+                {onboardingLoading && !onboardingFunnel ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-10 text-center text-[var(--at-muted)]">
+                      Loading customer onboarding funnel...
+                    </td>
+                  </tr>
+                ) : (onboardingFunnel?.customers ?? []).length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-10 text-center text-[var(--at-muted)]">
+                      No customers match this onboarding filter.
+                    </td>
+                  </tr>
+                ) : (
+                  (onboardingFunnel?.customers ?? []).map((row) => (
+                    <tr key={row.customerId} className="hover:bg-white/[0.02]">
+                      <td className="px-4 py-3">
+                        <div className="font-sans font-semibold text-sm text-[var(--at-text)]">
+                          {row.customerName}
+                        </div>
+                        <div className="text-[11px] text-[var(--at-muted)]">
+                          {row.primaryEmail || row.customerId}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 uppercase text-[11px] text-[var(--at-text-secondary)]">
+                        {row.plan} · {row.planStatus}
+                      </td>
+                      <td className="px-4 py-3">
+                        <OnboardingFunnelPills progress={row} />
+                      </td>
+                      <td className="px-4 py-3 text-[11px] text-[var(--at-text-secondary)]">
+                        {row.emailVerifiedAt ? formatTicketDate(row.emailVerifiedAt) : '—'}
+                      </td>
+                      <td className="px-4 py-3 text-[11px] text-[var(--at-text-secondary)]">
+                        {row.firstServerConnectedAt
+                          ? `${formatTicketDate(row.firstServerConnectedAt)}${
+                              row.firstServerId ? ` (${row.firstServerId})` : ''
+                            }`
+                          : '—'}
+                      </td>
+                      <td className="px-4 py-3 text-[11px] text-[var(--at-text-secondary)]">
+                        {row.firstEventReceivedAt
+                          ? `${formatTicketDate(row.firstEventReceivedAt)}${
+                              row.firstEventServerId ? ` (${row.firstEventServerId})` : ''
+                            }`
+                          : '—'}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] gap-4 p-4 sm:p-6 overflow-hidden">
         {/* Queue list */}
         <div
@@ -520,6 +745,15 @@ export default function StaffSupportQueuePage() {
                     <span className="text-emerald-400">Auto-closes {formatTicketDate(activeTicket.closes_at)}</span>
                   )}
                 </div>
+
+                {activeTicket.account_onboarding && (
+                  <div className="mt-3 pt-3 border-t border-[var(--at-border)]">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--at-muted)] mb-1.5">
+                      Customer Activation Progress
+                    </div>
+                    <OnboardingFunnelPills progress={activeTicket.account_onboarding} />
+                  </div>
+                )}
               </div>
 
               {/* Scrollable Thread + Activity History */}
@@ -758,6 +992,7 @@ export default function StaffSupportQueuePage() {
           )}
         </div>
       </div>
+      )}
 
       {/* Resolve Confirmation Modal */}
       {showResolve && activeTicket && (

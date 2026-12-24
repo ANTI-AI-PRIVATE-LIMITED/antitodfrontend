@@ -43,6 +43,7 @@ import { isPublicDemo } from '../utils/demoMode';
 import EmptyState from '../components/common/EmptyState';
 import PageHeader from '../components/layout/PageHeader';
 import PlanUsageBanner from '../components/dashboard/PlanUsageBanner';
+import OnboardingProgressCard from '../components/dashboard/OnboardingProgressCard';
 import { billingService } from '../../api/services/billingService';
 import { agentService } from '../../api/services/agentService';
 
@@ -412,8 +413,12 @@ export default function DashboardPage({
     void fetchDashboardData();
   }, [fetchDashboardData]);
 
+  const [onboardingRefreshTick, setOnboardingRefreshTick] = useState(0);
   const isLoadingEvents = isLoading;
-  const refresh = () => fetchDashboardData(true);
+  const refresh = () => {
+    setOnboardingRefreshTick((n) => n + 1);
+    return fetchDashboardData(true);
+  };
 
   const safeEvents = events ?? [];
 
@@ -799,6 +804,11 @@ export default function DashboardPage({
             honeypotCount={deployedHoneypotCount}
             eventCount={totalEvents}
             onNavigateToBilling={() => onNavigate('billing')}
+          />
+
+          <OnboardingProgressCard
+            onNavigate={onNavigate}
+            refreshSignal={onboardingRefreshTick}
           />
 
           {failedFeedLabels.length > 0 && (

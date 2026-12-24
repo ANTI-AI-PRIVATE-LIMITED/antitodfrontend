@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { API_ENDPOINTS, AUTH_CONFIG, BACKEND_URL } from '../../config/config';
 import { isPublicDemo } from '../../src/utils/demoMode';
+import type { CustomerOnboardingProgress } from './onboardingService';
 
 export type CustomerPlan = 'free' | 'basic' | 'pro';
 export type CustomerPlanStatus = 'trial' | 'active' | 'past_due' | 'cancelled';
@@ -23,6 +24,7 @@ export interface CustomerRow {
   OnboardingCallTime: string | null;
   OnboardingCallMeetingLink: string | null;
   OnboardingCallStatus: OnboardingCallStatus;
+  onboardingProgress?: CustomerOnboardingProgress | null;
   CreatedAt?: string;
   usage?: {
     servers: CustomerUsageMetric;

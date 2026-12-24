@@ -12,10 +12,14 @@ import {
   Crown,
   ExternalLink,
   HelpCircle,
+  Info,
+  LifeBuoy,
   LogOut,
   Menu,
   Search,
+  Server,
   Settings,
+  ShieldAlert,
   Sparkles,
   Zap,
 } from 'lucide-react';
@@ -34,6 +38,10 @@ import {
   serverHealthAlertsStore,
   type ServerAlertsStoreSnapshot,
 } from '../../../api/services/serverHealthAlertsStore';
+import {
+  notificationsStore,
+  type NotificationsStoreSnapshot,
+} from '../../../api/services/notificationsStore';
 import {
   PLAN_TIERS,
   formatInr,
@@ -76,12 +84,22 @@ export default function Header({
   const [serverAlertsSnap, setServerAlertsSnap] = useState<ServerAlertsStoreSnapshot>(() =>
     serverHealthAlertsStore.getCached()
   );
+  const [notifSnap, setNotifSnap] = useState<NotificationsStoreSnapshot>(() =>
+    notificationsStore.getCached()
+  );
   const [showPlanMenu, setShowPlanMenu] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const planMenuRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const notificationsRef = useRef<HTMLDivElement>(null);
+  const notificationsPanelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (showNotifications) {
+      notificationsPanelRef.current?.focus();
+    }
+  }, [showNotifications]);
 
   useEffect(() => {
     const handleOutsideNotifications = (e: MouseEvent) => {
@@ -170,13 +188,27 @@ export default function Header({
     };
   }, [canViewServers]);
 
-  const unreadAlertsCount = canViewServers
-    ? serverAlertsSnap.data?.counts?.unacknowledged ?? 0
-    : 0;
+  useEffect(() => {
+    const unsubscribe = notificationsStore.subscribe(setNotifSnap);
+    notificationsStore.fetch(false);
+    return () => {
+      unsubscribe();
+    };
+  }, [demoMode, admin?.AdminID]);
+
+  const unreadAlertsCount =
+    notifSnap.summary !== null
+      ? notifSnap.summary.unreadCount
+      : notifSnap.data !== null
+        ? notifSnap.data.unreadCount
+        : canViewServers
+          ? serverAlertsSnap.data?.counts?.unacknowledged ?? 0
+          : 0;
+  const headerNotifications = notifSnap.data?.notifications ?? [];
   const headerAlerts = canViewServers ? serverAlertsSnap.data?.alerts ?? [] : [];
-  const hasActiveServerWarning = headerAlerts.some(
-    (a) => !a.Acknowledged && a.AlertType === 'warning'
-  );
+  const hasActiveServerWarning =
+    (notifSnap.summary?.bySeverity?.critical ?? 0) + (notifSnap.summary?.bySeverity?.high ?? 0) > 0 ||
+    headerAlerts.some((a) => !a.Acknowledged && a.AlertType === 'warning');
 
   const statusUi = getStatusPresentation(healthSnapshot.report, {
     error: healthSnapshot.error,
@@ -331,7 +363,7 @@ export default function Header({
             aria-expanded={showNotifications}
             title={
               unreadAlertsCount > 0
-                ? `${unreadAlertsCount} unread server health alert(s)`
+                ? `${unreadAlertsCount} unread notification(s)`
                 : 'Notifications'
             }
             aria-label={
@@ -340,6 +372,7 @@ export default function Header({
                 : 'Notifications'
             }
             onClick={() => {
+              notificationsStore.fetch(true);
               if (canViewServers && !showNotifications) {
                 serverHealthAlertsStore.fetch(true);
               }
@@ -355,7 +388,13 @@ export default function Header({
           </button>
 
           {showNotifications && (
-            <div className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[58px] sm:top-full sm:mt-2 w-auto sm:w-96 bg-[#111] border border-neutral-800 rounded-xl shadow-2xl p-4 z-50 animate-fade-in font-sans">
+            <div
+              ref={notificationsPanelRef}
+              role="dialog"
+              aria-label="Notifications"
+              tabIndex={-1}
+              className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[58px] sm:top-full sm:mt-2 w-auto sm:w-[400px] bg-[#111] border border-neutral-800 rounded-xl shadow-2xl p-4 z-50 animate-fade-in font-sans focus:outline-none"
+            >
               <div className="flex items-center justify-between pb-3 border-b border-neutral-800">
                 <div className="flex items-center gap-2">
                   <Bell size={14} className="text-accent" />
@@ -364,30 +403,31 @@ export default function Header({
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  {canManageServers && unreadAlertsCount > 0 && (
+                  {unreadAlertsCount > 0 && (
                     <button
                       type="button"
-                      onClick={() => serverHealthAlertsStore.acknowledgeAll()}
-                      className="text-[10px] text-accent hover:underline font-mono cursor-pointer"
+                      onClick={() => {
+                        void notificationsStore.markAllRead();
+                      }}
+                      className="text-[11px] text-accent hover:underline font-mono px-2 py-1 -my-1 rounded hover:bg-white/5 cursor-pointer"
                     >
                       Mark all read
                     </button>
                   )}
                   <span
-                    className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
-                      unreadAlertsCount > 0
-                        ? hasActiveServerWarning
-                          ? 'text-amber-300 bg-amber-500/10 border-amber-500/30'
-                          : 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
-                        : 'text-neutral-400 bg-neutral-900 border-neutral-800'
-                    }`}
+                    className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${unreadAlertsCount > 0
+                      ? hasActiveServerWarning
+                        ? 'text-amber-300 bg-amber-500/10 border-amber-500/30'
+                        : 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
+                      : 'text-neutral-400 bg-neutral-900 border-neutral-800'
+                      }`}
                   >
                     {unreadAlertsCount} Unread
                   </span>
                 </div>
               </div>
 
-              {headerAlerts.length === 0 ? (
+              {headerNotifications.length === 0 ? (
                 <div className="py-6 flex flex-col items-center justify-center text-center">
                   <div className="w-8 h-8 rounded-full bg-neutral-900 border border-neutral-800 flex items-center justify-center text-neutral-500 mb-2">
                     <CheckCircle size={15} className="text-emerald-500" />
@@ -396,59 +436,81 @@ export default function Header({
                     All caught up
                   </span>
                   <span className="text-[11px] text-neutral-400 mt-0.5">
-                    Server outage warnings and recovery notices appear here
+                    Threats, server health, agents, and ticket updates appear here
                   </span>
                 </div>
               ) : (
-                <div className="py-2 max-h-72 overflow-y-auto custom-scrollbar divide-y divide-neutral-800/80">
-                  {headerAlerts.slice(0, 8).map((alert) => {
-                    const isWarning = alert.AlertType === 'warning';
+                <div className="py-2 pr-3 [scrollbar-gutter:stable] max-h-72 overflow-y-auto custom-scrollbar divide-y divide-neutral-800/80">
+                  {headerNotifications.slice(0, 8).map((item) => {
+                    const sevBadge =
+                      item.Severity === 'critical'
+                        ? {
+                            box: 'bg-red-500/15 border-red-500/40 text-red-400',
+                            text: 'text-red-400',
+                            icon: <ShieldAlert size={12} />,
+                          }
+                        : item.Severity === 'high'
+                        ? {
+                            box: 'bg-amber-500/15 border-amber-500/40 text-amber-300',
+                            text: 'text-amber-300',
+                            icon: <AlertTriangle size={12} />,
+                          }
+                        : item.Severity === 'medium'
+                        ? {
+                            box: 'bg-yellow-500/10 border-yellow-500/35 text-yellow-300',
+                            text: 'text-yellow-300',
+                            icon: item.Category === 'ticket' ? <LifeBuoy size={12} /> : <Info size={12} />,
+                          }
+                        : {
+                            box: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400',
+                            text: 'text-emerald-400',
+                            icon: item.Category === 'agent' ? <Server size={12} /> : <CheckCircle size={12} />,
+                          };
+
                     return (
                       <div
-                        key={alert.AlertId}
-                        className={`py-2.5 flex items-start gap-2.5 ${
-                          alert.Acknowledged ? 'opacity-65' : ''
-                        }`}
-                      >
-                        <div
-                          className={`mt-0.5 p-1 rounded border shrink-0 ${
-                            isWarning
-                              ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
-                              : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                        key={item.NotificationId}
+                        className={`py-2.5 flex items-start gap-2.5 ${item.read ? 'opacity-60' : ''
                           }`}
-                        >
-                          {isWarning ? <AlertTriangle size={12} /> : <CheckCircle size={12} />}
+                      >
+                        <div className={`mt-0.5 p-1.5 rounded border shrink-0 ${sevBadge.box}`}>
+                          {sevBadge.icon}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-start justify-between gap-2">
                             <button
                               type="button"
                               onClick={() => {
                                 setShowNotifications(false);
-                                onNavigate?.('infrastructure');
+                                if (!item.read) {
+                                  void notificationsStore.markRead(item.NotificationId);
+                                }
+                                onNavigate?.(item.LinkPath || 'notifications');
                               }}
-                              className="text-xs font-semibold text-white hover:text-accent text-left truncate cursor-pointer"
+                              className="text-xs font-semibold text-white hover:text-accent hover:underline text-left leading-snug cursor-pointer"
                             >
-                              {alert.Title}
+                              {item.Title}
                             </button>
-                            <span className="text-[10px] font-mono text-neutral-500 shrink-0">
-                              {formatRelativeAge(alert.CreatedAt)}
+                            <span className="text-[10px] font-mono text-neutral-400 shrink-0 pt-0.5">
+                              {formatRelativeAge(item.CreatedAt)}
                             </span>
                           </div>
                           <p className="text-[11px] text-neutral-400 mt-0.5 leading-snug line-clamp-2">
-                            {alert.Message}
+                            {item.Message}
                           </p>
-                          <div className="flex items-center justify-between gap-2 mt-1 text-[10px] font-mono">
-                            <span className="text-neutral-500">
-                              Conn: {alert.ConnectionStatus} · Logs: {alert.EventFreshnessStatus}
+                          <div className="flex items-center justify-between gap-2 mt-1.5 text-[10px] font-mono">
+                            <span className="uppercase flex items-center gap-1.5">
+                              <span className="text-neutral-400">{item.Category}</span>
+                              <span className="text-neutral-600">·</span>
+                              <span className={sevBadge.text}>{item.Severity}</span>
                             </span>
-                            {canManageServers && !alert.Acknowledged && (
+                            {!item.read && (
                               <button
                                 type="button"
-                                onClick={() => serverHealthAlertsStore.acknowledgeOne(alert.AlertId)}
-                                className="inline-flex items-center gap-1 text-accent hover:underline cursor-pointer"
+                                onClick={() => void notificationsStore.markRead(item.NotificationId)}
+                                className="inline-flex items-center gap-1 text-accent hover:underline px-2 py-1 -my-1 -mr-1 rounded hover:bg-accent/10 cursor-pointer"
                               >
-                                <Check size={10} /> Ack
+                                <Check size={10} /> Mark read
                               </button>
                             )}
                           </div>
@@ -459,7 +521,16 @@ export default function Header({
                 </div>
               )}
               <div className="pt-2.5 border-t border-neutral-800/80 flex items-center justify-between text-[10px] text-neutral-400 font-mono">
-                <span>Telemetry Ingestion</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowNotifications(false);
+                    onNavigate?.('notifications');
+                  }}
+                  className="text-accent hover:underline py-1 cursor-pointer"
+                >
+                  Open Notification Center →
+                </button>
                 {isPlatformStaff && onNavigate ? (
                   <button
                     type="button"
@@ -467,26 +538,24 @@ export default function Header({
                       setShowNotifications(false);
                       onNavigate('service_health');
                     }}
-                    className={`flex items-center gap-1 hover:underline cursor-pointer ${
-                      statusUi.tone === 'down'
-                        ? 'text-rose-400'
-                        : statusUi.tone === 'degraded'
+                    className={`flex items-center gap-1 hover:underline cursor-pointer ${statusUi.tone === 'down'
+                      ? 'text-rose-400'
+                      : statusUi.tone === 'degraded'
                         ? 'text-amber-300'
                         : statusUi.tone === 'neutral'
-                        ? 'text-neutral-400'
-                        : 'text-emerald-400'
-                    }`}
+                          ? 'text-neutral-400'
+                          : 'text-emerald-400'
+                      }`}
                   >
                     <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        statusUi.tone === 'down'
-                          ? 'bg-rose-500'
-                          : statusUi.tone === 'degraded'
+                      className={`w-1.5 h-1.5 rounded-full ${statusUi.tone === 'down'
+                        ? 'bg-rose-500'
+                        : statusUi.tone === 'degraded'
                           ? 'bg-amber-400 animate-pulse'
                           : statusUi.tone === 'neutral'
-                          ? 'bg-neutral-500'
-                          : 'bg-emerald-500 animate-pulse'
-                      }`}
+                            ? 'bg-neutral-500'
+                            : 'bg-emerald-500 animate-pulse'
+                        }`}
                     />{' '}
                     {statusUi.ingestionLabel}
                   </button>
@@ -527,15 +596,14 @@ export default function Header({
               </span>
             ) : usage.plan ? (
               <>
-                  <button
+                <button
                   type="button"
                   aria-expanded={showPlanMenu}
                   onClick={() => setShowPlanMenu((prev) => !prev)}
-                  className={`flex items-center gap-1 sm:gap-1.5 h-7 sm:h-auto px-2 sm:px-2.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-wider border transition-all whitespace-nowrap ${
-                    usage.plan.id === 'pro'
-                      ? 'bg-blue-950/60 text-blue-400 border-blue-500/40 hover:border-blue-400 hover:shadow-lg hover:shadow-blue-500/20'
-                      : 'bg-neutral-900/90 text-neutral-300 border-neutral-700/80 hover:border-neutral-500 hover:text-white hover:bg-neutral-800'
-                  }`}
+                  className={`flex items-center gap-1 sm:gap-1.5 h-7 sm:h-auto px-2 sm:px-2.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-wider border transition-all whitespace-nowrap ${usage.plan.id === 'pro'
+                    ? 'bg-blue-950/60 text-blue-400 border-blue-500/40 hover:border-blue-400 hover:shadow-lg hover:shadow-blue-500/20'
+                    : 'bg-neutral-900/90 text-neutral-300 border-neutral-700/80 hover:border-neutral-500 hover:text-white hover:bg-neutral-800'
+                    }`}
                   title={`Subscription: ${usage.plan.label}. Click to view quotas.`}
                 >
                   {usage.plan.id === 'pro' ? (
@@ -574,11 +642,10 @@ export default function Header({
                         <span className="text-sm font-bold text-white flex items-center gap-1.5 pt-0.5">
                           {usage.plan.label} Plan
                           <span
-                            className={`text-[9px] px-1.5 py-0.5 rounded uppercase font-bold ${
-                              usage.plan.active
-                                ? 'bg-emerald-950 text-emerald-400 border border-emerald-500/30'
-                                : 'bg-red-950 text-red-400 border border-red-500/30'
-                            }`}
+                            className={`text-[9px] px-1.5 py-0.5 rounded uppercase font-bold ${usage.plan.active
+                              ? 'bg-emerald-950 text-emerald-400 border border-emerald-500/30'
+                              : 'bg-red-950 text-red-400 border border-red-500/30'
+                              }`}
                           >
                             {usage.plan.id === 'free' ? (usage.plan.active ? 'active' : 'ended') : usage.plan.status}
                           </span>
@@ -603,17 +670,16 @@ export default function Header({
                           </div>
                           <div className="w-full bg-neutral-800 h-1.5 rounded-full overflow-hidden">
                             <div
-                              className={`h-full rounded-full transition-all duration-300 ${
-                                usage.usage.servers.used >= usage.usage.servers.limit
-                                  ? 'bg-[#d62828]'
-                                  : 'bg-sky-500'
-                              }`}
+                              className={`h-full rounded-full transition-all duration-300 ${usage.usage.servers.used >= usage.usage.servers.limit
+                                ? 'bg-[#d62828]'
+                                : 'bg-sky-500'
+                                }`}
                               style={{
                                 width: `${Math.min(
                                   100,
                                   (usage.usage.servers.used /
                                     usage.usage.servers.limit) *
-                                    100,
+                                  100,
                                 )}%`,
                               }}
                             />
@@ -632,15 +698,14 @@ export default function Header({
                           </div>
                           <div className="w-full bg-neutral-800 h-1.5 rounded-full overflow-hidden">
                             <div
-                              className={`h-full rounded-full ${
-                                usage.usage.eventsThisMonth.blocked ? 'bg-[#d62828]' : 'bg-sky-500'
-                              }`}
+                              className={`h-full rounded-full ${usage.usage.eventsThisMonth.blocked ? 'bg-[#d62828]' : 'bg-sky-500'
+                                }`}
                               style={{
                                 width: `${Math.min(
                                   100,
                                   (usage.usage.eventsThisMonth.used /
                                     usage.usage.eventsThisMonth.limit) *
-                                    100,
+                                  100,
                                 )}%`,
                               }}
                             />
@@ -669,7 +734,7 @@ export default function Header({
                                   100,
                                   (usage.usage.users.used /
                                     usage.usage.users.limit) *
-                                    100,
+                                  100,
                                 )}%`,
                               }}
                             />
@@ -697,13 +762,12 @@ export default function Header({
                                 <span>Onboarding Call</span>
                               </div>
                               <span
-                                className={`text-[10px] font-semibold uppercase tracking-wide ${
-                                  meeting.status === 'scheduled'
-                                    ? 'text-emerald-400'
-                                    : meeting.status === 'cancelled'
-                                      ? 'text-amber-400'
-                                      : 'text-neutral-400'
-                                }`}
+                                className={`text-[10px] font-semibold uppercase tracking-wide ${meeting.status === 'scheduled'
+                                  ? 'text-emerald-400'
+                                  : meeting.status === 'cancelled'
+                                    ? 'text-amber-400'
+                                    : 'text-neutral-400'
+                                  }`}
                               >
                                 {meeting.status === 'scheduled'
                                   ? 'Scheduled'
@@ -776,8 +840,8 @@ export default function Header({
                       {usage.plan.id === 'free'
                         ? 'Upgrade Plan'
                         : usage.plan.id === 'basic'
-                        ? `Upgrade to Pro (${formatInr(planPriceInr({ id: 'pro', priceInrPerMonth: usage.upgrade?.priceInrPerMonth }) ?? PLAN_TIERS.pro.priceMonthly)}/mo)`
-                        : 'Manage Subscription'}
+                          ? `Upgrade to Pro (${formatInr(planPriceInr({ id: 'pro', priceInrPerMonth: usage.upgrade?.priceInrPerMonth }) ?? PLAN_TIERS.pro.priceMonthly)}/mo)`
+                          : 'Manage Subscription'}
                     </button>
                   </div>
                 )}

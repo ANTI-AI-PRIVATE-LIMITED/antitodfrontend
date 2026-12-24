@@ -1,0 +1,70 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-frontend-production
+  cancel-in-progress: false
+
+env:
+  DEPLOY_HOST: 34.214.115.4
+  DEPLOY_USER: ubuntu
+  WEB_ROOT: /var/www/antitode
+  NEW_DIR: /tmp/antitode-dist-deploy
+  VITE_BACKEND_URL: https://api.antitode.antiai.ltd
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build
+        run: npm run build
+        env:
+          VITE_BACKEND_URL: ${{ env.VITE_BACKEND_URL }}
+          # If/when billing needs the Razorpay key in this build, add a repo secret
+          # named VITE_RAZORPAY_KEY_ID (the PUBLIC key id only, never the secret) and
+          # uncomment the next line:
+          # VITE_RAZORPAY_KEY_ID: ${{ secrets.VITE_RAZORPAY_KEY_ID }}
+
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+
+      - name: Ship build to the server
+        run: |
+          rsync -avz -e "ssh -i ~/.ssh/deploy_key" \
+            dist/ "$DEPLOY_USER@$DEPLOY_HOST:$NEW_DIR/"
+
+      - name: Publish and reload nginx
+        run: |
+          ssh -i ~/.ssh/deploy_key "$DEPLOY_USER@$DEPLOY_HOST" bash --login -s <<'REMOTE'
+          set -euo pipefail
+          WEB_ROOT="/var/www/antitode"
+          NEW_DIR="/tmp/antitode-dist-deploy"
+
+          ls -d "$NEW_DIR" >/dev/null
+
+          BAK="${WEB_ROOT}.bak-$(date +%s)"
+          sudo cp -a "$WEB_ROOT" "$BAK"
+
+          sudo rsync -a --delete "$NEW_DIR"/ "$WEB_ROOT"/
+          rm -rf "$NEW_DIR"
+
+          sudo nginx -t && sudo systemctl reload nginx
+          echo "Deploy OK"
+          REMOTE

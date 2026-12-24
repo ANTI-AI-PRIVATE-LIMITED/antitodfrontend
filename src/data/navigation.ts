@@ -1,5 +1,6 @@
 import {
   Activity,
+  Bell,
   Bug,
   Building2,
   Cable,
@@ -137,6 +138,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: 'service_health', icon: Activity, label: 'Service Health', desc: 'Live API availability, ingestion lag, and background worker status.', platformOnly: true },
       { id: 'support_queue', icon: Inbox, label: 'Support Queue', desc: 'Staff triage queue for customer support tickets, internal notes, and resolutions.', platformOnly: true },
       { id: 'support_tickets', icon: LifeBuoy, label: 'Support Tickets', desc: 'Submit tracked security support tickets, attach redacted logs, and monitor replies.' },
+      { id: 'notifications', icon: Bell, label: 'Notification Center', desc: 'Durable inbox of threat, health, agent, watchlist, and ticket updates with cross-device read state.' },
       { id: 'help', icon: HelpCircle, label: 'System Guide', desc: 'Documentation, shortcuts, and help topics.' },
     ],
   },

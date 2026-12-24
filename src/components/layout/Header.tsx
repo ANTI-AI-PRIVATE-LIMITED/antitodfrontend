@@ -35,6 +35,10 @@ import {
   type ServerAlertsStoreSnapshot,
 } from '../../../api/services/serverHealthAlertsStore';
 import {
+  notificationsStore,
+  type NotificationsStoreSnapshot,
+} from '../../../api/services/notificationsStore';
+import {
   PLAN_TIERS,
   formatInr,
   planPriceInr,
@@ -75,6 +79,9 @@ export default function Header({
   );
   const [serverAlertsSnap, setServerAlertsSnap] = useState<ServerAlertsStoreSnapshot>(() =>
     serverHealthAlertsStore.getCached()
+  );
+  const [notifSnap, setNotifSnap] = useState<NotificationsStoreSnapshot>(() =>
+    notificationsStore.getCached()
   );
   const [showPlanMenu, setShowPlanMenu] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
@@ -170,13 +177,27 @@ export default function Header({
     };
   }, [canViewServers]);
 
-  const unreadAlertsCount = canViewServers
-    ? serverAlertsSnap.data?.counts?.unacknowledged ?? 0
-    : 0;
+  useEffect(() => {
+    const unsubscribe = notificationsStore.subscribe(setNotifSnap);
+    notificationsStore.fetch(false);
+    return () => {
+      unsubscribe();
+    };
+  }, [demoMode, admin?.AdminID]);
+
+  const unreadAlertsCount =
+    notifSnap.summary !== null
+      ? notifSnap.summary.unreadCount
+      : notifSnap.data !== null
+      ? notifSnap.data.unreadCount
+      : canViewServers
+      ? serverAlertsSnap.data?.counts?.unacknowledged ?? 0
+      : 0;
+  const headerNotifications = notifSnap.data?.notifications ?? [];
   const headerAlerts = canViewServers ? serverAlertsSnap.data?.alerts ?? [] : [];
-  const hasActiveServerWarning = headerAlerts.some(
-    (a) => !a.Acknowledged && a.AlertType === 'warning'
-  );
+  const hasActiveServerWarning =
+    (notifSnap.summary?.bySeverity?.critical ?? 0) + (notifSnap.summary?.bySeverity?.high ?? 0) > 0 ||
+    headerAlerts.some((a) => !a.Acknowledged && a.AlertType === 'warning');
 
   const statusUi = getStatusPresentation(healthSnapshot.report, {
     error: healthSnapshot.error,
@@ -331,7 +352,7 @@ export default function Header({
             aria-expanded={showNotifications}
             title={
               unreadAlertsCount > 0
-                ? `${unreadAlertsCount} unread server health alert(s)`
+                ? `${unreadAlertsCount} unread notification(s)`
                 : 'Notifications'
             }
             aria-label={
@@ -340,6 +361,7 @@ export default function Header({
                 : 'Notifications'
             }
             onClick={() => {
+              notificationsStore.fetch(true);
               if (canViewServers && !showNotifications) {
                 serverHealthAlertsStore.fetch(true);
               }
@@ -364,10 +386,12 @@ export default function Header({
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  {canManageServers && unreadAlertsCount > 0 && (
+                  {unreadAlertsCount > 0 && (
                     <button
                       type="button"
-                      onClick={() => serverHealthAlertsStore.acknowledgeAll()}
+                      onClick={() => {
+                        void notificationsStore.markAllRead();
+                      }}
                       className="text-[10px] text-accent hover:underline font-mono cursor-pointer"
                     >
                       Mark all read
@@ -387,7 +411,7 @@ export default function Header({
                 </div>
               </div>
 
-              {headerAlerts.length === 0 ? (
+              {headerNotifications.length === 0 ? (
                 <div className="py-6 flex flex-col items-center justify-center text-center">
                   <div className="w-8 h-8 rounded-full bg-neutral-900 border border-neutral-800 flex items-center justify-center text-neutral-500 mb-2">
                     <CheckCircle size={15} className="text-emerald-500" />
@@ -396,28 +420,28 @@ export default function Header({
                     All caught up
                   </span>
                   <span className="text-[11px] text-neutral-400 mt-0.5">
-                    Server outage warnings and recovery notices appear here
+                    Threats, server health, agents, and ticket updates appear here
                   </span>
                 </div>
               ) : (
                 <div className="py-2 max-h-72 overflow-y-auto custom-scrollbar divide-y divide-neutral-800/80">
-                  {headerAlerts.slice(0, 8).map((alert) => {
-                    const isWarning = alert.AlertType === 'warning';
+                  {headerNotifications.slice(0, 8).map((item) => {
+                    const isSevere = item.Severity === 'critical' || item.Severity === 'high';
                     return (
                       <div
-                        key={alert.AlertId}
+                        key={item.NotificationId}
                         className={`py-2.5 flex items-start gap-2.5 ${
-                          alert.Acknowledged ? 'opacity-65' : ''
+                          item.read ? 'opacity-60' : ''
                         }`}
                       >
                         <div
                           className={`mt-0.5 p-1 rounded border shrink-0 ${
-                            isWarning
+                            isSevere
                               ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
                               : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
                           }`}
                         >
-                          {isWarning ? <AlertTriangle size={12} /> : <CheckCircle size={12} />}
+                          {isSevere ? <AlertTriangle size={12} /> : <CheckCircle size={12} />}
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
@@ -425,30 +449,33 @@ export default function Header({
                               type="button"
                               onClick={() => {
                                 setShowNotifications(false);
-                                onNavigate?.('infrastructure');
+                                if (!item.read) {
+                                  void notificationsStore.markRead(item.NotificationId);
+                                }
+                                onNavigate?.(item.LinkPath || 'notifications');
                               }}
                               className="text-xs font-semibold text-white hover:text-accent text-left truncate cursor-pointer"
                             >
-                              {alert.Title}
+                              {item.Title}
                             </button>
                             <span className="text-[10px] font-mono text-neutral-500 shrink-0">
-                              {formatRelativeAge(alert.CreatedAt)}
+                              {formatRelativeAge(item.CreatedAt)}
                             </span>
                           </div>
                           <p className="text-[11px] text-neutral-400 mt-0.5 leading-snug line-clamp-2">
-                            {alert.Message}
+                            {item.Message}
                           </p>
                           <div className="flex items-center justify-between gap-2 mt-1 text-[10px] font-mono">
-                            <span className="text-neutral-500">
-                              Conn: {alert.ConnectionStatus} · Logs: {alert.EventFreshnessStatus}
+                            <span className="text-neutral-500 uppercase">
+                              {item.Category} · {item.Severity}
                             </span>
-                            {canManageServers && !alert.Acknowledged && (
+                            {!item.read && (
                               <button
                                 type="button"
-                                onClick={() => serverHealthAlertsStore.acknowledgeOne(alert.AlertId)}
+                                onClick={() => void notificationsStore.markRead(item.NotificationId)}
                                 className="inline-flex items-center gap-1 text-accent hover:underline cursor-pointer"
                               >
-                                <Check size={10} /> Ack
+                                <Check size={10} /> Mark read
                               </button>
                             )}
                           </div>
@@ -459,7 +486,16 @@ export default function Header({
                 </div>
               )}
               <div className="pt-2.5 border-t border-neutral-800/80 flex items-center justify-between text-[10px] text-neutral-400 font-mono">
-                <span>Telemetry Ingestion</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowNotifications(false);
+                    onNavigate?.('notifications');
+                  }}
+                  className="text-accent hover:underline cursor-pointer"
+                >
+                  Open Notification Center →
+                </button>
                 {isPlatformStaff && onNavigate ? (
                   <button
                     type="button"

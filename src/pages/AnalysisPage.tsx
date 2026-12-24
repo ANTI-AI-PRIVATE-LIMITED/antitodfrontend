@@ -129,7 +129,11 @@ export default function AnalysisPage({
     /*                                  State                                   */
     /* ------------------------------------------------------------------------ */
 
-    const [query, setQuery] = useState('');
+    const [query, setQuery] = useState(() =>
+        typeof window !== 'undefined'
+            ? new URLSearchParams(window.location.search).get('ip') ?? ''
+            : '',
+    );
     const [riskFilter, setRiskFilter] =
         useState<RiskFilter>('ALL');
     const [blacklistedOnly, setBlacklistedOnly] =
@@ -137,11 +141,31 @@ export default function AnalysisPage({
 
     const [selectedHostIp, setSelectedHostIp] =
         useState<string | null>(
-            MOCK_HOSTS[0]?.ip ?? null,
+            (typeof window !== 'undefined'
+                ? new URLSearchParams(window.location.search).get('ip')
+                : null) ??
+                MOCK_HOSTS[0]?.ip ??
+                null,
         );
 
     const [showFilters, setShowFilters] =
         useState(false);
+
+    useEffect(() => {
+        const applyIpParam = () => {
+            const ip = new URLSearchParams(window.location.search).get('ip')?.trim();
+            if (!ip) return;
+            setQuery(ip);
+            setSelectedHostIp(ip);
+        };
+        applyIpParam();
+        window.addEventListener('antitode:locationchange', applyIpParam);
+        window.addEventListener('popstate', applyIpParam);
+        return () => {
+            window.removeEventListener('antitode:locationchange', applyIpParam);
+            window.removeEventListener('popstate', applyIpParam);
+        };
+    }, []);
 
     /* ------------------------------------------------------------------------ */
     /*                        Keep selection synchronized                        */
@@ -149,7 +173,17 @@ export default function AnalysisPage({
 
     useEffect(() => {
         if (MOCK_HOSTS.length === 0) {
-            setSelectedHostIp(null);
+            return;
+        }
+
+        const requestedIp =
+            typeof window !== 'undefined'
+                ? new URLSearchParams(window.location.search).get('ip')?.trim()
+                : null;
+        if (requestedIp && MOCK_HOSTS.some((host) => host.ip === requestedIp)) {
+            if (selectedHostIp !== requestedIp) {
+                setSelectedHostIp(requestedIp);
+            }
             return;
         }
 

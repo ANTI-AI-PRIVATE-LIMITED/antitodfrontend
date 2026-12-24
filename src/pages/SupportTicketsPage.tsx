@@ -152,8 +152,27 @@ export default function SupportTicketsPage({ onNavigate }: SupportTicketsPagePro
   }, [demoMode, hasCustomerAccount]);
 
   useEffect(() => {
-    void loadTickets();
+    const deepTicket =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('ticket')?.trim() || undefined
+        : undefined;
+    void loadTickets(deepTicket);
   }, [demoMode, hasCustomerAccount]);
+
+  useEffect(() => {
+    const onLoc = () => {
+      const deepTicket = new URLSearchParams(window.location.search).get('ticket')?.trim();
+      if (deepTicket) {
+        setSelectedId(deepTicket);
+      }
+    };
+    window.addEventListener('antitode:locationchange', onLoc);
+    window.addEventListener('popstate', onLoc);
+    return () => {
+      window.removeEventListener('antitode:locationchange', onLoc);
+      window.removeEventListener('popstate', onLoc);
+    };
+  }, []);
 
   useEffect(() => {
     if (selectedId) {

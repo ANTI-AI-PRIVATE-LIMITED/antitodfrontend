@@ -2281,6 +2281,26 @@ export const InfrastructureView: React.FC = () => {
         checkPortainerHealth();
     }, [checkPortainerHealth]);
 
+    useEffect(() => {
+        const applyServerParam = () => {
+            if (!overview?.servers?.length) return;
+            const targetId = new URLSearchParams(window.location.search).get('server')?.trim();
+            if (!targetId) return;
+            const match = overview.servers.find((s) => s.ServerId === targetId);
+            if (match) {
+                setSelectedServer(match);
+                setInfraTab('servers');
+            }
+        };
+        applyServerParam();
+        window.addEventListener('antitode:locationchange', applyServerParam);
+        window.addEventListener('popstate', applyServerParam);
+        return () => {
+            window.removeEventListener('antitode:locationchange', applyServerParam);
+            window.removeEventListener('popstate', applyServerParam);
+        };
+    }, [overview]);
+
     const handleRegisterAgent = async (serverId: string) => {
         if (demoMode) return;
         setRegisterLoading(true); setRegisterError('');

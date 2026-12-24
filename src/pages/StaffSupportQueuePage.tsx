@@ -105,7 +105,14 @@ export default function StaffSupportQueuePage() {
         search: debouncedSearch.trim() || undefined,
       });
       setTickets(list);
-      setSelectedId((cur) => (cur && list.some((t) => t.id === cur) ? cur : list[0]?.id ?? null));
+      const deepTicket =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('ticket')?.trim() || undefined
+          : undefined;
+      setSelectedId((cur) => {
+        if (deepTicket) return deepTicket;
+        return cur && list.some((t) => t.id === cur) ? cur : list[0]?.id ?? null;
+      });
     } catch (err) {
       setError(handleApiError(err));
     } finally {
@@ -137,6 +144,21 @@ export default function StaffSupportQueuePage() {
   useEffect(() => {
     void loadQueue();
   }, [loadQueue]);
+
+  useEffect(() => {
+    const onLoc = () => {
+      const deepTicket = new URLSearchParams(window.location.search).get('ticket')?.trim();
+      if (deepTicket) {
+        setSelectedId(deepTicket);
+      }
+    };
+    window.addEventListener('antitode:locationchange', onLoc);
+    window.addEventListener('popstate', onLoc);
+    return () => {
+      window.removeEventListener('antitode:locationchange', onLoc);
+      window.removeEventListener('popstate', onLoc);
+    };
+  }, []);
 
   useEffect(() => {
     // Reset the composer to the safe default (public reply) on every ticket switch so an

@@ -1,5 +1,6 @@
 import api from '../client';
 import { API_ENDPOINTS } from '../../config/config';
+import type { CustomerOnboardingProgress } from './onboardingService';
 
 export type TicketStatus =
   | 'new'
@@ -60,6 +61,7 @@ export interface CustomerTicket {
   last_activity_at: string;
   created_at: string;
   updated_at: string;
+  account_onboarding?: CustomerOnboardingProgress | null;
 }
 
 export interface StaffTicketMessage {
@@ -96,6 +98,7 @@ export interface StaffTicket {
   last_activity_at: string;
   created_at: string;
   updated_at: string;
+  account_onboarding?: CustomerOnboardingProgress | null;
 }
 
 export interface TicketAuditEntry {

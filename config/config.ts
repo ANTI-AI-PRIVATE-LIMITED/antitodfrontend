@@ -171,6 +171,10 @@ export const API_ENDPOINTS = {
     NOTIFICATION_READ: '/AdminRoutes/notifications/:notificationId/read',
     NOTIFICATIONS_READ_ALL: '/AdminRoutes/notifications/read-all',
 
+    // Customer Onboarding Progress (#51)
+    ONBOARDING_PROGRESS: '/AdminRoutes/onboarding',
+    STAFF_ONBOARDING: '/AdminRoutes/staff/onboarding',
+
     // ── Native ASM Scan Routes (/AsmScanRoutes/*) ──────────────────────────
     ASM_BOOTSTRAP: '/AsmScanRoutes/bootstrap',
     ASM_ACTIVE_WORKSPACE: '/AsmScanRoutes/active-workspace',

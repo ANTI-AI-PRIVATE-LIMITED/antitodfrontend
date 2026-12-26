@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, CreditCard, ExternalLink, LogOut, Mail, Palette, Shield, User, Users, Loader2, Check } from 'lucide-react';
+import { Calendar, CreditCard, ExternalLink, LogOut, Mail, Monitor, Palette, Shield, User, Users, Loader2, Check, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { authService } from '../../api/services/authService';
+import { sessionsService, type AdminSession } from '../../api/services/sessionsService';
 import { handleApiError } from '../../api/client';
 import { isPublicDemo } from '../../src/utils/demoMode';
 import { normalizeOnboardingCall } from '../../src/utils/onboardingCall';
@@ -141,6 +142,71 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
     } catch {
       setResetState('error');
     }
+  };
+
+  const [sessions, setSessions] = useState<AdminSession[] | null>(null);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [sessionsErr, setSessionsErr] = useState<string | null>(null);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [pendingRevokeId, setPendingRevokeId] = useState<string | null>(null);
+  const [revokingOthers, setRevokingOthers] = useState(false);
+  const [pendingRevokeOthers, setPendingRevokeOthers] = useState(false);
+
+  const loadSessions = async () => {
+    if (demoMode) return;
+    setSessionsLoading(true);
+    setSessionsErr(null);
+    try {
+      const res = await sessionsService.listSessions();
+      setSessions(res.sessions);
+    } catch (err: any) {
+      setSessionsErr(handleApiError(err) || 'Could not load active sessions.');
+    } finally {
+      setSessionsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (tab === 'account' && sessions === null && !demoMode) {
+      loadSessions();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
+
+  const confirmRevoke = async (sessionId: string) => {
+    setRevokingId(sessionId);
+    setPendingRevokeId(null);
+    try {
+      await sessionsService.revokeSession(sessionId);
+      setSessions((prev) => prev?.filter((s) => s.sessionId !== sessionId) ?? prev);
+    } catch (err: any) {
+      setSessionsErr(handleApiError(err) || 'Could not revoke that session.');
+    } finally {
+      setRevokingId(null);
+    }
+  };
+
+  const confirmRevokeOthers = async () => {
+    setRevokingOthers(true);
+    setPendingRevokeOthers(false);
+    try {
+      await sessionsService.revokeOtherSessions();
+      setSessions((prev) => prev?.filter((s) => s.isCurrent) ?? prev);
+    } catch (err: any) {
+      setSessionsErr(handleApiError(err) || 'Could not sign out other sessions.');
+    } finally {
+      setRevokingOthers(false);
+    }
+  };
+
+  const formatRelativeTime = (iso: string | null) => {
+    if (!iso) return 'Unknown';
+    const ms = Date.now() - new Date(iso).getTime();
+    if (!Number.isFinite(ms)) return 'Unknown';
+    if (ms < 60_000) return 'Just now';
+    if (ms < 3_600_000) return `${Math.floor(ms / 60_000)}m ago`;
+    if (ms < 86_400_000) return `${Math.floor(ms / 3_600_000)}h ago`;
+    return `${Math.floor(ms / 86_400_000)}d ago`;
   };
 
   const tabs: { id: Tab; label: string; icon: React.ReactNode; show: boolean }[] = [
@@ -303,6 +369,100 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
             </button>
             {resetState === 'error' && <p className="text-xs text-red-400 mt-2">Could not send the email. Try again later.</p>}
           </div>
+
+          {!demoMode && (
+            <div className="rounded-lg border border-neutral-800 bg-neutral-900 p-4">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2 text-xs uppercase font-bold text-neutral-500">
+                  <Monitor size={13} /> Active Sessions
+                </div>
+                {sessions && sessions.length > 1 && (
+                  pendingRevokeOthers ? (
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-neutral-400">Sign out every other device?</span>
+                      <button
+                        type="button"
+                        onClick={confirmRevokeOthers}
+                        disabled={revokingOthers}
+                        className="at-btn at-btn-secondary at-btn-sm text-red-400 hover:text-red-300 border-red-500/40"
+                      >
+                        {revokingOthers ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Confirm
+                      </button>
+                      <button type="button" onClick={() => setPendingRevokeOthers(false)} className="at-btn at-btn-secondary at-btn-sm">
+                        <X size={12} /> Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setPendingRevokeOthers(true)}
+                      className="at-btn at-btn-secondary at-btn-sm"
+                    >
+                      Sign out other devices
+                    </button>
+                  )
+                )}
+              </div>
+              <p className="text-xs text-neutral-500 mb-3">
+                Devices currently signed into your account. If you don't recognize one, revoke it.
+              </p>
+
+              {sessionsLoading && sessions === null && <Loader2 size={16} className="animate-spin text-neutral-500" />}
+              {sessionsErr && <p className="text-xs text-red-400 mb-2">{sessionsErr}</p>}
+
+              {sessions && sessions.length === 0 && !sessionsLoading && (
+                <p className="text-sm text-neutral-500">No active sessions found.</p>
+              )}
+
+              <div className="space-y-2">
+                {sessions?.map((s) => (
+                  <div
+                    key={s.sessionId}
+                    className="flex items-center justify-between gap-3 rounded border border-neutral-800 bg-neutral-950 px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-sm text-white">
+                        <span className="truncate">{s.device}</span>
+                        {s.isCurrent && (
+                          <span className="shrink-0 text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-green-900/40 text-green-400">
+                            This device
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-neutral-500 truncate">
+                        {s.ipAddress || 'Unknown IP'} · Active {formatRelativeTime(s.lastActiveAt)}
+                      </div>
+                    </div>
+                    {!s.isCurrent && (
+                      pendingRevokeId === s.sessionId ? (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => confirmRevoke(s.sessionId)}
+                            disabled={revokingId === s.sessionId}
+                            className="at-btn at-btn-secondary at-btn-sm text-red-400 hover:text-red-300 border-red-500/40"
+                          >
+                            {revokingId === s.sessionId ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Revoke
+                          </button>
+                          <button type="button" onClick={() => setPendingRevokeId(null)} className="at-btn at-btn-secondary at-btn-sm">
+                            <X size={12} />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setPendingRevokeId(s.sessionId)}
+                          className="at-btn at-btn-secondary at-btn-sm shrink-0"
+                        >
+                          Revoke
+                        </button>
+                      )
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <button type="button" onClick={removeToken} className="at-btn at-btn-secondary at-btn-sm">
             <LogOut size={13} /> Sign out

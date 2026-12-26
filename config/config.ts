@@ -19,6 +19,11 @@ export const API_ENDPOINTS = {
     VERIFY_ADMIN_TOKEN: '/AdminRoutes/verifyAdminAuthToken',
     ADMIN_ME: '/AdminRoutes/me',
     ADMIN_CHANGE_PASSWORD: '/AdminRoutes/me/password',
+
+    // Session management (#32): active devices for the signed-in admin's own account
+    SESSIONS_LIST: '/AdminRoutes/me/sessions',
+    SESSION_REVOKE: '/AdminRoutes/me/sessions/:sessionId',
+    SESSIONS_REVOKE_OTHERS: '/AdminRoutes/me/sessions/revoke-others',
     REGISTER_SERVER: '/AdminRoutes/registerServer',
     REGISTER_SHIPPER: '/AdminRoutes/registerShipper',
     LIST_SERVERS: '/AdminRoutes/listServers',

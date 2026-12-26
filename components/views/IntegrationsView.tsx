@@ -683,7 +683,7 @@ export const IntegrationsView: React.FC = () => {
           }`}
         >
           <BellRing size={14} />
-          <span>Alert Rules (Email · Slack · Webhooks)</span>
+          <span>Alert Rules</span>
         </button>
       </div>
 

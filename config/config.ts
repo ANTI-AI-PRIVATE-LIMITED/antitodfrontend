@@ -175,6 +175,16 @@ export const API_ENDPOINTS = {
     ONBOARDING_PROGRESS: '/AdminRoutes/onboarding',
     STAFF_ONBOARDING: '/AdminRoutes/staff/onboarding',
 
+    // Incident / case management (#05)
+    INCIDENTS_LIST: '/AdminRoutes/incidents',
+    INCIDENT_DETAIL: '/AdminRoutes/incidents/:caseId',
+    INCIDENT_ASSIGN: '/AdminRoutes/incidents/:caseId/assign',
+    INCIDENT_SEVERITY: '/AdminRoutes/incidents/:caseId/severity',
+    INCIDENT_STATUS: '/AdminRoutes/incidents/:caseId/status',
+    INCIDENT_NOTES: '/AdminRoutes/incidents/:caseId/notes',
+    INCIDENT_LINK_ALERT: '/AdminRoutes/incidents/:caseId/links',
+    INCIDENT_UNLINK_ALERT: '/AdminRoutes/incidents/:caseId/links/:notificationId',
+
     // ── Native ASM Scan Routes (/AsmScanRoutes/*) ──────────────────────────
     ASM_BOOTSTRAP: '/AsmScanRoutes/bootstrap',
     ASM_ACTIVE_WORKSPACE: '/AsmScanRoutes/active-workspace',

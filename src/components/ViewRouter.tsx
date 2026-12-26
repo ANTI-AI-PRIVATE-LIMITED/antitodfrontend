@@ -63,6 +63,7 @@ import AnalysisPage from '../pages/AnalysisPage';
 import SupportTicketsPage from '../pages/SupportTicketsPage';
 import StaffSupportQueuePage from '../pages/StaffSupportQueuePage';
 import NotificationCenterPage from '../pages/NotificationCenterPage';
+import IncidentsPage from '../pages/IncidentsPage';
 import PlaceholderPage from '../pages/PlaceholderPage';
 
 /* -------------------------------------------------------------------------- */
@@ -378,6 +379,10 @@ export default function ViewRouter({
 
     case 'notifications':
       renderedView = <NotificationCenterPage onNavigate={onNavigate} />;
+      break;
+
+    case 'incidents':
+      renderedView = <IncidentsPage onNavigate={onNavigate} />;
       break;
 
     case 'support_queue':

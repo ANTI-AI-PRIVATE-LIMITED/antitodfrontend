@@ -125,7 +125,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: 'Integrations',
     items: [
 
-      { id: 'integrations', icon: Cable, label: 'SIEM Connectors', desc: 'Real-time event pipelines & push/pull threat intelligence feeds.', status: 'live', permissionPrefix: 'integrations.' },
+      { id: 'integrations', icon: Cable, label: 'Integrations & Alert Rules', desc: 'Alert routing rules (Email, Slack, Webhooks) with cooldowns, plus SIEM/SOAR threat feeds.', status: 'live', permissionPrefix: 'integrations.' },
     ],
   },
   {

@@ -196,6 +196,12 @@ export const API_ENDPOINTS = {
     INTEGRATIONS_FEED: '/IntegrationsRoutes/feed',
     INTEGRATIONS_SOAR_ALERTS: '/IntegrationsRoutes/soar/alerts',
     INTEGRATIONS_HEALTH: '/IntegrationsRoutes/health',
+
+    // Alert Rules (Severity & Source Routing to Email / Slack / Webhooks)
+    ALERT_RULES: '/AdminRoutes/alert-rules',
+    ALERT_RULE: '/AdminRoutes/alert-rules/:ruleId',
+    ALERT_RULE_TEST: '/AdminRoutes/alert-rules/:ruleId/test',
+    ALERT_RULE_DELIVERIES: '/AdminRoutes/alert-rules/:ruleId/deliveries',
 } as const;
 
 export const AUTH_CONFIG = {

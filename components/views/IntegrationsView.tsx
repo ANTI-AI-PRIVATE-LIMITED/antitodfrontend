@@ -3,6 +3,7 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowRight,
+  BellRing,
   Boxes,
   Cable,
   Check,
@@ -51,6 +52,7 @@ import {
   DEMO_INTEL_FEED_PREVIEW,
   DEMO_SOAR_ALERTS,
 } from '../../src/data/demo/governanceAndBilling';
+import AlertRulesPanel from '../../src/components/integrations/AlertRulesPanel';
 
 const CONNECTOR_TYPE_LABELS: Record<AsmConnectorType, { label: string; desc: string; defaultHeader?: string }> = {
   webhook: {
@@ -114,6 +116,16 @@ export const IntegrationsView: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [filterType, setFilterType] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeSection, setActiveSection] = useState<'connectors' | 'alert-rules'>(() => {
+    if (typeof window === 'undefined') return 'connectors';
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    return tab === 'alert-rules' ? 'alert-rules' : 'connectors';
+  });
+  const [highlightedRuleId, setHighlightedRuleId] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return new URLSearchParams(window.location.search).get('rule');
+  });
+  const [openRuleCreateSignal, setOpenRuleCreateSignal] = useState(0);
 
   // Modal & confirmation states
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -189,6 +201,41 @@ export const IntegrationsView: React.FC = () => {
     resetConnectorFormState();
     setIsModalOpen(false);
   }, [resetConnectorFormState]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get('tab');
+      if (tab === 'alert-rules') {
+        setActiveSection('alert-rules');
+      } else if (tab === 'connectors') {
+        setActiveSection('connectors');
+      }
+      setHighlightedRuleId(params.get('rule'));
+    };
+    window.addEventListener('popstate', syncFromUrl);
+    window.addEventListener('antitode:locationchange', syncFromUrl);
+    return () => {
+      window.removeEventListener('popstate', syncFromUrl);
+      window.removeEventListener('antitode:locationchange', syncFromUrl);
+    };
+  }, []);
+
+  const switchSection = (nextSection: 'connectors' | 'alert-rules') => {
+    setActiveSection(nextSection);
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (nextSection === 'alert-rules') {
+      params.set('tab', 'alert-rules');
+    } else {
+      params.delete('tab');
+      params.delete('rule');
+      setHighlightedRuleId(null);
+    }
+    const qs = params.toString();
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+  };
 
   useEffect(() => {
     return () => {
@@ -519,7 +566,7 @@ export const IntegrationsView: React.FC = () => {
             </div>
             <div>
               <h1 className="text-xl font-bold text-white tracking-tight flex items-center gap-2 flex-wrap">
-                SIEM & SOAR Connectors
+                {activeSection === 'alert-rules' ? 'Alert Routing Rules' : 'SIEM & SOAR Connectors'}
                 {demoMode ? (
                   <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded border border-sky-500/40 bg-sky-500/10 text-sky-300">
                     DEMO SANDBOX
@@ -531,14 +578,16 @@ export const IntegrationsView: React.FC = () => {
                 )}
               </h1>
               <p className="text-xs text-neutral-400 mt-0.5">
-                Stream scoped attack surface risks and honeypot attacker indicators into Splunk, Elastic, Sentinel, and SOAR pipelines.
+                {activeSection === 'alert-rules'
+                  ? 'Route matching alerts by severity and source to Email, Slack, or Webhooks with cooldowns, test delivery, and owner error alerts.'
+                  : 'Stream scoped attack surface risks and honeypot attacker indicators into Splunk, Elastic, Sentinel, and SOAR pipelines.'}
               </p>
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
-          {canViewFeed && (
+          {canViewFeed && activeSection === 'connectors' && (
             <button
               type="button"
               onClick={() => {
@@ -552,17 +601,19 @@ export const IntegrationsView: React.FC = () => {
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={loadConnectors}
-            disabled={loading}
-            className="p-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700/80 text-neutral-300 transition-colors disabled:opacity-50"
-            title="Refresh connectors"
-          >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          </button>
+          {activeSection === 'connectors' && (
+            <button
+              type="button"
+              onClick={loadConnectors}
+              disabled={loading}
+              className="p-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700/80 text-neutral-300 transition-colors disabled:opacity-50"
+              title="Refresh connectors"
+            >
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            </button>
+          )}
 
-          {(canManageConnectors || demoMode) && (
+          {(canManageConnectors || demoMode) && activeSection === 'connectors' && (
             <button
               type="button"
               onClick={() => { if (!demoMode) openCreateModal(); }}
@@ -578,7 +629,62 @@ export const IntegrationsView: React.FC = () => {
               <span>Add Connector</span>
             </button>
           )}
+
+          {(canManageConnectors || demoMode) && activeSection === 'alert-rules' && (
+            <button
+              type="button"
+              onClick={() => {
+                if (!demoMode) setOpenRuleCreateSignal((c) => c + 1);
+              }}
+              disabled={demoMode}
+              title={demoMode ? 'Read-only in Demo Mode: sign in to configure alert rules' : undefined}
+              className={`px-4 py-2 rounded-xl text-xs font-medium flex items-center gap-2 transition-colors ${
+                demoMode
+                  ? 'bg-neutral-800/70 border border-neutral-700 text-neutral-500 cursor-not-allowed'
+                  : 'bg-accent hover:bg-accent-hover text-white shadow-lg shadow-accent/25'
+              }`}
+            >
+              <Plus size={15} />
+              <span>Add Alert Rule</span>
+            </button>
+          )}
         </div>
+      </div>
+
+      {/* Section Tabs */}
+      <div
+        role="tablist"
+        aria-label="Integrations sections"
+        className="inline-flex items-center gap-1.5 p-1 rounded-xl border border-neutral-800 bg-neutral-900/60"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSection === 'connectors'}
+          onClick={() => switchSection('connectors')}
+          className={`px-3.5 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors ${
+            activeSection === 'connectors'
+              ? 'bg-accent/15 text-accent border border-accent/40'
+              : 'text-neutral-400 hover:text-white border border-transparent'
+          }`}
+        >
+          <Cable size={14} />
+          <span>SIEM Connectors</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSection === 'alert-rules'}
+          onClick={() => switchSection('alert-rules')}
+          className={`px-3.5 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors ${
+            activeSection === 'alert-rules'
+              ? 'bg-accent/15 text-accent border border-accent/40'
+              : 'text-neutral-400 hover:text-white border border-transparent'
+          }`}
+        >
+          <BellRing size={14} />
+          <span>Alert Rules (Email · Slack · Webhooks)</span>
+        </button>
       </div>
 
       {demoMode && (
@@ -588,13 +694,24 @@ export const IntegrationsView: React.FC = () => {
         >
           <ShieldAlert size={18} className="shrink-0 text-sky-400" />
           <div>
-            <div className="font-bold text-sky-100">Public Demo Sandbox — Read-Only Connector Preview</div>
+            <div className="font-bold text-sky-100">Public Demo Sandbox — Read-Only Preview</div>
             <div className="text-sky-300/80 text-[11px] mt-0.5">
-              Inspect sample SIEM/SOAR pipeline configurations and telemetry feed payloads. Creating, editing, pushing, or deleting connectors is disabled without signing in.
+              Inspect sample SIEM/SOAR connectors, Alert Rules (Slack, Email, Webhook), retry logs, and telemetry payloads. Mutations and live deliveries are disabled without signing in.
             </div>
           </div>
         </div>
       )}
+
+      {activeSection === 'alert-rules' ? (
+        <AlertRulesPanel
+          demoMode={demoMode}
+          canManage={canManageConnectors}
+          canTest={canPushConnectors || canManageConnectors}
+          highlightedRuleId={highlightedRuleId}
+          openCreateSignal={openRuleCreateSignal}
+        />
+      ) : (
+        <>
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -1537,6 +1654,8 @@ export const IntegrationsView: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
       </div>
     </div>

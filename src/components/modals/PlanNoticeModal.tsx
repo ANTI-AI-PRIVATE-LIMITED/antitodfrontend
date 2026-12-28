@@ -30,8 +30,43 @@ export interface PlanNoticeEventDetail {
   upgradeUrl?: string;
 }
 
+export const PLAN_NOTICE_COOLDOWN_MS = 15 * 60 * 1000;
+export const PLAN_NOTICE_COOLDOWN_KEY = 'antitode.plan_notice_cooldown_until';
+
+export function isPlanNoticeInCooldown(now = Date.now()): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const raw = window.localStorage.getItem(PLAN_NOTICE_COOLDOWN_KEY);
+    if (!raw) return false;
+    const until = Number(raw);
+    return Number.isFinite(until) && until > now;
+  } catch {
+    return false;
+  }
+}
+
+export function recordPlanNoticeCooldown(now = Date.now()): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(PLAN_NOTICE_COOLDOWN_KEY, String(now + PLAN_NOTICE_COOLDOWN_MS));
+  } catch {
+    // Ignore storage quota / privacy mode failures
+  }
+}
+
+export function clearPlanNoticeCooldown(): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.removeItem(PLAN_NOTICE_COOLDOWN_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export const PlanNoticeModal: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const isOpenRef = React.useRef(false);
+  isOpenRef.current = isOpen;
   const [currentPlan, setCurrentPlan] = useState<PlanTier>(getStoredPlan);
   const [detail, setDetail] = useState<PlanNoticeEventDetail>({});
   const [type, setType] = useState<
@@ -63,31 +98,36 @@ export const PlanNoticeModal: React.FC = () => {
   }, [loadActivePlan]);
 
   useEffect(() => {
-    const handleInactive = (e: Event) => {
-      const custom = e as CustomEvent<PlanNoticeEventDetail>;
-      setDetail(custom.detail || {});
-      setType('INACTIVE');
+    const openFromApiNotice = (
+      nextType: 'INACTIVE' | 'LIMIT_REACHED' | 'FEATURE_UNAVAILABLE',
+      nextDetail: PlanNoticeEventDetail,
+    ) => {
+      // Passive API 402/403 triggers (including page refresh & background polls) respect the
+      // cooldown window so they do not repeatedly hijack the user's workspace.
+      if (isOpenRef.current || isPlanNoticeInCooldown()) {
+        return;
+      }
+      recordPlanNoticeCooldown();
+      setDetail(nextDetail);
+      setType(nextType);
       setErrorMessage(null);
       void loadActivePlan();
       setIsOpen(true);
+    };
+
+    const handleInactive = (e: Event) => {
+      const custom = e as CustomEvent<PlanNoticeEventDetail>;
+      openFromApiNotice('INACTIVE', custom.detail || {});
     };
 
     const handleLimit = (e: Event) => {
       const custom = e as CustomEvent<PlanNoticeEventDetail>;
-      setDetail(custom.detail || {});
-      setType('LIMIT_REACHED');
-      setErrorMessage(null);
-      void loadActivePlan();
-      setIsOpen(true);
+      openFromApiNotice('LIMIT_REACHED', custom.detail || {});
     };
 
     const handleFeature = (e: Event) => {
       const custom = e as CustomEvent<PlanNoticeEventDetail>;
-      setDetail(custom.detail || {});
-      setType('FEATURE_UNAVAILABLE');
-      setErrorMessage(null);
-      void loadActivePlan();
-      setIsOpen(true);
+      openFromApiNotice('FEATURE_UNAVAILABLE', custom.detail || {});
     };
 
     const handleOpenModal = (e: Event) => {
@@ -103,6 +143,7 @@ export const PlanNoticeModal: React.FC = () => {
       const custom = e as CustomEvent<{ plan: PlanTier }>;
       if (custom.detail?.plan) {
         setCurrentPlan(custom.detail.plan);
+        clearPlanNoticeCooldown();
       }
     };
 
@@ -138,7 +179,10 @@ export const PlanNoticeModal: React.FC = () => {
   useEffect(() => {
     if (!isOpen || isSubscribing) return;
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsOpen(false);
+      if (event.key === 'Escape') {
+        recordPlanNoticeCooldown();
+        setIsOpen(false);
+      }
       if (event.key !== 'Tab' || !panel.current) return;
       const controls = Array.from(panel.current.querySelectorAll<HTMLButtonElement>('button:enabled'))
         .filter(button => button.getClientRects().length);
@@ -166,7 +210,12 @@ export const PlanNoticeModal: React.FC = () => {
     ? ['free', 'basic', 'pro', 'enterprise'] : ['basic', 'pro', 'enterprise'];
   const selected = preview && tiers.includes(preview) ? preview :
     currentPlan === 'free' ? 'basic' : currentPlan === 'basic' ? 'pro' : 'enterprise';
-  const close = () => { if (!isSubscribing) setIsOpen(false); };
+  const close = () => {
+    if (!isSubscribing) {
+      recordPlanNoticeCooldown();
+      setIsOpen(false);
+    }
+  };
 
   const handleUpgrade = async (target: 'basic' | 'pro') => {
     if (isDemo) return;

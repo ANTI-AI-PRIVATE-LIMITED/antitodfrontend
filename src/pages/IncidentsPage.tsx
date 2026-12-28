@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -107,6 +107,25 @@ export default function IncidentsPage({ onNavigate: _onNavigate }: IncidentsPage
 
   const [teammates, setTeammates] = useState<RbacUser[]>([]);
   const [showAssignMenu, setShowAssignMenu] = useState(false);
+  const assignMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showAssignMenu) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (assignMenuRef.current && !assignMenuRef.current.contains(e.target as Node)) {
+        setShowAssignMenu(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowAssignMenu(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showAssignMenu]);
   const [noteText, setNoteText] = useState('');
   const [resolutionDraft, setResolutionDraft] = useState('');
   const [pendingStatus, setPendingStatus] = useState<CaseStatus | null>(null);
@@ -313,7 +332,7 @@ export default function IncidentsPage({ onNavigate: _onNavigate }: IncidentsPage
       </div>
 
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] gap-4 p-4 sm:p-6 overflow-hidden">
-        <div className="rounded-xl border border-[var(--at-border)] bg-[var(--at-panel)] flex flex-col overflow-hidden">
+        <div className="rounded-xl border border-[var(--at-border)] bg-[var(--at-surface)] flex flex-col overflow-hidden">
           <div className="flex-1 overflow-y-auto custom-scrollbar divide-y divide-[var(--at-border)]">
             {cases.length === 0 && !loadingList && (
               <div className="p-6 text-center text-xs text-neutral-500">No cases in this view.</div>
@@ -352,7 +371,7 @@ export default function IncidentsPage({ onNavigate: _onNavigate }: IncidentsPage
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--at-border)] bg-[var(--at-panel)] flex flex-col overflow-hidden">
+        <div className="rounded-xl border border-[var(--at-border)] bg-[var(--at-surface)] flex flex-col overflow-hidden">
           {!selectedId ? (
             <div className="flex-1 flex items-center justify-center text-sm text-neutral-500">
               Select a case to view its shared timeline.
@@ -385,9 +404,10 @@ export default function IncidentsPage({ onNavigate: _onNavigate }: IncidentsPage
               </div>
 
               <div className="flex items-center gap-3 flex-wrap text-xs">
-                <div className="relative">
+                <div className="relative" ref={assignMenuRef}>
                   <button
                     type="button"
+                    aria-expanded={showAssignMenu}
                     onClick={() => setShowAssignMenu((v) => !v)}
                     className="at-btn at-btn-secondary at-btn-sm"
                   >
@@ -396,7 +416,7 @@ export default function IncidentsPage({ onNavigate: _onNavigate }: IncidentsPage
                     <ChevronDown size={12} />
                   </button>
                   {showAssignMenu && (
-                    <div className="absolute z-10 mt-1 w-56 rounded-lg border border-[var(--at-border)] bg-[var(--at-panel)] shadow-xl p-1 max-h-64 overflow-y-auto">
+                    <div className="absolute left-0 top-full z-20 mt-1 w-56 rounded-lg border border-[var(--at-border-strong)] bg-[var(--at-surface-raised)] shadow-2xl p-1 max-h-64 overflow-y-auto">
                       {admin?.AdminID && (
                         <button
                           type="button"
@@ -532,7 +552,7 @@ export default function IncidentsPage({ onNavigate: _onNavigate }: IncidentsPage
 
       {showCreate && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-xl border border-[var(--at-border)] bg-[var(--at-panel)] p-5 space-y-4">
+          <div className="w-full max-w-md rounded-xl border border-[var(--at-border)] bg-[var(--at-surface)] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-[var(--at-text)]">New case</h3>
               <button type="button" onClick={() => setShowCreate(false)}>

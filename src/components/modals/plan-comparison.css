@@ -110,6 +110,21 @@
   .plans-grid dl { padding: 8px 0 12px; }
   .plans-grid dl div { min-height: 30px; font-size: 13px; }
 }
+@media (max-height: 760px) and (min-width: 981px) {
+  .plans-shade { padding: 14px; }
+  .plans-window { max-height: calc(100dvh - 28px); }
+  .plans-window header { padding: 18px 24px 12px; }
+  .plans-window h2 { font-size: 24px; }
+  .plans-body { padding: 2px 24px 14px; }
+  .plans-notice { padding: 9px 12px; margin-bottom: 12px; }
+  .plans-grid article { padding: 15px 16px; }
+  .plans-window h3 { margin-top: 10px; }
+  .plans-price { margin: 2px 0 12px; }
+  .plans-grid dl { padding: 8px 0 12px; }
+  .plans-grid dl div { min-height: 28px; }
+  .plans-action { height: 40px; }
+  .plans-window footer { padding: 11px 24px; }
+}
 @media (max-height: 570px) {
   .plans-window footer span { display: none; }
   .plans-window header,.plans-window footer { padding-block: 8px; }

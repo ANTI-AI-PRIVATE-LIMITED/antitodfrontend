@@ -4,6 +4,7 @@ import path from 'node:path';
 import apiClient from '../../api/client';
 import { API_ENDPOINTS } from '../../config/config';
 import alertRulesService from '../../api/services/alertRulesService';
+import { validateAlertDestinationUrl } from '../components/integrations/AlertRulesPanel';
 import { viewForPath } from '../data/routes';
 import { DEMO_ALERT_DELIVERIES, DEMO_ALERT_RULES } from '../data/demo/governanceAndBilling';
 
@@ -90,5 +91,18 @@ describe('Alert Rules Frontend — Service, UI Wiring, Secret Hygiene & Theme Co
     expect(integrationsSrc).toContain('AlertRulesPanel');
     expect(integrationsSrc).toContain('alert-rules');
     expect(ntfSrc).toContain('/integrations?tab=alert-rules');
+  });
+
+  test('validateAlertDestinationUrl blocks plain HTTP, credentials, internal IPs/localhost, and invalid Slack hosts client-side', () => {
+    expect(validateAlertDestinationUrl('http://hooks.slack.com/services/T/B/X', 'slack')).toContain('https://');
+    expect(validateAlertDestinationUrl('https://user:pass@hooks.slack.com/services/T/B/X', 'slack')).toContain('credentials');
+    expect(validateAlertDestinationUrl('https://127.0.0.1:8080/hook', 'webhook')).toContain('blocked');
+    expect(validateAlertDestinationUrl('https://localhost/hook', 'webhook')).toContain('blocked');
+    expect(validateAlertDestinationUrl('https://10.0.0.1/hook', 'webhook')).toContain('blocked');
+    expect(validateAlertDestinationUrl('https://169.254.169.254/latest', 'webhook')).toContain('blocked');
+    expect(validateAlertDestinationUrl('https://[::1]/hook', 'webhook')).toContain('blocked');
+    expect(validateAlertDestinationUrl('https://example.com/hook', 'slack')).toContain('hooks.slack.com');
+    expect(validateAlertDestinationUrl('https://hooks.slack.com/services/T00/B00/XXX', 'slack')).toBeNull();
+    expect(validateAlertDestinationUrl('https://alerts.example.com/webhook', 'webhook')).toBeNull();
   });
 });

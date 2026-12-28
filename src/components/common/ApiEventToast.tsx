@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   AlertTriangle,
   Lock,
@@ -19,31 +19,71 @@ export interface ApiToastItem {
   timestamp: number;
 }
 
+export const API_TOAST_DEDUPE_WINDOW_MS = 8000;
+
+export function buildApiToastKey(toast: Pick<ApiToastItem, 'type' | 'title' | 'message'>): string {
+  return `${toast.type}:${toast.title}:${toast.message}`;
+}
+
 interface ApiEventToastProps {
   onNavigate?: (view: string) => void;
 }
 
 export const ApiEventToast: React.FC<ApiEventToastProps> = ({ onNavigate }) => {
   const [toasts, setToasts] = useState<ApiToastItem[]>([]);
+  const recentKeysRef = useRef<Map<string, number>>(new Map());
+  const timeoutsRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  const clearToastTimer = useCallback((id: string) => {
+    const timer = timeoutsRef.current.get(id);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timeoutsRef.current.delete(id);
+    }
+  }, []);
 
   const removeToast = useCallback((id: string) => {
+    clearToastTimer(id);
     setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, [clearToastTimer]);
+
+  useEffect(() => {
+    return () => {
+      for (const timer of timeoutsRef.current.values()) {
+        clearTimeout(timer);
+      }
+      timeoutsRef.current.clear();
+    };
   }, []);
 
   const addToast = useCallback((toast: Omit<ApiToastItem, 'id' | 'timestamp'>) => {
-    const id = `api-toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const key = buildApiToastKey(toast);
+    const now = Date.now();
+    const lastShown = recentKeysRef.current.get(key);
+    if (lastShown !== undefined && now - lastShown < API_TOAST_DEDUPE_WINDOW_MS) {
+      return;
+    }
+    recentKeysRef.current.set(key, now);
+
+    const id = `api-toast-${now}-${Math.random().toString(36).slice(2, 7)}`;
     const newToast: ApiToastItem = {
       ...toast,
       id,
-      timestamp: Date.now(),
+      timestamp: now,
     };
 
-    setToasts((prev) => [newToast, ...prev.slice(0, 4)]);
+    setToasts((prev) => {
+      if (prev.some((t) => buildApiToastKey(t) === key)) {
+        return prev;
+      }
+      return [newToast, ...prev.slice(0, 4)];
+    });
 
-    // Auto dismiss after 8 seconds
-    setTimeout(() => {
+    const timer = setTimeout(() => {
+      timeoutsRef.current.delete(id);
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 8000);
+    }, API_TOAST_DEDUPE_WINDOW_MS);
+    timeoutsRef.current.set(id, timer);
   }, []);
 
   useEffect(() => {

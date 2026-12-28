@@ -13,6 +13,7 @@
   background: var(--theme-accent) !important;
   box-shadow: none !important;
 }
+.at-honeypot-page-v2 .at-btn-primary:disabled { opacity: .72; }
 .at-honeypot-page-v2 .at-btn-primary:hover { background: color-mix(in srgb,var(--theme-accent) 90%,var(--button-hover-tint,white)) !important; }
 .at-honeypot-page-v2 :is(.at-hp-search,.at-hp-filter,.at-hp-clear) {
   height: 40px;

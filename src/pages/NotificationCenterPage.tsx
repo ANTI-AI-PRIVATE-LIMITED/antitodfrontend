@@ -238,6 +238,16 @@ export default function NotificationCenterPage({ onNavigate }: NotificationCente
         description="Durable account inbox with severity triage, direct record links, and cross-device read state"
         actions={
           <div className="flex items-center gap-2">
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('/integrations?tab=alert-rules')}
+                className="at-btn at-btn-ghost flex items-center gap-1.5 text-xs border border-[var(--at-border)]"
+              >
+                <Sparkles size={13} className="text-accent" />
+                Alert Rules
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void loadInbox(true)}

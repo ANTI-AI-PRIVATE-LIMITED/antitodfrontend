@@ -40,6 +40,7 @@ const ROUTE_SLUGS: Record<string, string> = {
   accounts: 'accounts',
   service_health: 'service-health',
   settings: 'settings',
+  incidents: 'incident-management',
 };
 
 const DEPRECATED_VIEW_PREFIX = 'deprecated:';

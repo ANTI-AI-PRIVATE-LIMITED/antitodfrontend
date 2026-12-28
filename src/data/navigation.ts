@@ -22,6 +22,7 @@ import {
   Settings,
   Shield,
   ShieldAlert,
+  Siren,
   Skull,
   Users,
   type LucideIcon,
@@ -125,7 +126,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: 'Integrations',
     items: [
 
-      { id: 'integrations', icon: Cable, label: 'SIEM Connectors', desc: 'Real-time event pipelines & push/pull threat intelligence feeds.', status: 'live', permissionPrefix: 'integrations.' },
+      { id: 'integrations', icon: Cable, label: 'Integrations & Alert Rules', desc: 'Alert routing rules (Email, Slack, Webhooks) with cooldowns, plus SIEM/SOAR threat feeds.', status: 'live', permissionPrefix: 'integrations.' },
     ],
   },
   {
@@ -138,6 +139,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: 'service_health', icon: Activity, label: 'Service Health', desc: 'Live API availability, ingestion lag, and background worker status.', platformOnly: true },
       { id: 'support_queue', icon: Inbox, label: 'Support Queue', desc: 'Staff triage queue for customer support tickets, internal notes, and resolutions.', platformOnly: true },
       { id: 'support_tickets', icon: LifeBuoy, label: 'Support Tickets', desc: 'Submit tracked security support tickets, attach redacted logs, and monitor replies.' },
+      { id: 'incidents', icon: Siren, label: 'Incident Management', desc: 'Group alerts into a durable case with an owner, severity, shared timeline, and resolution notes.' },
       { id: 'notifications', icon: Bell, label: 'Notification Center', desc: 'Durable inbox of threat, health, agent, watchlist, and ticket updates with cross-device read state.' },
       { id: 'help', icon: HelpCircle, label: 'System Guide', desc: 'Documentation, shortcuts, and help topics.' },
     ],

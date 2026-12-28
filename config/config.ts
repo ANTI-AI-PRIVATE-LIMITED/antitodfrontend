@@ -19,6 +19,11 @@ export const API_ENDPOINTS = {
     VERIFY_ADMIN_TOKEN: '/AdminRoutes/verifyAdminAuthToken',
     ADMIN_ME: '/AdminRoutes/me',
     ADMIN_CHANGE_PASSWORD: '/AdminRoutes/me/password',
+
+    // Session management (#32): active devices for the signed-in admin's own account
+    SESSIONS_LIST: '/AdminRoutes/me/sessions',
+    SESSION_REVOKE: '/AdminRoutes/me/sessions/:sessionId',
+    SESSIONS_REVOKE_OTHERS: '/AdminRoutes/me/sessions/revoke-others',
     REGISTER_SERVER: '/AdminRoutes/registerServer',
     REGISTER_SHIPPER: '/AdminRoutes/registerShipper',
     LIST_SERVERS: '/AdminRoutes/listServers',
@@ -175,6 +180,16 @@ export const API_ENDPOINTS = {
     ONBOARDING_PROGRESS: '/AdminRoutes/onboarding',
     STAFF_ONBOARDING: '/AdminRoutes/staff/onboarding',
 
+    // Incident / case management (#05)
+    INCIDENTS_LIST: '/AdminRoutes/incidents',
+    INCIDENT_DETAIL: '/AdminRoutes/incidents/:caseId',
+    INCIDENT_ASSIGN: '/AdminRoutes/incidents/:caseId/assign',
+    INCIDENT_SEVERITY: '/AdminRoutes/incidents/:caseId/severity',
+    INCIDENT_STATUS: '/AdminRoutes/incidents/:caseId/status',
+    INCIDENT_NOTES: '/AdminRoutes/incidents/:caseId/notes',
+    INCIDENT_LINK_ALERT: '/AdminRoutes/incidents/:caseId/links',
+    INCIDENT_UNLINK_ALERT: '/AdminRoutes/incidents/:caseId/links/:notificationId',
+
     // ── Native ASM Scan Routes (/AsmScanRoutes/*) ──────────────────────────
     ASM_BOOTSTRAP: '/AsmScanRoutes/bootstrap',
     ASM_ACTIVE_WORKSPACE: '/AsmScanRoutes/active-workspace',
@@ -196,6 +211,12 @@ export const API_ENDPOINTS = {
     INTEGRATIONS_FEED: '/IntegrationsRoutes/feed',
     INTEGRATIONS_SOAR_ALERTS: '/IntegrationsRoutes/soar/alerts',
     INTEGRATIONS_HEALTH: '/IntegrationsRoutes/health',
+
+    // Alert Rules (Severity & Source Routing to Email / Slack / Webhooks)
+    ALERT_RULES: '/AdminRoutes/alert-rules',
+    ALERT_RULE: '/AdminRoutes/alert-rules/:ruleId',
+    ALERT_RULE_TEST: '/AdminRoutes/alert-rules/:ruleId/test',
+    ALERT_RULE_DELIVERIES: '/AdminRoutes/alert-rules/:ruleId/deliveries',
 } as const;
 
 export const AUTH_CONFIG = {

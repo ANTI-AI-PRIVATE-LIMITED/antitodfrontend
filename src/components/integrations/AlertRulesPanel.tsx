@@ -41,6 +41,90 @@ import {
 } from '../../data/demo/governanceAndBilling';
 import { formatRelativeAge } from '../../../api/services/serverHealthAlertsStore';
 
+const DEFAULT_PUBLIC_ORIGIN_CHECK = /^(0x[0-9a-f]+|0[0-7]+|\d+)$/i;
+
+function isPrivateOrInternalIpv4(host: string): boolean {
+  const parts = host.split('.');
+  if (parts.length !== 4 || !parts.every((p) => /^\d{1,3}$/.test(p))) return false;
+  const nums = parts.map(Number);
+  if (nums.some((n) => n < 0 || n > 255)) return true;
+  const [a, b] = nums;
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 192 && b === 0) ||
+    (a === 198 && (b === 18 || b === 19)) ||
+    a >= 224
+  );
+}
+
+export function isPrivateOrInternalHostname(rawHostname: string): boolean {
+  const host = rawHostname.trim().toLowerCase().replace(/^\[|\]$/g, '').split('%')[0];
+  if (!host) return true;
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    return true;
+  }
+  if (DEFAULT_PUBLIC_ORIGIN_CHECK.test(host)) return true;
+  if (isPrivateOrInternalIpv4(host)) return true;
+
+  if (host.includes(':')) {
+    const bare = host.split('/')[0];
+    if (bare.startsWith('::ffff:')) {
+      const mapped = bare.slice('::ffff:'.length);
+      return mapped.includes('.') ? isPrivateOrInternalIpv4(mapped) : true;
+    }
+    return (
+      bare === '::' ||
+      bare === '::1' ||
+      /^0{1,4}(:0{1,4}){6}:0{0,3}[01]$/.test(bare) ||
+      /^fe[89ab][0-9a-f]?:/i.test(bare) ||
+      /^f[cd][0-9a-f]{0,2}:/i.test(bare) ||
+      bare.startsWith('ff')
+    );
+  }
+
+  return false;
+}
+
+export function validateAlertDestinationUrl(
+  rawUrl: string,
+  channel: 'slack' | 'webhook'
+): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return 'Enter a valid HTTPS URL.';
+  }
+  if (parsed.protocol !== 'https:') {
+    return 'Destination URL must use https:// (plain HTTP and internal IPs are blocked).';
+  }
+  if (parsed.username || parsed.password) {
+    return 'Destination URL must not contain embedded credentials.';
+  }
+  if (isPrivateOrInternalHostname(parsed.hostname)) {
+    return 'Private, loopback, and internal addresses are blocked for security.';
+  }
+  if (channel === 'slack') {
+    const host = parsed.hostname.toLowerCase();
+    const isSlackHost = host === 'hooks.slack.com' || host === 'hooks.slack-gov.com';
+    if (!isSlackHost || !parsed.pathname.startsWith('/services/')) {
+      return 'Slack webhook URL must start with https://hooks.slack.com/services/...';
+    }
+  }
+  return null;
+}
+
 interface AlertRulesPanelProps {
   demoMode: boolean;
   canManage: boolean;
@@ -455,9 +539,12 @@ export const AlertRulesPanel: React.FC<AlertRulesPanelProps> = ({
       return;
     }
 
-    if (urlTrimmed && !urlTrimmed.toLowerCase().startsWith('https://')) {
-      setFormError('Destination URL must use https:// (plain HTTP and internal IPs are blocked).');
-      return;
+    if (urlTrimmed && (formChannel === 'slack' || formChannel === 'webhook')) {
+      const urlErr = validateAlertDestinationUrl(urlTrimmed, formChannel);
+      if (urlErr) {
+        setFormError(urlErr);
+        return;
+      }
     }
 
     setSaving(true);

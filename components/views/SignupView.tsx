@@ -327,10 +327,10 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
               </div>
               {/* Initial subscription tier */}
               <div className="space-y-1.5 pt-0.5">
-                <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider font-mono">
+                <span id="signup-plan-label" className="block text-xs font-bold text-neutral-300 uppercase tracking-wider font-mono">
                   Choose a plan
-                </label>
-                <div className="tiers">
+                </span>
+                <div className="tiers" role="group" aria-labelledby="signup-plan-label">
                   <button type="button" onClick={() => setPlan('free')} aria-pressed={plan === 'free'}>
                     <strong>Free</strong>No card needed<br/>1 honeypot · 1,000 events/month · CSV export
                   </button>

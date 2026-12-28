@@ -91,5 +91,10 @@ describe('05 Incident Management Frontend — Endpoints, Service & Navigation Wi
 
     const routes = fs.readFileSync(path.join(ROOT, 'src/data/routes.ts'), 'utf8');
     expect(routes).toContain("incidents: 'incident-management'");
+
+    const incidentsPage = fs.readFileSync(path.join(ROOT, 'src/pages/IncidentsPage.tsx'), 'utf8');
+    expect(incidentsPage).not.toContain('--at-panel');
+    expect(incidentsPage).toContain('bg-[var(--at-surface-raised)]');
+    expect(incidentsPage).toContain('aria-expanded={showAssignMenu}');
   });
 });

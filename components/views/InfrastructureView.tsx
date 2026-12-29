@@ -22,11 +22,13 @@ import {
     ListDeploymentsResponse, ListTemplatesResponse, DeploymentTemplate,
     AgentMetrics, RegisterAgentResponse, DeployStackResponse,
     AgentInstallScriptResponse, DeleteAgentHardResponse,
+    AssetImportanceLevel,
 } from '../../api/services/agentService';
 import { formatRelativeAge, serverHealthAlertsStore } from '../../api/services/serverHealthAlertsStore';
 import { handleApiError } from '../../api/client';
 import { useAuth } from '../../contexts/AuthContext';
 import { isPublicDemo } from '../../src/utils/demoMode';
+import { ASSET_IMPORTANCE_OPTIONS } from '../../src/utils/riskScoring';
 import { isValidAllowedIp, isValidIpAddress } from '../../src/utils/networkValidation';
 import { ensureHostNetworkingCompose, inspectComposeNetworking } from '../../src/utils/honeypotCompose';
 import {
@@ -124,6 +126,26 @@ const connectionHealthBadge = (health?: EvaluatedServerHealth, fallbackAgentStat
     return (
         <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-[10px] font-mono font-bold whitespace-nowrap ${c.cls}`}>
             <span className={`w-1.5 h-1.5 rounded-full ${c.dot}`} />
+            {c.label}
+        </span>
+    );
+};
+
+const assetImportanceBadge = (importance?: AssetImportanceLevel | null, role?: string | null) => {
+    const map: Record<string, { label: string; cls: string }> = {
+        critical: { label: 'CRIT 1.30x', cls: 'text-red-300 bg-red-500/15 border-red-500/35' },
+        high:     { label: 'HIGH 1.15x', cls: 'text-orange-300 bg-orange-500/15 border-orange-500/35' },
+        standard: { label: 'STD 1.00x',  cls: 'text-neutral-300 bg-[#181818] border-[#333]' },
+        low:      { label: 'LOW 0.80x',  cls: 'text-neutral-400 bg-[#141414] border-[#262626]' },
+        unset:    { label: 'UNSET',      cls: 'text-amber-300 bg-amber-500/10 border-amber-500/30 border-dashed' },
+    };
+    const key = importance && map[importance] ? importance : 'unset';
+    const c = map[key];
+    return (
+        <span
+            title={role ? `Asset Role: ${role}` : importance ? `Risk importance: ${importance}` : 'Asset importance not set (neutral 1.00x fallback)'}
+            className={`px-1.5 py-0.5 rounded border text-[9px] font-mono font-bold uppercase tracking-wider whitespace-nowrap ${c.cls}`}
+        >
             {c.label}
         </span>
     );
@@ -703,7 +725,10 @@ const RegisterServerModal: React.FC<{
     onSuccess: () => void;
     onClose: () => void;
 }> = ({ onSuccess, onClose }) => {
-    const [form, setForm] = useState({ ServerId: '', Hostname: '', PublicIp: '', Region: '', PrivateIp: '', Provider: 'aws', Os: '' });
+    const [form, setForm] = useState({
+        ServerId: '', Hostname: '', PublicIp: '', Region: '', PrivateIp: '', Provider: 'aws', Os: '',
+        AssetImportance: '' as '' | AssetImportanceLevel, AssetRole: '',
+    });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [fieldErrors, setFieldErrors] = useState<Partial<Record<'PublicIp' | 'PrivateIp', string>>>({});
@@ -749,6 +774,8 @@ const RegisterServerModal: React.FC<{
                 ...(form.PrivateIp.trim() ? { PrivateIp: form.PrivateIp.trim() } : {}),
                 ...(form.Provider.trim() ? { Provider: form.Provider.trim() } : {}),
                 ...(form.Os.trim() ? { Os: form.Os.trim() } : {}),
+                ...(form.AssetImportance ? { AssetImportance: form.AssetImportance } : {}),
+                ...(form.AssetRole.trim() ? { AssetRole: form.AssetRole.trim() } : {}),
             });
             onSuccess();
         } catch (e: any) {
@@ -814,6 +841,35 @@ const RegisterServerModal: React.FC<{
                             </div>
                         );
                     })}
+                    <div className="pt-1 border-t border-[#222] space-y-2.5">
+                        <div>
+                            <label className="text-xs text-[#AAA] font-mono block mb-1">
+                                Asset Importance Tier <span className="text-neutral-600">(risk multiplier, optional)</span>
+                            </label>
+                            <select
+                                value={form.AssetImportance}
+                                onChange={e => set('AssetImportance', e.target.value)}
+                                className="w-full bg-[#151515] border border-[#333] text-neutral-200 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-accent"
+                            >
+                                <option value="">Unclassified (neutral 1.00x default)</option>
+                                <option value="critical">Critical — 1.30x (Production / Crown Jewel)</option>
+                                <option value="high">High — 1.15x (Core Service)</option>
+                                <option value="standard">Standard — 1.00x (Normal Workload)</option>
+                                <option value="low">Low — 0.80x (Isolated Decoy / Lab)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="text-xs text-[#AAA] font-mono block mb-1">
+                                Asset Role <span className="text-neutral-600">(optional)</span>
+                            </label>
+                            <input
+                                value={form.AssetRole}
+                                onChange={e => set('AssetRole', e.target.value)}
+                                placeholder="e.g. Production SSH Bastion / Perimeter Decoy"
+                                className="w-full bg-[#151515] border border-[#333] text-neutral-200 rounded-lg px-3 py-2 text-sm font-mono placeholder-neutral-600 focus:outline-none focus:border-accent"
+                            />
+                        </div>
+                    </div>
                     {error && (
                         <div className="flex flex-col gap-2 text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded p-3">
                             <div className="flex items-start gap-2">
@@ -1076,6 +1132,11 @@ const ServerDetailPanel: React.FC<{
     const [shipperActionError, setShipperActionError] = useState('');
     const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
     const [maintClearing, setMaintClearing] = useState(false);
+    const [assetImportanceDraft, setAssetImportanceDraft] = useState<AssetImportanceLevel | null>(server.AssetImportance ?? null);
+    const [assetRoleDraft, setAssetRoleDraft] = useState<string>(server.AssetRole ?? '');
+    const [importanceSaving, setImportanceSaving] = useState(false);
+    const [importanceError, setImportanceError] = useState('');
+    const [importanceSaved, setImportanceSaved] = useState(false);
     const [containersLoadSlow, setContainersLoadSlow] = useState(false);
     const containersListAbortRef = useRef<AbortController | null>(null);
 
@@ -1169,6 +1230,46 @@ const ServerDetailPanel: React.FC<{
     useEffect(() => () => {
         containersListAbortRef.current?.abort();
     }, []);
+
+    useEffect(() => {
+        const nextImportance = detail?.server.AssetImportance !== undefined
+            ? detail.server.AssetImportance
+            : (server.AssetImportance ?? null);
+        const nextRole = detail?.server.AssetRole !== undefined
+            ? (detail.server.AssetRole ?? '')
+            : (server.AssetRole ?? '');
+        setAssetImportanceDraft(nextImportance);
+        setAssetRoleDraft(nextRole);
+        setImportanceError('');
+        setImportanceSaved(false);
+    }, [server.ServerId, server.AssetImportance, server.AssetRole, detail?.server.AssetImportance, detail?.server.AssetRole]);
+
+    const doSaveAssetImportance = async () => {
+        if (demoMode) return;
+        setImportanceSaving(true);
+        setImportanceError('');
+        setImportanceSaved(false);
+        try {
+            const res = await agentService.updateServerImportance(server.ServerId, {
+                assetImportance: assetImportanceDraft,
+                assetRole: assetRoleDraft.trim() || null,
+            });
+            setDetail(prev => prev ? {
+                ...prev,
+                server: {
+                    ...prev.server,
+                    AssetImportance: res.server.AssetImportance,
+                    AssetRole: res.server.AssetRole,
+                },
+            } : prev);
+            setImportanceSaved(true);
+            onRefreshList();
+        } catch (e: any) {
+            setImportanceError(e?.response?.data?.message ?? 'Failed to update asset importance');
+        } finally {
+            setImportanceSaving(false);
+        }
+    };
 
     useEffect(() => {
         if (tab !== 'containers' || !loading) {
@@ -1273,9 +1374,10 @@ const ServerDetailPanel: React.FC<{
             {/* Panel Header */}
             <div className="p-4 border-b border-[#222] flex items-center justify-between shrink-0">
                 <div>
-                    <div className="flex items-center gap-2 mb-0.5">
+                    <div className="flex flex-wrap items-center gap-2 mb-0.5">
                         <span className="text-base font-bold text-white font-cyber">{server.Hostname}</span>
                         {agentStatusBadge(server.agent.isRegistered ? server.agent.status : 'none')}
+                        {assetImportanceBadge(detail?.server.AssetImportance ?? server.AssetImportance, detail?.server.AssetRole ?? server.AssetRole)}
                     </div>
                     <div className="text-xs text-[#888] font-mono">{server.PublicIp} · {server.Region} · {server.Provider}</div>
                 </div>
@@ -1428,6 +1530,74 @@ const ServerDetailPanel: React.FC<{
                                 </div>
                             );
                         })()}
+
+                        {/* Asset Importance & Risk Priority Tier */}
+                        <div className="bg-[#111] border border-[#222] rounded-xl p-4 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <h4 className="text-xs font-bold text-[#AAA] uppercase tracking-widest font-mono">Asset Importance &amp; Risk Weight</h4>
+                                    {assetImportanceBadge(assetImportanceDraft, assetRoleDraft.trim() || null)}
+                                </div>
+                                {importanceSaved && (
+                                    <span className="text-[11px] font-mono text-emerald-400">Saved</span>
+                                )}
+                            </div>
+                            <p className="text-[11px] text-[#888] font-mono leading-relaxed">
+                                Scales threat and incident priority scores when events target this host ({ASSET_IMPORTANCE_OPTIONS.find(o => o.id === assetImportanceDraft)?.hint ?? 'Neutral 1.00x baseline'}).
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                                {ASSET_IMPORTANCE_OPTIONS.map(opt => {
+                                    const active = assetImportanceDraft === opt.id;
+                                    return (
+                                        <button
+                                            key={opt.tier}
+                                            type="button"
+                                            disabled={!demoMode && !can('infrastructure.servers.manage')}
+                                            onClick={() => {
+                                                if (demoMode) return;
+                                                setAssetImportanceDraft(opt.id);
+                                                setImportanceSaved(false);
+                                            }}
+                                            title={demoMode ? DEMO_INFRA_TOOLTIP : opt.hint}
+                                            className={`px-2.5 py-1 rounded-lg border text-[11px] font-mono transition-colors ${
+                                                active
+                                                    ? 'bg-accent/15 border-accent/50 text-accent font-bold'
+                                                    : 'bg-[#151515] border-[#2B2B2B] text-neutral-300 hover:border-[#444]'
+                                            } ${(!demoMode && !can('infrastructure.servers.manage')) ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                        >
+                                            {opt.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
+                                <input
+                                    type="text"
+                                    value={assetRoleDraft}
+                                    readOnly={demoMode || !can('infrastructure.servers.manage')}
+                                    onChange={e => { setAssetRoleDraft(e.target.value); setImportanceSaved(false); }}
+                                    placeholder="Asset role (e.g. Production SSH Bastion)"
+                                    title={demoMode ? DEMO_INFRA_TOOLTIP : 'Optional business role shown in risk breakdowns'}
+                                    className="flex-1 bg-[#151515] border border-[#2C2C2C] text-neutral-200 rounded-lg px-3 py-1.5 text-xs font-mono placeholder-neutral-600 focus:outline-none focus:border-accent"
+                                />
+                                {(demoMode || can('infrastructure.servers.manage')) && (
+                                    <button
+                                        type="button"
+                                        disabled={demoMode || importanceSaving}
+                                        aria-disabled={demoMode || undefined}
+                                        title={demoMode ? DEMO_INFRA_TOOLTIP : 'Save asset importance tier for risk scoring'}
+                                        onClick={doSaveAssetImportance}
+                                        className="px-3 py-1.5 rounded-lg bg-accent/10 border border-accent/35 text-accent text-xs font-mono font-bold hover:bg-accent/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 shrink-0"
+                                    >
+                                        {importanceSaving && <Loader2 size={12} className="animate-spin" />}
+                                        Save Importance
+                                    </button>
+                                )}
+                            </div>
+                            {importanceError && (
+                                <p className="text-[11px] font-mono text-red-400">{importanceError}</p>
+                            )}
+                        </div>
 
                         {/* Server Info */}
                         <div className="bg-[#111] border border-[#222] rounded-xl p-4 space-y-3">
@@ -2456,9 +2626,12 @@ export const InfrastructureView: React.FC = () => {
                             {overview?.servers.map(srv => (
                                 <button key={srv.ServerId} onClick={() => setSelectedServer(selectedServer?.ServerId === srv.ServerId ? null : srv)} className={`w-full grid grid-cols-[1fr_auto_auto_auto_auto] gap-3 items-center px-4 py-3 border-b border-[#222] text-left transition-colors hover:bg-white/5 ${selectedServer?.ServerId === srv.ServerId ? 'bg-accent/5 border-l-2 border-l-accent' : ''}`}>
                                     <div className="min-w-0">
-                                        <div className="text-sm font-bold text-white font-mono truncate">{srv.Hostname}</div>
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <span className="text-sm font-bold text-white font-mono truncate">{srv.Hostname}</span>
+                                            {assetImportanceBadge(srv.AssetImportance, srv.AssetRole)}
+                                        </div>
                                         <div className="text-[11px] text-[#888] font-mono truncate">
-                                            {srv.PublicIp} · {srv.Region} · {srv.Provider}
+                                            {srv.PublicIp} · {srv.Region} · {srv.Provider}{srv.AssetRole ? ` · ${srv.AssetRole}` : ''}
                                         </div>
                                         {(srv.health?.lastHeartbeatAt || srv.health?.lastEventAt || srv.health?.inMaintenance) && (
                                             <div className="text-[10px] text-neutral-500 font-mono mt-0.5 truncate">

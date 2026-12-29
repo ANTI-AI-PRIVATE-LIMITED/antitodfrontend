@@ -106,6 +106,7 @@ export const API_ENDPOINTS = {
     // V3 HoneyPot endpoints (latest)
     GET_HOSTS_V3: '/HoneyPotRoutes/v3/hosts',
     GET_HOST_DETAILS_V3: '/HoneyPotRoutes/v3/hosts/:ip',
+    GET_HOST_RISK_BREAKDOWN_V3: '/HoneyPotRoutes/v3/hosts/:ip/risk-breakdown',
     GET_HOST_EVENTS_V3: '/HoneyPotRoutes/v3/hosts/:ip/events',
     GET_HOST_COMMANDS_V3: '/HoneyPotRoutes/v3/hosts/:ip/commands',
     GET_STATS_V3: '/HoneyPotRoutes/v3/stats',
@@ -132,6 +133,7 @@ export const API_ENDPOINTS = {
     // Server overview
     SERVERS_OVERVIEW: '/AdminRoutes/servers/overview',
     SERVER_OVERVIEW: '/AdminRoutes/servers/:serverId/overview',
+    SERVER_IMPORTANCE: '/AdminRoutes/servers/:serverId/importance',
     SERVER_HEALTH_ALERTS: '/AdminRoutes/servers/health-alerts',
     SERVER_HEALTH_ALERT_ACK: '/AdminRoutes/servers/health-alerts/:alertId/acknowledge',
     SERVER_HEALTH_ALERTS_ACK_ALL: '/AdminRoutes/servers/health-alerts/acknowledge-all',

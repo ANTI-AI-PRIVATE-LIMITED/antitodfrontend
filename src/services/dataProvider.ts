@@ -16,6 +16,7 @@ import { fetchRemoteMalpedia } from '../../services/malpedia';
 import { fetchMitreFromSource } from '../../services/mitre';
 import { mergeActorProfiles } from './actorEnrichment';
 import { isPublicDemo } from '../utils/demoMode';
+import { buildBreakdownFromAnalyzedHost } from '../utils/riskScoring';
 
 import {
   honeypotServiceV3,
@@ -65,12 +66,16 @@ const REPUTATION_BLOCKLIST_REGEX = /ipsum|abuseipdb|otx|blocklist|spamhaus/i;
 export function transformHostV3ToAnalyzedHost(host: HostV3): AnalyzedHost {
   const labels = host.detection_labels || [];
   const isReputationListed = labels.some((label) => REPUTATION_BLOCKLIST_REGEX.test(label));
+  const riskBreakdown = host.risk_breakdown ?? null;
 
   return {
     ip: host.src_ip,
     country: host.geo_country || 'Unknown',
     countryCode: (host as any).geo_country_code || undefined,
     totalScore: host.threat_score || 0,
+    priorityScore: host.priority_score ?? riskBreakdown?.priorityScore ?? host.threat_score ?? 0,
+    priorityLevel: ((host.priority_level ?? riskBreakdown?.priorityLevel ?? host.risk_level ?? 'low').toUpperCase() as any),
+    riskBreakdown,
     signatures: labels.map((label) => ({
       name: label,
       category: 'Honeypot Detection',
@@ -196,7 +201,17 @@ export const dataProvider = {
    * Fetch attacking hosts. Returns AnalyzedHost array for existing UI views.
    */
   getHosts: async (params?: GetHostsV3Params, opts?: DataFetchOptions): Promise<AnalyzedHost[]> => {
-    if (isPublicDemo()) return DEMO_HOSTS;
+    if (isPublicDemo()) {
+      return DEMO_HOSTS.map((host) => {
+        const riskBreakdown = buildBreakdownFromAnalyzedHost(host);
+        return {
+          ...host,
+          priorityScore: riskBreakdown.priorityScore,
+          priorityLevel: riskBreakdown.priorityLevel.toUpperCase() as AnalyzedHost['priorityLevel'],
+          riskBreakdown,
+        };
+      });
+    }
     try {
       const resp = await honeypotServiceV3.getHosts(params);
       if (resp && Array.isArray(resp.hosts)) {

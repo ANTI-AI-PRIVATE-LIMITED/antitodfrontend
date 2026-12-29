@@ -190,6 +190,11 @@ export const API_ENDPOINTS = {
     INCIDENT_LINK_ALERT: '/AdminRoutes/incidents/:caseId/links',
     INCIDENT_UNLINK_ALERT: '/AdminRoutes/incidents/:caseId/links/:notificationId',
 
+    // Investigation graph (#13)
+    INVESTIGATION_CORRELATE: '/AdminRoutes/investigation/correlate',
+    INVESTIGATION_NODE_EDGES: '/AdminRoutes/investigation/graph/:nodeType/:nodeId',
+    INVESTIGATION_EDGE_EVIDENCE: '/AdminRoutes/investigation/edge/:linkId',
+
     // ── Native ASM Scan Routes (/AsmScanRoutes/*) ──────────────────────────
     ASM_BOOTSTRAP: '/AsmScanRoutes/bootstrap',
     ASM_ACTIVE_WORKSPACE: '/AsmScanRoutes/active-workspace',

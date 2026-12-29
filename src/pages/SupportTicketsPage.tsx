@@ -66,6 +66,27 @@ export default function SupportTicketsPage({ onNavigate }: SupportTicketsPagePro
   const [newPriority, setNewPriority] = useState<TicketPriority>('normal');
   const [newBody, setNewBody] = useState('');
   const [newFiles, setNewFiles] = useState<File[]>([]);
+
+  useEffect(() => {
+    const applyCreateQuery = () => {
+      if (typeof window === 'undefined') return;
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get('new') !== '1') return;
+      const subject = qs.get('subject')?.trim();
+      const body = qs.get('body')?.trim();
+      const priority = qs.get('priority')?.trim() as TicketPriority | undefined;
+      if (subject) setNewSubject(subject.slice(0, 300));
+      if (body) setNewBody(body.slice(0, 10000));
+      if (priority && ['low', 'normal', 'high', 'urgent'].includes(priority)) {
+        setNewPriority(priority);
+      }
+      setShowCreate(true);
+    };
+
+    applyCreateQuery();
+    window.addEventListener('antitode:locationchange', applyCreateQuery);
+    return () => window.removeEventListener('antitode:locationchange', applyCreateQuery);
+  }, []);
   const createFileInputRef = useRef<HTMLInputElement>(null);
 
   // Reply state

@@ -17,13 +17,31 @@ import {
   History,
 } from 'lucide-react';
 import {
+  FileText as ReceiptDocIcon,
+  Download as DownloadPdfIcon,
+  RefreshCw as ReconcileSpinIcon,
+  CheckCircle2 as ReconciledCheckIcon,
+  AlertTriangle as PaymentWarnIcon,
+  Clock as PendingClockIcon,
+  ExternalLink as ExternalLinkIcon,
+  ArrowUpRight as TicketArrowIcon,
+  Receipt as InvoiceReceiptIcon,
+  ShieldCheck as VerifiedShieldIcon,
+  Undo2 as RefundUndoIcon,
+} from 'lucide-react';
+import {
   billingService,
+  formatPaiseCurrency,
   type BillingHistoryResponse,
+  type BillingInvoiceDTO,
+  type BillingInvoiceSummary,
+  type BillingPaymentStatus,
   type BillingPlanId,
   type BillingPlansResponse,
   type BillingUsage,
   type SubscriptionStatus,
 } from '../../api/services/billingService';
+import { DEMO_BILLING_INVOICES } from '../../src/data/demo/governanceAndBilling';
 import { handleApiError } from '../../api/client';
 import { useAuth } from '../../contexts/AuthContext';
 import { isPublicDemo } from '../../src/utils/demoMode';
@@ -46,6 +64,216 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigate }) => {
   const { can } = useAuth();
   const demoMode = isPublicDemo();
   const canManageBilling = !demoMode && can('rbac.users.manage');
+  const canAccessReceipts = demoMode || can('billing.receipts.read') || can('rbac.users.manage');
+
+  const [invoices, setInvoices] = useState<BillingInvoiceDTO[]>([]);
+  const [invoiceSummary, setInvoiceSummary] = useState<BillingInvoiceSummary | null>(null);
+  const [invoiceStatusFilter, setInvoiceStatusFilter] = useState<'all' | 'paid' | 'refunded' | 'pending' | 'failed'>('all');
+  const [invoicesLoading, setInvoicesLoading] = useState(false);
+  const [invoicesError, setInvoicesError] = useState<string | null>(null);
+  const [reconcilingInvoices, setReconcilingInvoices] = useState(false);
+  const [reconcileNotice, setReconcileNotice] = useState<string | null>(null);
+  const [downloadingInvoiceId, setDownloadingInvoiceId] = useState<string | null>(null);
+
+  const loadInvoices = useCallback(async () => {
+    if (!canAccessReceipts) {
+      setInvoices([]);
+      setInvoiceSummary(null);
+      return;
+    }
+    if (demoMode) {
+      setInvoices(DEMO_BILLING_INVOICES.invoices);
+      setInvoiceSummary(DEMO_BILLING_INVOICES.summary);
+      setInvoicesError(null);
+      return;
+    }
+    setInvoicesLoading(true);
+    setInvoicesError(null);
+    try {
+      const res = await billingService.listInvoices();
+      setInvoices(res.invoices);
+      setInvoiceSummary(res.summary);
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        (err instanceof Error ? err.message : 'Unable to load invoices and receipts.');
+      setInvoicesError(msg);
+    } finally {
+      setInvoicesLoading(false);
+    }
+  }, [canAccessReceipts, demoMode]);
+
+  useEffect(() => {
+    void loadInvoices();
+  }, [loadInvoices]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !canAccessReceipts || demoMode) return;
+    const onBillingUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ action?: string; paymentId?: string; subscriptionId?: string }>).detail;
+      if (detail?.action === 'checkout' && (detail.paymentId || detail.subscriptionId)) {
+        void billingService
+          .reconcileInvoices({
+            paymentId: detail.paymentId,
+            subscriptionId: detail.subscriptionId,
+          })
+          .then((res) => {
+            setInvoices(res.invoices || []);
+            setInvoiceSummary(res.summary || null);
+          })
+          .catch(() => {
+            void loadInvoices();
+          });
+      } else {
+        void loadInvoices();
+      }
+    };
+    window.addEventListener('antitode:billing-updated', onBillingUpdated);
+    return () => window.removeEventListener('antitode:billing-updated', onBillingUpdated);
+  }, [canAccessReceipts, demoMode, loadInvoices]);
+
+  const handleReconcileInvoices = async () => {
+    if (demoMode) {
+      setReconcileNotice('Public demo workspace uses pre-reconciled sample receipts.');
+      return;
+    }
+    setReconcilingInvoices(true);
+    setReconcileNotice(null);
+    setInvoicesError(null);
+    try {
+      const res = await billingService.reconcileInvoices();
+      setInvoices(res.invoices || []);
+      setInvoiceSummary(res.summary || null);
+      setReconcileNotice(
+        res.gatewayConfigured
+          ? `Reconciled ${res.reconciledCount} transaction record${res.reconciledCount === 1 ? '' : 's'} with Razorpay.`
+          : 'Razorpay API keys are not configured; showing webhook-reconciled records.'
+      );
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        (err instanceof Error ? err.message : 'Failed to reconcile transactions.');
+      setInvoicesError(msg);
+    } finally {
+      setReconcilingInvoices(false);
+    }
+  };
+
+  const handleDownloadReceipt = async (invoice: BillingInvoiceDTO) => {
+    if (!invoice.canDownloadReceipt) return;
+    setDownloadingInvoiceId(invoice.invoiceId);
+    setInvoicesError(null);
+    try {
+      if (demoMode) {
+        const lines = [
+          'ANTITODE PAYMENT RECEIPT (DEMO SAMPLE)',
+          `Receipt Number: ${invoice.receiptNumber || 'N/A'}`,
+          `Invoice Number: ${invoice.invoiceNumber || invoice.invoiceId}`,
+          `Plan: ${invoice.planLabel}`,
+          `Amount Paid: ${formatPaiseCurrency(invoice.amountPaise, invoice.currency)}`,
+          `Refunded / Adjusted: ${formatPaiseCurrency(invoice.amountRefundedPaise, invoice.currency)}`,
+          `Net Settled: ${formatPaiseCurrency(invoice.netAmountPaise, invoice.currency)}`,
+          `Payment Status: ${invoice.paymentStatus.toUpperCase()}`,
+          `Reconciliation: ${invoice.reconciliationStatus.toUpperCase()}`,
+        ];
+        const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+        const stream = [
+          'BT',
+          '/F1 11 Tf',
+          '50 760 Td',
+          ...lines.map((l, idx) => (idx === 0 ? `(${esc(l)}) Tj` : `0 -16 Td (${esc(l)}) Tj`)),
+          'ET',
+        ].join('\n');
+        const objs = [
+          '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+          '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+          '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n',
+          `4 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n`,
+          '5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>\nendobj\n',
+        ];
+        let body = '%PDF-1.4\n';
+        const offsets = [0];
+        for (const obj of objs) {
+          offsets.push(body.length);
+          body += obj;
+        }
+        const xrefOffset = body.length;
+        body += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+        for (let i = 1; i <= objs.length; i++) {
+          body += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+        }
+        body += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+        const blob = new Blob([body], { type: 'application/pdf' });
+        const blobUrl = URL.createObjectURL(blob);
+        try {
+          const a = document.createElement('a');
+          a.href = blobUrl;
+          a.download = `antitode-receipt-${invoice.receiptNumber || invoice.invoiceId}-demo.pdf`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        } finally {
+          URL.revokeObjectURL(blobUrl);
+        }
+        setReconcileNotice(`Downloaded sample receipt ${invoice.receiptNumber || invoice.invoiceId}.`);
+        return;
+      }
+
+      const filename = invoice.receiptNumber
+        ? `antitode-receipt-${invoice.receiptNumber}.pdf`
+        : `antitode-receipt-${invoice.invoiceId}.pdf`;
+      await billingService.downloadReceipt(invoice.invoiceId, filename);
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        (err instanceof Error ? err.message : 'Unable to download receipt PDF.');
+      setInvoicesError(msg);
+    } finally {
+      setDownloadingInvoiceId(null);
+    }
+  };
+
+  const openAdjustmentTicket = (invoice: BillingInvoiceDTO) => {
+    if (!onNavigate) return;
+    const subject = `Billing adjustment / refund inquiry: ${invoice.invoiceNumber || invoice.invoiceId}${
+      invoice.receiptNumber ? ` (${invoice.receiptNumber})` : ''
+    }`;
+    const body = [
+      `Invoice ID: ${invoice.invoiceId}`,
+      `Invoice #: ${invoice.invoiceNumber || 'N/A'}`,
+      `Receipt #: ${invoice.receiptNumber || 'Not issued (unreconciled)'}`,
+      `Provider Payment ID: ${invoice.providerPaymentId || 'N/A'}`,
+      `Plan: ${invoice.planLabel}`,
+      `Amount Paid: ${formatPaiseCurrency(invoice.amountPaise, invoice.currency)}`,
+      `Current Status: ${invoice.paymentStatus} (${invoice.reconciliationStatus})`,
+      '',
+      'Adjustment / refund request details:',
+      '- Reason:',
+      '- Expected amount:',
+    ].join('\n');
+    const params = new URLSearchParams({
+      new: '1',
+      priority: 'normal',
+      subject,
+      body,
+    });
+    onNavigate(`/support-tickets?${params.toString()}`);
+  };
+
+  const filteredInvoices = invoices.filter((inv) => {
+    if (invoiceStatusFilter === 'all') return true;
+    if (invoiceStatusFilter === 'paid') return inv.paymentStatus === 'paid';
+    if (invoiceStatusFilter === 'refunded') {
+      return inv.paymentStatus === 'refunded' || inv.paymentStatus === 'partially_refunded';
+    }
+    if (invoiceStatusFilter === 'pending') {
+      return inv.paymentStatus === 'pending' || inv.paymentStatus === 'created';
+    }
+    if (invoiceStatusFilter === 'failed') {
+      return inv.paymentStatus === 'failed' || inv.reconciliationStatus === 'mismatch';
+    }
+    return true;
+  });
 
   const [usage, setUsage] = useState<BillingUsage | null>(null);
   const [plans, setPlans] = useState<BillingPlansResponse | null>(null);
@@ -673,6 +901,358 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigate }) => {
           )}
         </section>
       )}
+
+      {/* Invoices, Payment Status & Downloadable Receipts */}
+      <section className="space-y-4" data-testid="billing-invoices-section">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
+              <InvoiceReceiptIcon size={16} className="text-accent" />
+              Invoices, Payment Status &amp; Receipts
+            </h2>
+            <p className="text-xs text-neutral-400 mt-0.5">
+              Gateway transactions are reconciled before PDF receipts are published. Duplicate payment events automatically merge into one receipt.
+            </p>
+          </div>
+          {canAccessReceipts && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleReconcileInvoices()}
+                disabled={reconcilingInvoices || invoicesLoading}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-xs font-medium text-neutral-200 transition-colors disabled:opacity-50"
+              >
+                <ReconcileSpinIcon size={13} className={reconcilingInvoices ? 'animate-spin' : ''} />
+                {reconcilingInvoices ? 'Reconciling…' : 'Reconcile Payments'}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {!canAccessReceipts ? (
+          <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 px-4 py-3 text-xs text-amber-200/90 flex items-start gap-2.5">
+            <VerifiedShieldIcon size={15} className="text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-semibold">Billing Receipts Restricted:</span>{' '}
+              Only authorized billing users (<code className="font-mono text-[11px]">billing.receipts.read</code> or{' '}
+              <code className="font-mono text-[11px]">rbac.users.manage</code>) can view and download official payment receipts.
+            </div>
+          </div>
+        ) : (
+          <>
+            {invoiceSummary && (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
+                  <div className="text-[11px] uppercase tracking-wider text-neutral-400">Reconciled Receipts</div>
+                  <div className="text-lg font-bold text-white mt-0.5">
+                    {invoiceSummary.reconciledCount}
+                    <span className="text-xs font-normal text-neutral-400"> / {invoiceSummary.totalCount} records</span>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
+                  <div className="text-[11px] uppercase tracking-wider text-neutral-400">Gross Settled</div>
+                  <div className="text-lg font-bold text-emerald-400 mt-0.5">
+                    {formatPaiseCurrency(invoiceSummary.paidTotalPaise, 'INR')}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
+                  <div className="text-[11px] uppercase tracking-wider text-neutral-400">Refunds / Adjustments</div>
+                  <div className="text-lg font-bold text-amber-300 mt-0.5">
+                    {formatPaiseCurrency(invoiceSummary.refundedTotalPaise, 'INR')}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
+                  <div className="text-[11px] uppercase tracking-wider text-neutral-400">Net Settled</div>
+                  <div className="text-lg font-bold text-white mt-0.5">
+                    {formatPaiseCurrency(invoiceSummary.netSettledPaise, 'INR')}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'all', label: `All (${invoices.length})` },
+                  { id: 'paid', label: 'Paid' },
+                  { id: 'refunded', label: 'Refunded / Adjusted' },
+                  { id: 'pending', label: 'Pending' },
+                  { id: 'failed', label: 'Failed' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setInvoiceStatusFilter(tab.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                    invoiceStatusFilter === tab.id
+                      ? 'bg-accent/15 text-white border-accent/40'
+                      : 'bg-white/[0.02] text-neutral-400 border-white/10 hover:text-white hover:bg-white/[0.05]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {reconcileNotice && (
+              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-200 flex items-center gap-2">
+                <ReconciledCheckIcon size={14} className="shrink-0 text-emerald-400" />
+                <span>{reconcileNotice}</span>
+              </div>
+            )}
+
+            {invoicesError && (
+              <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs text-red-200 flex items-center gap-2">
+                <PaymentWarnIcon size={14} className="shrink-0 text-red-400" />
+                <span>{invoicesError}</span>
+              </div>
+            )}
+
+            {invoicesLoading && invoices.length === 0 ? (
+              <div className="rounded-xl border border-white/10 bg-white/[0.02] p-6 text-xs text-neutral-400 text-center">
+                Loading invoices and reconciliation status…
+              </div>
+            ) : filteredInvoices.length === 0 ? (
+              <div className="rounded-xl border border-white/10 bg-white/[0.02] p-6 text-center space-y-1">
+                <p className="text-sm font-medium text-neutral-200">No invoice records match this filter.</p>
+                <p className="text-xs text-neutral-400">
+                  Completed checkouts and webhook events appear here once reconciled. Use “Reconcile Payments” to pull recent Razorpay records.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredInvoices.map((inv) => {
+                  const statusTone: Record<BillingPaymentStatus, string> = {
+                    paid: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+                    partially_refunded: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+                    refunded: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
+                    pending: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+                    created: 'border-white/15 bg-white/5 text-neutral-300',
+                    failed: 'border-red-500/30 bg-red-500/10 text-red-300',
+                  };
+                  const statusLabel: Record<BillingPaymentStatus, string> = {
+                    paid: 'Paid',
+                    partially_refunded: 'Partially Refunded',
+                    refunded: 'Refunded',
+                    pending: 'Pending',
+                    created: 'Initiated',
+                    failed: 'Failed',
+                  };
+                  const isReconciledPublished =
+                    inv.reconciliationStatus === 'reconciled' && inv.documentStatus === 'published';
+                  const periodStart = inv.billingPeriodStart
+                    ? new Date(inv.billingPeriodStart).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+                    : null;
+                  const periodEnd = inv.billingPeriodEnd
+                    ? new Date(inv.billingPeriodEnd).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+                    : null;
+                  const dateLabel = inv.paidAt
+                    ? `Paid ${new Date(inv.paidAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                    : `Recorded ${new Date(inv.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+
+                  return (
+                    <div
+                      key={inv.invoiceId}
+                      data-testid={`billing-invoice-card-${inv.invoiceId}`}
+                      className="rounded-xl border border-white/10 bg-white/[0.02] p-4 space-y-3"
+                    >
+                      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
+                        <div className="min-w-0 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold text-white">{inv.planLabel} Plan</span>
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-medium ${statusTone[inv.paymentStatus]}`}
+                            >
+                              {inv.paymentStatus === 'failed' ? (
+                                <PaymentWarnIcon size={11} />
+                              ) : inv.paymentStatus === 'pending' || inv.paymentStatus === 'created' ? (
+                                <PendingClockIcon size={11} />
+                              ) : (
+                                <ReconciledCheckIcon size={11} />
+                              )}
+                              {statusLabel[inv.paymentStatus]}
+                            </span>
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-medium ${
+                                isReconciledPublished
+                                  ? 'border-emerald-500/25 bg-emerald-500/5 text-emerald-300'
+                                  : 'border-white/10 bg-white/[0.03] text-neutral-400'
+                              }`}
+                            >
+                              <VerifiedShieldIcon size={11} />
+                              {isReconciledPublished
+                                ? 'Reconciled · Receipt Published'
+                                : inv.reconciliationStatus === 'mismatch'
+                                  ? 'Reconciliation Mismatch'
+                                  : 'Unreconciled · No Receipt'}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-400">
+                            <span>
+                              Invoice:{' '}
+                              <span className="font-mono text-neutral-200">{inv.invoiceNumber || inv.invoiceId}</span>
+                            </span>
+                            <span>
+                              Receipt:{' '}
+                              <span className="font-mono text-neutral-200">
+                                {inv.receiptNumber || 'Pending reconciliation'}
+                              </span>
+                            </span>
+                            {inv.providerPaymentId && (
+                              <span>
+                                Payment: <span className="font-mono text-neutral-300">{inv.providerPaymentId}</span>
+                              </span>
+                            )}
+                            {inv.paymentMethod && (
+                              <span className="uppercase">{inv.paymentMethod}</span>
+                            )}
+                            <span>{dateLabel}</span>
+                            {periodStart && periodEnd && (
+                              <span>
+                                Cycle: {periodStart} – {periodEnd}
+                              </span>
+                            )}
+                            {inv.eventCount > 1 && (
+                              <span className="text-neutral-400" title="Repeated payment webhooks merged into one receipt">
+                                {inv.eventCount} events merged
+                              </span>
+                            )}
+                          </div>
+
+                          {inv.failureReason && (
+                            <p className="text-xs text-red-300/90 bg-red-500/5 border border-red-500/20 rounded-md px-2.5 py-1.5">
+                              {inv.failureReason}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row lg:flex-col sm:items-center lg:items-end justify-between gap-2 shrink-0">
+                          <div className="lg:text-right">
+                            <div className="text-base font-bold text-white">
+                              {formatPaiseCurrency(inv.netAmountPaise, inv.currency)}
+                            </div>
+                            {inv.amountRefundedPaise > 0 && (
+                              <div className="text-[11px] text-amber-300">
+                                Gross {formatPaiseCurrency(inv.amountPaise, inv.currency)} · Refunded{' '}
+                                {formatPaiseCurrency(inv.amountRefundedPaise, inv.currency)}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void handleDownloadReceipt(inv)}
+                              disabled={!inv.canDownloadReceipt || downloadingInvoiceId === inv.invoiceId}
+                              title={
+                                inv.canDownloadReceipt
+                                  ? 'Download verified PDF payment receipt'
+                                  : 'Receipt downloads unlock once payment is reconciled as paid'
+                              }
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                                inv.canDownloadReceipt
+                                  ? 'bg-accent hover:bg-accent/90 text-white border-accent'
+                                  : 'bg-white/[0.02] text-neutral-500 border-white/10 cursor-not-allowed'
+                              }`}
+                            >
+                              <DownloadPdfIcon size={13} />
+                              {downloadingInvoiceId === inv.invoiceId
+                                ? 'Downloading…'
+                                : inv.canDownloadReceipt
+                                  ? 'Download Receipt'
+                                  : 'Receipt Locked'}
+                            </button>
+
+                            {inv.hostedInvoiceUrl && (
+                              <a
+                                href={inv.hostedInvoiceUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-xs text-neutral-200 transition-colors"
+                              >
+                                <ExternalLinkIcon size={12} /> Gateway Invoice
+                              </a>
+                            )}
+
+                            {onNavigate && (
+                              <button
+                                type="button"
+                                onClick={() => openAdjustmentTicket(inv)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-xs text-neutral-300 transition-colors"
+                              >
+                                <ReceiptDocIcon size={12} /> Request Adjustment / Refund
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {inv.adjustments.length > 0 && (
+                        <div className="rounded-lg border border-amber-500/20 bg-amber-500/[0.04] p-3 space-y-2">
+                          <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                            <RefundUndoIcon size={12} /> Linked Refunds &amp; Adjustments ({inv.adjustments.length})
+                          </div>
+                          <div className="space-y-2">
+                            {inv.adjustments.map((adj) => (
+                              <div
+                                key={adj.adjustmentId}
+                                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs border-t border-white/5 pt-2 first:border-t-0 first:pt-0"
+                              >
+                                <div className="min-w-0 space-y-0.5">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-medium text-neutral-100 capitalize">
+                                      {adj.adjustmentType.replace('_', ' ')}
+                                    </span>
+                                    <span className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] uppercase text-neutral-300">
+                                      {adj.status}
+                                    </span>
+                                    <span className="font-semibold text-amber-300">
+                                      −{formatPaiseCurrency(adj.amountPaise, adj.currency)}
+                                    </span>
+                                    {adj.providerRefundId && (
+                                      <span className="font-mono text-[11px] text-neutral-400">
+                                        {adj.providerRefundId}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {adj.reason && <p className="text-neutral-400 break-words">{adj.reason}</p>}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                  {onNavigate && (adj.ticketUrl || adj.supportTicketRef) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onNavigate(adj.ticketUrl || '/support-tickets')}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-[11px] font-medium text-neutral-200 transition-colors"
+                                    >
+                                      Ticket {adj.supportTicketRef || ''} <TicketArrowIcon size={11} />
+                                    </button>
+                                  )}
+                                  {adj.externalReferenceUrl && (
+                                    <a
+                                      href={adj.externalReferenceUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-[11px] text-neutral-200 transition-colors"
+                                    >
+                                      Refund Reference <ExternalLinkIcon size={11} />
+                                    </a>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+      </section>
 
       {/* History */}
       <section className="space-y-3">

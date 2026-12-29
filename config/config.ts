@@ -54,6 +54,11 @@ export const API_ENDPOINTS = {
     BILLING_SUBSCRIBE: '/AdminRoutes/billing/subscribe',
     BILLING_CHANGE_PLAN: '/AdminRoutes/billing/change-plan',
     BILLING_CANCEL: '/AdminRoutes/billing/cancel',
+    BILLING_INVOICES: '/AdminRoutes/billing/invoices',
+    BILLING_INVOICES_RECONCILE: '/AdminRoutes/billing/invoices/reconcile',
+    BILLING_INVOICE_DETAIL: '/AdminRoutes/billing/invoices/:invoiceId',
+    BILLING_INVOICE_RECEIPT: '/AdminRoutes/billing/invoices/:invoiceId/receipt',
+    BILLING_INVOICE_ADJUSTMENTS: '/AdminRoutes/billing/invoices/:invoiceId/adjustments',
 
     // SuperAdmin customer management
     SUPER_ADMIN_LOGIN: '/SuperAdminRoutes/SuperAdminLogin',

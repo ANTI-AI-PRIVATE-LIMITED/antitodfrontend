@@ -254,6 +254,7 @@ export const billingService = {
   cancel: async (atPeriodEnd = true) => {
     const { data } = await api.post(API_ENDPOINTS.BILLING_CANCEL, { atPeriodEnd });
     invalidateBillingUsageCache();
+    emitBillingUpdatedEvent({ action: 'cancel' });
     return data;
   },
 
@@ -279,7 +280,17 @@ export const billingService = {
         prefill: checkout.prefill,
         notes: checkout.notes,
         theme: { color: '#d62828' },
-        handler: (response: Record<string, unknown>) => resolve(response),
+        handler: (response: Record<string, unknown>) => {
+          emitBillingUpdatedEvent({
+            action: 'checkout',
+            paymentId:
+              typeof response?.razorpay_payment_id === 'string'
+                ? response.razorpay_payment_id
+                : undefined,
+            subscriptionId: checkout.subscriptionId,
+          });
+          resolve(response);
+        },
         modal: {
           ondismiss: () => reject(new Error('Checkout closed')),
         },
@@ -287,4 +298,241 @@ export const billingService = {
       rzp.open();
     });
   },
+
+  /**
+   * Lists reconciled invoices, pending/failed payments, receipts, and linked adjustments.
+   * Backend requires permission billing.receipts.read or rbac.users.manage.
+   */
+  listInvoices: async (params?: {
+    status?: string;
+    customerId?: string;
+  }): Promise<BillingInvoicesResponse> => {
+    const { data } = await api.get<BillingInvoicesResponse>(API_ENDPOINTS.BILLING_INVOICES, {
+      params,
+    });
+    return {
+      invoices: data?.invoices || [],
+      summary: data?.summary || EMPTY_INVOICE_SUMMARY,
+    };
+  },
+
+  getInvoiceDetail: async (invoiceId: string): Promise<BillingInvoiceDTO> => {
+    const url = buildInvoiceEndpoint(API_ENDPOINTS.BILLING_INVOICE_DETAIL, invoiceId);
+    const { data } = await api.get<{ invoice: BillingInvoiceDTO }>(url);
+    return data.invoice;
+  },
+
+  /**
+   * Synchronizes recent Razorpay invoices, payments, and refunds into BillingInvoices
+   * before publishing downloadable receipts.
+   */
+  reconcileInvoices: async (payload?: {
+    customerId?: string;
+    paymentId?: string;
+    invoiceId?: string;
+    subscriptionId?: string;
+  }): Promise<BillingReconcileResponse> => {
+    const { data } = await api.post<BillingReconcileResponse>(
+      API_ENDPOINTS.BILLING_INVOICES_RECONCILE,
+      payload || {}
+    );
+    return data;
+  },
+
+  /**
+   * Downloads the reconciled PDF receipt through an authenticated request.
+   * Fails cleanly if the transaction is not reconciled/published or user lacks permission.
+   */
+  downloadReceipt: async (invoiceId: string, filenameHint?: string | null): Promise<void> => {
+    const url = buildInvoiceEndpoint(API_ENDPOINTS.BILLING_INVOICE_RECEIPT, invoiceId);
+    try {
+      const res = await api.get<Blob>(url, { responseType: 'blob' });
+      const disposition = String(res.headers?.['content-disposition'] || '');
+      const match = disposition.match(/filename="?([^"]+)"?/i);
+      const filename =
+        (match && match[1]) ||
+        filenameHint ||
+        `antitode-receipt-${invoiceId}.pdf`;
+
+      const blobUrl = URL.createObjectURL(res.data);
+      try {
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } finally {
+        URL.revokeObjectURL(blobUrl);
+      }
+    } catch (err) {
+      const msg = await extractBillingBlobError(err);
+      if (msg) {
+        throw new Error(msg);
+      }
+      throw err;
+    }
+  },
+
+  /**
+   * Records a linked refund/credit adjustment against an invoice (platform staff).
+   */
+  createAdjustment: async (
+    invoiceId: string,
+    payload: {
+      adjustmentType: BillingAdjustmentType;
+      status?: BillingAdjustmentStatus;
+      amountPaise: number;
+      reason?: string;
+      supportTicketId?: string;
+      externalReferenceUrl?: string;
+      providerRefundId?: string;
+    }
+  ): Promise<{ adjustment: BillingAdjustmentDTO; invoice: BillingInvoiceDTO | null }> => {
+    const url = buildInvoiceEndpoint(API_ENDPOINTS.BILLING_INVOICE_ADJUSTMENTS, invoiceId);
+    const { data } = await api.post<{
+      adjustment: BillingAdjustmentDTO;
+      invoice: BillingInvoiceDTO | null;
+    }>(url, payload);
+    return data;
+  },
 };
+
+export type BillingPaymentStatus =
+  | 'created'
+  | 'pending'
+  | 'paid'
+  | 'failed'
+  | 'partially_refunded'
+  | 'refunded';
+
+export type BillingReconciliationStatus = 'pending' | 'reconciled' | 'mismatch' | 'failed';
+export type BillingDocumentStatus = 'pending_reconciliation' | 'published' | 'void';
+export type BillingAdjustmentType =
+  | 'refund'
+  | 'partial_refund'
+  | 'credit'
+  | 'chargeback'
+  | 'fee_adjustment';
+export type BillingAdjustmentStatus = 'requested' | 'pending' | 'processed' | 'failed';
+
+export interface BillingAdjustmentDTO {
+  adjustmentId: string;
+  invoiceId: string;
+  adjustmentType: BillingAdjustmentType;
+  status: BillingAdjustmentStatus;
+  providerRefundId: string | null;
+  amountPaise: number;
+  currency: string;
+  reason: string | null;
+  supportTicketId: string | null;
+  supportTicketRef: string | null;
+  ticketUrl: string | null;
+  externalReferenceUrl: string | null;
+  processedAt: string | null;
+  createdAt: string;
+}
+
+export interface BillingInvoiceDTO {
+  invoiceId: string;
+  customerId: string;
+  customerName: string | null;
+  invoiceNumber: string | null;
+  receiptNumber: string | null;
+  planId: string;
+  planLabel: string;
+  currency: string;
+  amountPaise: number;
+  amountRefundedPaise: number;
+  netAmountPaise: number;
+  paymentStatus: BillingPaymentStatus;
+  reconciliationStatus: BillingReconciliationStatus;
+  documentStatus: BillingDocumentStatus;
+  canDownloadReceipt: boolean;
+  receiptDownloadPath: string | null;
+  provider: string;
+  providerPaymentId: string | null;
+  providerInvoiceId: string | null;
+  providerSubscriptionId: string | null;
+  paymentMethod: string | null;
+  failureReason: string | null;
+  hostedInvoiceUrl: string | null;
+  billingPeriodStart: string | null;
+  billingPeriodEnd: string | null;
+  paidAt: string | null;
+  reconciledAt: string | null;
+  reconciledSource: string | null;
+  eventCount: number;
+  adjustments: BillingAdjustmentDTO[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BillingInvoiceSummary {
+  totalCount: number;
+  reconciledCount: number;
+  pendingCount: number;
+  failedCount: number;
+  paidTotalPaise: number;
+  refundedTotalPaise: number;
+  netSettledPaise: number;
+}
+
+export interface BillingInvoicesResponse {
+  invoices: BillingInvoiceDTO[];
+  summary: BillingInvoiceSummary;
+}
+
+export interface BillingReconcileResponse extends BillingInvoicesResponse {
+  reconciledCount: number;
+  gatewayConfigured: boolean;
+}
+
+const EMPTY_INVOICE_SUMMARY: BillingInvoiceSummary = {
+  totalCount: 0,
+  reconciledCount: 0,
+  pendingCount: 0,
+  failedCount: 0,
+  paidTotalPaise: 0,
+  refundedTotalPaise: 0,
+  netSettledPaise: 0,
+};
+
+function emitBillingUpdatedEvent(detail: Record<string, unknown>): void {
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new CustomEvent('antitode:billing-updated', { detail }));
+  }
+}
+
+export function buildInvoiceEndpoint(template: string, invoiceId: string): string {
+  return template.replace(':invoiceId', encodeURIComponent(invoiceId));
+}
+
+export function formatPaiseCurrency(amountPaise: number, currency = 'INR'): string {
+  const code = (currency || 'INR').toUpperCase();
+  const value = (Number.isFinite(amountPaise) ? amountPaise : 0) / 100;
+  if (code === 'INR') {
+    return `₹${value.toLocaleString('en-IN', {
+      minimumFractionDigits: value % 1 === 0 ? 0 : 2,
+      maximumFractionDigits: 2,
+    })}`;
+  }
+  return `${code} ${value.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+async function extractBillingBlobError(err: unknown): Promise<string | null> {
+  const respData = (err as { response?: { data?: unknown } })?.response?.data;
+  if (respData && typeof Blob !== 'undefined' && respData instanceof Blob) {
+    try {
+      const text = await respData.text();
+      const parsed = JSON.parse(text) as { message?: string; error?: string };
+      return parsed?.message || parsed?.error || null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}

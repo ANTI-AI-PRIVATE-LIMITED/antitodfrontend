@@ -9,6 +9,7 @@ import {
   formatPaiseCurrency,
 } from '../../api/services/billingService';
 import { DEMO_BILLING_INVOICES } from '../data/demo/governanceAndBilling';
+import { buildDemoReceiptPdfString } from '../utils/receiptPdfGenerator';
 
 const REPO_ROOT = path.resolve(import.meta.dir, '../..');
 
@@ -154,5 +155,22 @@ describe('Feature 10: Invoices, Reconciliation & Downloadable Receipts (Frontend
     expect(ticketsSource).toContain("qs.get('new') !== '1'");
     expect(ticketsSource).toContain("qs.get('subject')");
     expect(ticketsSource).toContain("qs.get('body')");
+  });
+
+  test('buildDemoReceiptPdfString generates branded ANTITODE email-styled PDF without currency mojibake', () => {
+    const refunded = DEMO_BILLING_INVOICES.invoices.find((i) => i.paymentStatus === 'partially_refunded')!;
+    const pdf = buildDemoReceiptPdfString(refunded);
+
+    expect(pdf.startsWith('%PDF-1.4')).toBe(true);
+    expect(pdf).toContain('ANTITODE');
+    expect(pdf).toContain('SECURITY OPERATIONS PLATFORM');
+    expect(pdf).toContain('DEMO SAMPLE RECEIPT');
+    expect(pdf).toContain('ANT-RCP-202611-4C90D1');
+    expect(pdf).toContain('INR 14,500.00');
+    expect(pdf).toContain('INR 12,000.00');
+    expect(pdf).toContain('rfnd_DemoNovProrata1');
+    expect(pdf).toContain('TKT-BIL-1042');
+    expect(pdf).not.toContain('₹');
+    expect(pdf).not.toContain('â');
   });
 });

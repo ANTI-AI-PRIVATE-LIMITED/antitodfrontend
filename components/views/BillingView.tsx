@@ -42,6 +42,7 @@ import {
   type SubscriptionStatus,
 } from '../../api/services/billingService';
 import { DEMO_BILLING_INVOICES } from '../../src/data/demo/governanceAndBilling';
+import { buildDemoReceiptPdfString } from '../../src/utils/receiptPdfGenerator';
 import { handleApiError } from '../../api/client';
 import { useAuth } from '../../contexts/AuthContext';
 import { isPublicDemo } from '../../src/utils/demoMode';
@@ -165,45 +166,8 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigate }) => {
     setInvoicesError(null);
     try {
       if (demoMode) {
-        const lines = [
-          'ANTITODE PAYMENT RECEIPT (DEMO SAMPLE)',
-          `Receipt Number: ${invoice.receiptNumber || 'N/A'}`,
-          `Invoice Number: ${invoice.invoiceNumber || invoice.invoiceId}`,
-          `Plan: ${invoice.planLabel}`,
-          `Amount Paid: ${formatPaiseCurrency(invoice.amountPaise, invoice.currency)}`,
-          `Refunded / Adjusted: ${formatPaiseCurrency(invoice.amountRefundedPaise, invoice.currency)}`,
-          `Net Settled: ${formatPaiseCurrency(invoice.netAmountPaise, invoice.currency)}`,
-          `Payment Status: ${invoice.paymentStatus.toUpperCase()}`,
-          `Reconciliation: ${invoice.reconciliationStatus.toUpperCase()}`,
-        ];
-        const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
-        const stream = [
-          'BT',
-          '/F1 11 Tf',
-          '50 760 Td',
-          ...lines.map((l, idx) => (idx === 0 ? `(${esc(l)}) Tj` : `0 -16 Td (${esc(l)}) Tj`)),
-          'ET',
-        ].join('\n');
-        const objs = [
-          '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
-          '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
-          '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n',
-          `4 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n`,
-          '5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>\nendobj\n',
-        ];
-        let body = '%PDF-1.4\n';
-        const offsets = [0];
-        for (const obj of objs) {
-          offsets.push(body.length);
-          body += obj;
-        }
-        const xrefOffset = body.length;
-        body += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
-        for (let i = 1; i <= objs.length; i++) {
-          body += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
-        }
-        body += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
-        const blob = new Blob([body], { type: 'application/pdf' });
+        const pdfText = buildDemoReceiptPdfString(invoice);
+        const blob = new Blob([pdfText], { type: 'application/pdf' });
         const blobUrl = URL.createObjectURL(blob);
         try {
           const a = document.createElement('a');

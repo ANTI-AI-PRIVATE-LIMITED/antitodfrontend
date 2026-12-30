@@ -2,7 +2,15 @@
 export class GraphPagination {
   private nodes = new Map<string, { cursor?: string | null; page: number; pending: boolean }>();
 
+  private controller = new AbortController();
+
+  get signal() {
+    return this.controller.signal;
+  }
+
   reset() {
+    this.controller.abort();
+    this.controller = new AbortController();
     this.nodes.clear();
   }
 

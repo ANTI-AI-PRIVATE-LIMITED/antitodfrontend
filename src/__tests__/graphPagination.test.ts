@@ -28,3 +28,29 @@ test('retries the failed cursor and discards pending pages on reset', async () =
   expect(await pending).toBeUndefined();
   expect((await graph.load('a', async () => ({ nextCursor: null })))?.pageIndex).toBe(0);
 });
+
+test('switching graphs cancels the old request even when the same node is reopened', async () => {
+  const graph = new GraphPagination();
+  const oldSignal = graph.signal;
+  let finish!: (page: { nextCursor: string }) => void;
+  const oldPage = graph.load('a', () => new Promise<{ nextCursor: string }>(resolve => {
+    finish = resolve;
+  }));
+  graph.reset();
+  expect(oldSignal.aborted).toBe(true);
+  expect(graph.signal.aborted).toBe(false);
+  await graph.load('a', async () => ({ nextCursor: 'current' }));
+  finish({ nextCursor: 'stale' });
+  expect(await oldPage).toBeUndefined();
+  await graph.load('a', async cursor => {
+    expect(cursor).toBe('current');
+    return { nextCursor: null };
+  });
+});
+
+test('a cancelled graph request cannot surface an error in the next graph', async () => {
+  const graph = new GraphPagination();
+  const pending = graph.load('a', async () => { throw Error('cancelled'); });
+  graph.reset();
+  expect(await pending).toBeUndefined();
+});

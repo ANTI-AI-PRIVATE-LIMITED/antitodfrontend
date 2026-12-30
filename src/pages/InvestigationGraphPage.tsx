@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactFlow, {
   Background,
   Controls,
@@ -100,6 +100,11 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
 
   const pagination = useRef(new GraphPagination());
 
+  useEffect(() => {
+    const graph = pagination.current;
+    return () => graph.reset();
+  }, []);
+
   const resetGraph = useCallback(() => {
     setNodes([]);
     setEdges([]);
@@ -150,15 +155,16 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
   const expandNode = useCallback(
     async (nodeType: InvestigationNodeType, nodeId: string, centerPos: { x: number; y: number }) => {
       const key = nodeKey(nodeType, nodeId);
+      const signal = pagination.current.signal;
       try {
         const batch = await pagination.current.load(key, (cursor) =>
-          investigationGraphService.getNodeEdges(nodeType, nodeId, { limit: NODE_BATCH_LIMIT, cursor })
+          investigationGraphService.getNodeEdges(nodeType, nodeId, { limit: NODE_BATCH_LIMIT, cursor, signal })
         );
-        if (!batch) return;
+        if (signal.aborted || !batch) return;
         const { result, pageIndex } = batch;
         addEdgesAndNodes(key, centerPos, result.edges, pageIndex, result.nextCursor !== null);
       } catch (err) {
-        setError(handleApiError(err));
+        if (!signal.aborted) setError(handleApiError(err));
       }
     },
     [addEdgesAndNodes]
@@ -171,6 +177,7 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
       return;
     }
     resetGraph();
+    const signal = pagination.current.signal;
     setLoading(true);
     setError(null);
     try {
@@ -178,9 +185,9 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
       setNodes([makeNode(seedType, trimmed, trimmed, center.x, center.y)]);
       await expandNode(seedType, trimmed, center);
     } catch (err) {
-      setError(handleApiError(err));
+      if (!signal.aborted) setError(handleApiError(err));
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [seedType, seedId, resetGraph, expandNode]);
 

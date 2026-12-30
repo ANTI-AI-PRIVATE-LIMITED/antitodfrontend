@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactFlow, {
   Background,
   Controls,
@@ -10,6 +10,7 @@ import ReactFlow, {
 } from 'reactflow';
 import 'reactflow/dist/style.css';
 import { AlertTriangle, Fingerprint, RefreshCw, Server, Siren, UserSearch, X } from 'lucide-react';
+import { GraphPagination } from '../utils/graphPagination';
 import PageHeader from '../components/layout/PageHeader';
 import { handleApiError } from '../../api/client';
 import {
@@ -91,35 +92,51 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
   const [seedId, setSeedId] = useState('');
   const [nodes, setNodes] = useState<Node[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
+  const seedPending = useRef(false);
   const [loading, setLoading] = useState(false);
   const [correlating, setCorrelating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<EdgeEvidenceDetail | null>(null);
   const [evidenceLoading, setEvidenceLoading] = useState(false);
 
-  const cursorsRef = useRef<Map<string, string | null>>(new Map());
-  const expandedRef = useRef<Set<string>>(new Set());
+  const evidenceRequest = useRef<AbortController | null>(null);
+  const pagination = useRef(new GraphPagination());
+
+  useEffect(() => {
+    const graph = pagination.current;
+    return () => {
+      evidenceRequest.current?.abort();
+      graph.reset();
+    };
+  }, []);
 
   const resetGraph = useCallback(() => {
     setNodes([]);
     setEdges([]);
-    cursorsRef.current.clear();
-    expandedRef.current.clear();
+    pagination.current.reset();
+    evidenceRequest.current?.abort();
+    evidenceRequest.current = null;
+    setEvidenceLoading(false);
     setSelectedEdge(null);
   }, []);
 
   const addEdgesAndNodes = useCallback(
-    (centerKey: string, centerPos: { x: number; y: number }, pageEdges: GraphEdge[]) => {
+    (centerKey: string, centerPos: { x: number; y: number }, pageEdges: GraphEdge[], pageIndex: number, hasMore: boolean) => {
       setNodes((prev) => {
+        const updated = prev.map((node) => {
+          if (node.id !== centerKey) return node;
+          const label = node.data.originalLabel ?? node.data.label;
+          return { ...node, data: { ...node.data, originalLabel: label, label: hasMore ? label + ' · Load more' : label } };
+        });
         const existingIds = new Set(prev.map((n) => n.id));
         const added: Node[] = [];
         pageEdges.forEach((e, i) => {
           const key = nodeKey(e.node.nodeType, e.node.nodeId);
           if (existingIds.has(key) || added.some((n) => n.id === key)) return;
-          const pos = radialPosition(centerPos, i, pageEdges.length);
+          const pos = radialPosition(centerPos, i, pageEdges.length, 220 + pageIndex * 180);
           added.push(makeNode(e.node.nodeType, e.node.nodeId, e.node.label, pos.x, pos.y));
         });
-        return added.length ? [...prev, ...added] : prev;
+        return [...updated, ...added];
       });
 
       setEdges((prev) => {
@@ -146,36 +163,31 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
   const expandNode = useCallback(
     async (nodeType: InvestigationNodeType, nodeId: string, centerPos: { x: number; y: number }) => {
       const key = nodeKey(nodeType, nodeId);
-      if (expandedRef.current.has(key)) return;
-      expandedRef.current.add(key);
-
+      const signal = pagination.current.signal;
       try {
-        const cursor = cursorsRef.current.get(key) ?? undefined;
-        const page = await investigationGraphService.getNodeEdges(nodeType, nodeId, {
-          limit: NODE_BATCH_LIMIT,
-          cursor,
-        });
-        cursorsRef.current.set(key, page.nextCursor);
-        addEdgesAndNodes(key, centerPos, page.edges);
-        if (page.edges.length === 0) {
-          // Nothing more to show for this node right now — allow a future re-expand attempt.
-          expandedRef.current.delete(key);
-        }
+        const batch = await pagination.current.load(key, (cursor) =>
+          investigationGraphService.getNodeEdges(nodeType, nodeId, { limit: NODE_BATCH_LIMIT, cursor, signal })
+        );
+        if (signal.aborted || !batch) return;
+        const { result, pageIndex } = batch;
+        addEdgesAndNodes(key, centerPos, result.edges, pageIndex, result.nextCursor !== null);
       } catch (err) {
-        expandedRef.current.delete(key);
-        setError(handleApiError(err));
+        if (!signal.aborted) setError(handleApiError(err));
       }
     },
     [addEdgesAndNodes]
   );
 
   const loadSeed = useCallback(async () => {
+    if (seedPending.current) return;
     const trimmed = seedId.trim();
     if (!trimmed) {
       setError('Enter a node id to start from (e.g. an IP address for an indicator).');
       return;
     }
+    seedPending.current = true;
     resetGraph();
+    const signal = pagination.current.signal;
     setLoading(true);
     setError(null);
     try {
@@ -183,9 +195,10 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
       setNodes([makeNode(seedType, trimmed, trimmed, center.x, center.y)]);
       await expandNode(seedType, trimmed, center);
     } catch (err) {
-      setError(handleApiError(err));
+      if (!signal.aborted) setError(handleApiError(err));
     } finally {
-      setLoading(false);
+      seedPending.current = false;
+      if (!signal.aborted) setLoading(false);
     }
   }, [seedType, seedId, resetGraph, expandNode]);
 
@@ -214,14 +227,23 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
     [expandNode]
   );
 
-  const onEdgeClick: EdgeMouseHandler = useCallback((_event, edge) => {
+  const onEdgeClick: EdgeMouseHandler = useCallback(async (_event, edge) => {
+    evidenceRequest.current?.abort();
+    const request = new AbortController();
+    evidenceRequest.current = request;
     setEvidenceLoading(true);
     setSelectedEdge(null);
-    investigationGraphService
-      .getEdgeEvidence(edge.id)
-      .then(setSelectedEdge)
-      .catch((err) => setError(handleApiError(err)))
-      .finally(() => setEvidenceLoading(false));
+    try {
+      const detail = await investigationGraphService.getEdgeEvidence(edge.id, request.signal);
+      if (!request.signal.aborted) setSelectedEdge(detail);
+    } catch (err) {
+      if (!request.signal.aborted) setError(handleApiError(err));
+    } finally {
+      if (!request.signal.aborted) {
+        evidenceRequest.current = null;
+        setEvidenceLoading(false);
+      }
+    }
   }, []);
 
   const legend = useMemo(

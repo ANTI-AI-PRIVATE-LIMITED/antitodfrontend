@@ -65,11 +65,12 @@ export const investigationGraphService = {
   async getNodeEdges(
     nodeType: InvestigationNodeType,
     nodeId: string,
-    opts: { relationshipType?: InvestigationRelationshipType; cursor?: string | null; limit?: number } = {}
+    opts: { relationshipType?: InvestigationRelationshipType; cursor?: string | null; limit?: number; signal?: AbortSignal } = {}
   ): Promise<NodeEdgesPage> {
     const response = await apiClient.get<NodeEdgesPage>(
       withParams(API_ENDPOINTS.INVESTIGATION_NODE_EDGES, { nodeType, nodeId }),
       {
+        signal: opts.signal,
         params: {
           relationshipType: opts.relationshipType,
           cursor: opts.cursor ?? undefined,
@@ -80,9 +81,10 @@ export const investigationGraphService = {
     return response.data;
   },
 
-  async getEdgeEvidence(linkId: string): Promise<EdgeEvidenceDetail> {
+  async getEdgeEvidence(linkId: string, signal?: AbortSignal): Promise<EdgeEvidenceDetail> {
     const response = await apiClient.get<EdgeEvidenceDetail>(
-      withParams(API_ENDPOINTS.INVESTIGATION_EDGE_EVIDENCE, { linkId })
+      withParams(API_ENDPOINTS.INVESTIGATION_EDGE_EVIDENCE, { linkId }),
+      { signal }
     );
     return response.data;
   },

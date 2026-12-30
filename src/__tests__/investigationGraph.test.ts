@@ -63,8 +63,10 @@ describe('13 Investigation Graph Frontend — Endpoints, Service & Navigation Wi
   });
 
   test('getEdgeEvidence encodes the link id and returns full evidence', async () => {
+    const { signal } = new AbortController();
     spies.push(
-      spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
+      spyOn(apiClient, 'get').mockImplementation(async (url: string, config?: { signal?: AbortSignal }) => {
+        expect(config?.signal).toBe(signal);
         expect(url).toBe('/AdminRoutes/investigation/edge/inv-1');
         return {
           data: {
@@ -77,7 +79,7 @@ describe('13 Investigation Graph Frontend — Endpoints, Service & Navigation Wi
         };
       }) as any
     );
-    const detail = await investigationGraphService.getEdgeEvidence('inv-1');
+    const detail = await investigationGraphService.getEdgeEvidence('inv-1', signal);
     expect(detail.source.nodeId).toBe('198.51.100.10');
     expect(detail.evidence.matchField).toBe('src_ip');
   });

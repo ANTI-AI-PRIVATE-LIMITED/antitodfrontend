@@ -98,17 +98,24 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
   const [selectedEdge, setSelectedEdge] = useState<EdgeEvidenceDetail | null>(null);
   const [evidenceLoading, setEvidenceLoading] = useState(false);
 
+  const evidenceRequest = useRef<AbortController | null>(null);
   const pagination = useRef(new GraphPagination());
 
   useEffect(() => {
     const graph = pagination.current;
-    return () => graph.reset();
+    return () => {
+      evidenceRequest.current?.abort();
+      graph.reset();
+    };
   }, []);
 
   const resetGraph = useCallback(() => {
     setNodes([]);
     setEdges([]);
     pagination.current.reset();
+    evidenceRequest.current?.abort();
+    evidenceRequest.current = null;
+    setEvidenceLoading(false);
     setSelectedEdge(null);
   }, []);
 
@@ -216,14 +223,23 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
     [expandNode]
   );
 
-  const onEdgeClick: EdgeMouseHandler = useCallback((_event, edge) => {
+  const onEdgeClick: EdgeMouseHandler = useCallback(async (_event, edge) => {
+    evidenceRequest.current?.abort();
+    const request = new AbortController();
+    evidenceRequest.current = request;
     setEvidenceLoading(true);
     setSelectedEdge(null);
-    investigationGraphService
-      .getEdgeEvidence(edge.id)
-      .then(setSelectedEdge)
-      .catch((err) => setError(handleApiError(err)))
-      .finally(() => setEvidenceLoading(false));
+    try {
+      const detail = await investigationGraphService.getEdgeEvidence(edge.id, request.signal);
+      if (!request.signal.aborted) setSelectedEdge(detail);
+    } catch (err) {
+      if (!request.signal.aborted) setError(handleApiError(err));
+    } finally {
+      if (!request.signal.aborted) {
+        evidenceRequest.current = null;
+        setEvidenceLoading(false);
+      }
+    }
   }, []);
 
   const legend = useMemo(

@@ -81,9 +81,10 @@ export const investigationGraphService = {
     return response.data;
   },
 
-  async getEdgeEvidence(linkId: string): Promise<EdgeEvidenceDetail> {
+  async getEdgeEvidence(linkId: string, signal?: AbortSignal): Promise<EdgeEvidenceDetail> {
     const response = await apiClient.get<EdgeEvidenceDetail>(
-      withParams(API_ENDPOINTS.INVESTIGATION_EDGE_EVIDENCE, { linkId })
+      withParams(API_ENDPOINTS.INVESTIGATION_EDGE_EVIDENCE, { linkId }),
+      { signal }
     );
     return response.data;
   },

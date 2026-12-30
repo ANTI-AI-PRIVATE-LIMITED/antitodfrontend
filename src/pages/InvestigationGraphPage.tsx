@@ -92,6 +92,7 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
   const [seedId, setSeedId] = useState('');
   const [nodes, setNodes] = useState<Node[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
+  const seedPending = useRef(false);
   const [loading, setLoading] = useState(false);
   const [correlating, setCorrelating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -178,11 +179,13 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
   );
 
   const loadSeed = useCallback(async () => {
+    if (seedPending.current) return;
     const trimmed = seedId.trim();
     if (!trimmed) {
       setError('Enter a node id to start from (e.g. an IP address for an indicator).');
       return;
     }
+    seedPending.current = true;
     resetGraph();
     const signal = pagination.current.signal;
     setLoading(true);
@@ -194,6 +197,7 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
     } catch (err) {
       if (!signal.aborted) setError(handleApiError(err));
     } finally {
+      seedPending.current = false;
       if (!signal.aborted) setLoading(false);
     }
   }, [seedType, seedId, resetGraph, expandNode]);

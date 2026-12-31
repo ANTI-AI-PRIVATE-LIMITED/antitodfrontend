@@ -146,14 +146,14 @@ export default function OnboardingProgressCard({
     preloadedProgress ?? null
   );
   const [loading, setLoading] = useState(!preloadedProgress && isCustomer);
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissed, setDismissed] = useState(true);
 
   const customerKey = progress?.customerId || admin?.CustomerID || account?.CustomerID || '';
 
   useEffect(() => {
     if (!customerKey || demoMode) return;
     try {
-      setDismissed(localStorage.getItem(`${DISMISSED_STORAGE_PREFIX}${customerKey}`) === '1');
+      setDismissed(localStorage.getItem(`${DISMISSED_STORAGE_PREFIX}${customerKey}`) !== 'expanded');
     } catch {
       /* ignore */
     }
@@ -210,23 +210,19 @@ export default function OnboardingProgressCard({
   const canDismiss = progress.stage === 'activated' && !compact;
   if (canDismiss && dismissed) {
     return (
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-950/15 px-4 py-2 text-xs font-mono text-emerald-300">
-        <span className="inline-flex items-center gap-2">
-          <CheckCircle2 size={14} className="text-emerald-400" />
-          Workspace activated · First honeypot event received
-          {progress.firstEventServerId ? ` on ${progress.firstEventServerId}` : ''}
-        </span>
+      <div className="activation-summary">
+        <span><CheckCircle2 size={15} /> Workspace activated</span>
         <button
           type="button"
           onClick={() => {
             setDismissed(false);
             try {
-              localStorage.removeItem(`${DISMISSED_STORAGE_PREFIX}${customerKey}`);
+              localStorage.setItem(`${DISMISSED_STORAGE_PREFIX}${customerKey}`, 'expanded');
             } catch {
               /* ignore */
             }
           }}
-          className="text-[11px] underline text-emerald-300 hover:text-white cursor-pointer"
+          className="at-btn at-btn-ghost at-btn-sm"
         >
           Show milestones
         </button>

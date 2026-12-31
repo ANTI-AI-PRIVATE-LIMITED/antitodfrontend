@@ -3,6 +3,10 @@ import ReactFlow, {
   Background,
   Controls,
   MiniMap,
+  Position,
+  useNodesInitialized,
+  useReactFlow,
+  useStore,
   type Edge,
   type Node,
   type NodeMouseHandler,
@@ -11,6 +15,7 @@ import ReactFlow, {
 import 'reactflow/dist/style.css';
 import { AlertTriangle, Fingerprint, RefreshCw, Server, Siren, UserSearch, X } from 'lucide-react';
 import { GraphPagination } from '../utils/graphPagination';
+import WorkspaceState from '../components/common/WorkspaceState';
 import PageHeader from '../components/layout/PageHeader';
 import { handleApiError } from '../../api/client';
 import {
@@ -68,6 +73,8 @@ function makeNode(nodeType: InvestigationNodeType, nodeId: string, label: string
   return {
     id: nodeKey(nodeType, nodeId),
     position: { x, y },
+    sourcePosition: Position.Right,
+    targetPosition: Position.Left,
     data: { nodeType, nodeId, label },
     style: {
       border: `1px solid ${colors.border}`,
@@ -75,7 +82,7 @@ function makeNode(nodeType: InvestigationNodeType, nodeId: string, label: string
       color: colors.text,
       borderRadius: 10,
       padding: '8px 12px',
-      fontSize: 11,
+      fontSize: 13,
       fontFamily: 'monospace',
       minWidth: 140,
     },
@@ -87,6 +94,20 @@ function radialPosition(center: { x: number; y: number }, index: number, total: 
   return { x: center.x + radius * Math.cos(angle), y: center.y + radius * Math.sin(angle) };
 }
 
+// Wait for measured nodes and the actual canvas width after opening evidence.
+function FitGraph({ count }: { count: number }) {
+  const ready = useNodesInitialized();
+  const width = useStore(state => state.width);
+  const height = useStore(state => state.height);
+  const { fitView } = useReactFlow();
+  useEffect(() => {
+    if (!ready || !width || !height) return;
+    const frame = requestAnimationFrame(() => fitView({ padding: 0.16, maxZoom: 1.25 }));
+    return () => cancelAnimationFrame(frame);
+  }, [ready, width, height, count, fitView]);
+  return null;
+}
+
 export default function InvestigationGraphPage({ onNavigate: _onNavigate }: InvestigationGraphPageProps) {
   const [seedType, setSeedType] = useState<InvestigationNodeType>('indicator');
   const [seedId, setSeedId] = useState('');
@@ -96,6 +117,7 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
   const [loading, setLoading] = useState(false);
   const [correlating, setCorrelating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeLink, setActiveLink] = useState<string | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<EdgeEvidenceDetail | null>(null);
   const [evidenceLoading, setEvidenceLoading] = useState(false);
 
@@ -117,6 +139,7 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
     evidenceRequest.current?.abort();
     evidenceRequest.current = null;
     setEvidenceLoading(false);
+    setActiveLink(null);
     setSelectedEdge(null);
   }, []);
 
@@ -133,7 +156,9 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
         pageEdges.forEach((e, i) => {
           const key = nodeKey(e.node.nodeType, e.node.nodeId);
           if (existingIds.has(key) || added.some((n) => n.id === key)) return;
-          const pos = radialPosition(centerPos, i, pageEdges.length, 220 + pageIndex * 180);
+          const pos = pageIndex === 0 && pageEdges.length <= 6
+            ? { x: centerPos.x + 370, y: centerPos.y + (i - (pageEdges.length - 1) / 2) * 112 }
+            : radialPosition(centerPos, i, pageEdges.length, 320 + pageIndex * 200);
           added.push(makeNode(e.node.nodeType, e.node.nodeId, e.node.label, pos.x, pos.y));
         });
         return [...updated, ...added];
@@ -149,7 +174,7 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
             source: centerKey,
             target: nodeKey(e.node.nodeType, e.node.nodeId),
             label: e.relationshipType.replace(/_/g, ' '),
-            style: { stroke: '#D62828aa' },
+            style: { stroke: 'var(--at-muted)', strokeWidth: 1.5 },
             labelStyle: { fill: '#9E9E9E', fontSize: 10 },
             data: { relationshipType: e.relationshipType },
           });
@@ -231,13 +256,17 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
     evidenceRequest.current?.abort();
     const request = new AbortController();
     evidenceRequest.current = request;
+    setActiveLink(edge.id);
     setEvidenceLoading(true);
     setSelectedEdge(null);
     try {
       const detail = await investigationGraphService.getEdgeEvidence(edge.id, request.signal);
       if (!request.signal.aborted) setSelectedEdge(detail);
     } catch (err) {
-      if (!request.signal.aborted) setError(handleApiError(err));
+      if (!request.signal.aborted) {
+        setActiveLink(null);
+        setError(handleApiError(err));
+      }
     } finally {
       if (!request.signal.aborted) {
         evidenceRequest.current = null;
@@ -245,6 +274,10 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
       }
     }
   }, []);
+
+  const visibleEdges = useMemo(() => edges.map(edge =>
+    edge.id === activeLink ? { ...edge, style: { stroke: 'var(--at-accent)', strokeWidth: 3 } } : edge
+  ), [activeLink, edges]);
 
   const legend = useMemo(
     () =>
@@ -271,7 +304,7 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
       <PageHeader
         breadcrumbs={[{ label: 'System' }, { label: 'Investigation Graph' }]}
         title="Investigation Graph"
-        description="Visualize assets, indicators, actors and incidents that share evidenced relationships."
+        description="Trace connections between indicators, assets, incidents and actors."
         actions={
           <div className="flex items-center gap-2">
             <button
@@ -288,8 +321,9 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
         }
       />
 
-      <div className="px-4 sm:px-6 pt-3 flex flex-wrap items-center gap-2">
+      <div className="graph-tools">
         <select
+          aria-label="Starting node type"
           value={seedType}
           onChange={(e) => setSeedType(e.target.value as InvestigationNodeType)}
           className="at-btn at-btn-secondary at-btn-sm"
@@ -303,12 +337,13 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
         </select>
         <input
           type="text"
+          aria-label="Starting node ID"
           value={seedId}
           onChange={(e) => setSeedId(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') void loadSeed();
           }}
-          placeholder="e.g. 198.51.100.10"
+          placeholder={seedType === 'indicator' ? 'Enter IP address' : 'Enter ' + seedType + ' ID'}
           className="rounded-lg border border-[var(--at-border)] bg-[var(--at-surface)] px-3 py-1.5 text-xs text-[var(--at-text)] placeholder:text-neutral-600 focus:outline-none focus:border-[var(--at-accent)]"
           data-testid="investigation-seed-id"
         />
@@ -321,7 +356,7 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
         >
           {loading ? 'Loading…' : 'Load'}
         </button>
-        <div className="ml-auto flex items-center gap-3">{legend}</div>
+        <div className="graph-legend">{legend}</div>
       </div>
 
       {error && (
@@ -334,36 +369,53 @@ export default function InvestigationGraphPage({ onNavigate: _onNavigate }: Inve
         </div>
       )}
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 p-4 sm:p-6 overflow-hidden">
+      <div className={`graph-workspace${activeLink ? ' has-evidence' : ''}`}>
         <div
           className="rounded-xl border border-[var(--at-border)] bg-[var(--at-surface)] overflow-hidden"
           data-testid="investigation-graph-canvas"
         >
           {nodes.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-sm text-neutral-500 text-center px-6">
-              Enter a node to start — click any node to expand its relationships. Large graphs load in bounded
-              batches of {NODE_BATCH_LIMIT}.
-            </div>
+            <WorkspaceState
+              icon={<div className="graph-example"><Server /><Fingerprint /><Siren /></div>}
+              title="Start an investigation"
+              description="Choose a node type and enter its ID above. Select a node to expand its connections, then select a line to inspect the evidence."
+            >
+              <button className="at-btn at-btn-secondary" type="button"
+                onClick={() => document.querySelector<HTMLInputElement>('[data-testid="investigation-seed-id"]')?.focus()}>
+                Enter {seedType === 'indicator' ? 'an IP address' : 'an ID'}
+              </button>
+            </WorkspaceState>
           ) : (
             <ReactFlow
               nodes={nodes}
-              edges={edges}
+              edges={visibleEdges}
+              nodesConnectable={false}
+              nodesDraggable={false}
+              minZoom={0.1}
               onNodeClick={onNodeClick}
               onEdgeClick={onEdgeClick}
               fitView
               proOptions={{ hideAttribution: true }}
             >
-              <Background color="#333" gap={24} />
-              <Controls />
-              <MiniMap pannable zoomable style={{ background: '#0c0d10' }} />
+              <FitGraph count={nodes.length} />
+              <Background color="var(--at-border-strong)" gap={24} />
+              <Controls showInteractive={false} />
+              {nodes.length > 8 && <MiniMap pannable zoomable style={{ background: 'var(--at-surface)', width: 128, height: 88 }} />}
             </ReactFlow>
           )}
         </div>
 
         <div className="rounded-xl border border-[var(--at-border)] bg-[var(--at-surface)] flex flex-col overflow-hidden">
           <div className="px-4 py-3 border-b border-[var(--at-border)]">
+            <button type="button" aria-label="Close evidence" className="at-btn at-btn-ghost float-right"
+              onClick={() => {
+                evidenceRequest.current?.abort();
+                setActiveLink(null);
+                setSelectedEdge(null);
+                setEvidenceLoading(false);
+              }}><X size={16} /></button>
             <h3 className="text-sm font-semibold text-[var(--at-text)]">Edge evidence</h3>
-            <p className="text-[11px] text-neutral-500 mt-0.5">Select an edge to see why it's connected.</p>
+            <p className="text-[11px] text-neutral-500 mt-0.5">Details for the highlighted connection.</p>
           </div>
           <div className="flex-1 overflow-y-auto p-4" data-testid="investigation-evidence-panel">
             {evidenceLoading ? (

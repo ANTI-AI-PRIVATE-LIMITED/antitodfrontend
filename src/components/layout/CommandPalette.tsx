@@ -13,6 +13,7 @@ interface CommandPaletteProps {
 export default function CommandPalette({ isOpen, onClose, onNavigate }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
+  const results = useRef<HTMLDivElement>(null);
   const startedInsideModalRef = useRef(false);
   const { permissions, permissionsLoaded, admin, account, isDemo } = useAuth();
   const isCustomer = Boolean(admin?.CustomerID || account?.CustomerID);
@@ -28,9 +29,9 @@ export default function CommandPalette({ isOpen, onClose, onNavigate }: CommandP
   const items = useMemo<NavItem[]>(() => {
     const value = query.trim().toLowerCase();
 
-    if (!value) return allowedItems.slice(0, 12);
+    if (!value) return allowedItems;
 
-    return allowedItems.filter((item) => `${item.label} ${item.desc} ${routeForView(item.id)}`.toLowerCase().includes(value)).slice(0, 30);
+    return allowedItems.filter((item) => `${item.label} ${item.desc} ${routeForView(item.id)}`.toLowerCase().includes(value));
   }, [query, allowedItems]);
 
   useEffect(() => {
@@ -58,7 +59,7 @@ export default function CommandPalette({ isOpen, onClose, onNavigate }: CommandP
         return;
       }
 
-      if (event.key === 'Enter') {
+      if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
         event.preventDefault();
         event.stopPropagation();
         const item = items[cursor];
@@ -80,6 +81,10 @@ export default function CommandPalette({ isOpen, onClose, onNavigate }: CommandP
       startedInsideModalRef.current = false;
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (isOpen) results.current?.children[cursor]?.scrollIntoView({ block: 'nearest' });
+  }, [cursor, isOpen, query]);
 
   if (!isOpen) return null;
 
@@ -103,6 +108,10 @@ export default function CommandPalette({ isOpen, onClose, onNavigate }: CommandP
         <div className="at-command-input-row">
           <Search size={16} />
           <input
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="workspace-results"
+            aria-activedescendant={items[cursor] ? 'module-' + items[cursor].id : undefined}
             autoFocus
             value={query}
             onChange={(event) => {
@@ -124,7 +133,7 @@ export default function CommandPalette({ isOpen, onClose, onNavigate }: CommandP
           </button>
         </div>
 
-        <div className="at-command-results">
+        <div ref={results} id="workspace-results" role="listbox" aria-label="Modules" className="at-command-results">
           {items.length === 0 ? (
             <div className="at-command-empty">
               <Search size={20} />
@@ -137,9 +146,13 @@ export default function CommandPalette({ isOpen, onClose, onNavigate }: CommandP
               return (
                 <button
                   key={item.id}
+                  id={'module-' + item.id}
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={index === cursor}
                   type="button"
                   className={`at-command-result ${index === cursor ? 'is-active' : ''}`}
-                  onMouseEnter={() => setCursor(index)}
+                  onMouseMove={() => setCursor(index)}
                   onClick={() => {
                     onNavigate(canonicalViewId(item.id));
                     onClose();
@@ -161,6 +174,7 @@ export default function CommandPalette({ isOpen, onClose, onNavigate }: CommandP
         </div>
 
         <div className="at-command-footer">
+          <span>{items.length} modules</span>
           <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
           <span><kbd>Enter</kbd> open</span>
           <span><kbd>Esc</kbd> close</span>

@@ -748,6 +748,7 @@ export const NetworkToolsView: React.FC = () => {
                             <input
                                 type="text"
                                 className="flex-1 min-w-0 truncate bg-transparent border-none text-white px-3 sm:px-4 py-3 focus:ring-0 placeholder-neutral-600 font-mono text-xs sm:text-sm"
+                                aria-label="Tool input"
                                 placeholder={
                                     activeCategory === 'ASN' ? 'Enter ASN (AS13335) or Org name...' :
                                         activeCategory === 'SUBNET' ? 'Enter CIDR (192.168.1.0/24)...' :
@@ -762,7 +763,7 @@ export const NetworkToolsView: React.FC = () => {
                                 disabled={isLoading || (!input && activeCategory !== 'PING')} // PING can re-trigger stop
                                 className="bg-[#151515] hover:bg-[#1C1C1C] text-white px-3 sm:px-6 py-3 font-bold text-xs transition-colors border-l border-[#333] flex items-center gap-2 shrink-0"
                             >
-                                {isPinging ? <Pause size={14} /> : <Play size={14} />} RUN
+                                {isPinging ? <Pause size={14} /> : <Play size={14} />} {isPinging ? 'Stop' : isLoading ? 'Running…' : 'Run'}
                             </button>
                         </div>
                         {error && (

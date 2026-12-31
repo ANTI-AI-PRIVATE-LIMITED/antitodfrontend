@@ -95,6 +95,12 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
   const [permissions, setPermissions] = useState<RbacPermission[]>([]);
   const [groups, setGroups] = useState<RbacGroup[]>([]);
   const [users, setUsers] = useState<RbacUser[]>([]);
+  const [userSearch, setUserSearch] = useState('');
+  const userQuery = userSearch.trim().toLowerCase();
+  const filteredUsers = userQuery ? users.filter(user =>
+    user.AdminEmail.toLowerCase().includes(userQuery) ||
+    user.groups.some(group => group.Name.toLowerCase().includes(userQuery))
+  ) : users;
   const [auditLogs, setAuditLogs] = useState<RbacAuditLog[]>([]);
   const [auditTotal, setAuditTotal] = useState(0);
   const [auditTargetFilter, setAuditTargetFilter] = useState<'all' | 'rbac' | 'ticket'>('all');
@@ -401,7 +407,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
           <div className="min-w-0">
             <h2 className="text-lg sm:text-xl font-bold text-white font-cyber flex items-center gap-2.5 flex-wrap">
               <span className="whitespace-nowrap">
-                ACCESS <span className="text-accent">CONTROL</span>
+                Access control
               </span>
               {demoMode && (
                 <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded border border-sky-500/40 bg-sky-500/10 text-sky-300 font-sans whitespace-nowrap">
@@ -427,7 +433,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
           {canViewUsers && (
             <button
               type="button"
-              onClick={() => setTab('users')}
+              aria-pressed={tab === 'users'} onClick={() => setTab('users')}
               className={`px-4 py-3 text-xs font-bold border-b-2 flex items-center gap-1.5 ${
                 tab === 'users' ? 'border-accent text-white' : 'border-transparent text-gray-500 hover:text-gray-300'
               }`}
@@ -438,7 +444,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
           {canViewGroups && (
             <button
               type="button"
-              onClick={() => setTab('groups')}
+              aria-pressed={tab === 'groups'} onClick={() => setTab('groups')}
               className={`px-4 py-3 text-xs font-bold border-b-2 flex items-center gap-1.5 ${
                 tab === 'groups' ? 'border-accent text-white' : 'border-transparent text-gray-500 hover:text-gray-300'
               }`}
@@ -448,7 +454,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
           )}
           <button
             type="button"
-            onClick={() => setTab('permissions')}
+            aria-pressed={tab === 'permissions'} onClick={() => setTab('permissions')}
             className={`px-4 py-3 text-xs font-bold border-b-2 ${
               tab === 'permissions' ? 'border-accent text-white' : 'border-transparent text-gray-500 hover:text-gray-300'
             }`}
@@ -458,7 +464,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
           {isPlatform && (
           <button
             type="button"
-            onClick={() => setTab('audit')}
+            aria-pressed={tab === 'audit'} onClick={() => setTab('audit')}
             className={`px-4 py-3 text-xs font-bold border-b-2 flex items-center gap-1.5 ${
               tab === 'audit' ? 'border-accent text-white' : 'border-transparent text-gray-500 hover:text-gray-300'
             }`}
@@ -530,7 +536,12 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
           </div>
         ) : tab === 'users' && canViewUsers ? (
           <div className="border border-gray-800 rounded-lg overflow-x-auto bg-black/30 at-scroll-fade-x">
-            <table className="w-full text-left text-sm">
+            <div className="server-search">
+              <input type="search" value={userSearch} onChange={event => setUserSearch(event.target.value)}
+                placeholder="Search email or group" aria-label="Search users by email or group" />
+              <span role="status">{filteredUsers.length} of {users.length}</span>
+            </div>
+            <table data-records="AccessControl" className="w-full text-left text-sm">
               <thead className="bg-gray-900/80 text-[10px] uppercase tracking-wider text-gray-500 border-b border-gray-800">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Email</th>
@@ -547,13 +558,17 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
                     </td>
                   </tr>
                 )}
-                {users.map((u) => (
+                {users.length > 0 && !filteredUsers.length &&
+                  <tr><td colSpan={4}><div className="record-empty">No matching users
+                    <button className="at-btn at-btn-secondary" onClick={() => setUserSearch('')}>Clear search</button>
+                  </div></td></tr>}
+                {filteredUsers.map((u) => (
                   <tr key={u.AdminID} className="border-b border-gray-800/80 hover:bg-white/[0.02]">
-                    <td className="px-4 py-3 text-white">{u.AdminEmail}</td>
-                    <td className="px-4 py-3 text-gray-400 text-xs">
+                    <td data-field="Email" className="px-4 py-3 text-white">{u.AdminEmail}</td>
+                    <td data-field="Groups" className="px-4 py-3 text-gray-400 text-xs">
                       {u.groups.length ? u.groups.map((g) => g.Name).join(', ') : '—'}
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-field="Status" className="px-4 py-3">
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
                           u.IsActive
@@ -564,7 +579,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
                         {u.IsActive ? 'Active' : 'Inactive'}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right space-x-2">
+                    <td data-field="Actions" className="px-4 py-3 text-right space-x-2">
                       <button
                         type="button"
                         onClick={() => { if (canManageUsers) openEditUser(u); }}
@@ -607,7 +622,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
           </div>
         ) : tab === 'groups' && canViewGroups ? (
           <div className="border border-gray-800 rounded-lg overflow-x-auto bg-black/30 at-scroll-fade-x">
-            <table className="w-full text-left text-sm">
+            <table data-records="AccessControl" className="w-full text-left text-sm">
               <thead className="bg-gray-900/80 text-[10px] uppercase tracking-wider text-gray-500 border-b border-gray-800">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Group</th>
@@ -619,10 +634,10 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
               <tbody>
                 {groups.map((g) => (
                   <tr key={g.GroupId} className="border-b border-gray-800/80 hover:bg-white/[0.02]">
-                    <td className="px-4 py-3 text-white font-medium">{g.Name}</td>
-                    <td className="px-4 py-3 text-gray-400 text-xs">{g.Description || '—'}</td>
-                    <td className="px-4 py-3 text-gray-500 text-xs">{g.permissionIds.length}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td data-field="Group" className="px-4 py-3 text-white font-medium">{g.Name}</td>
+                    <td data-field="Description" className="px-4 py-3 text-gray-400 text-xs">{g.Description || '—'}</td>
+                    <td data-field="Access rights" className="px-4 py-3 text-gray-500 text-xs">{g.permissionIds.length}</td>
+                    <td data-field="Actions" className="px-4 py-3 text-right">
                       <button
                         type="button"
                         onClick={() => { if (canManageGroups) openEditGroup(g); }}
@@ -687,7 +702,7 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
                 <span className="text-[10px] uppercase tracking-wider text-gray-600">{auditTotal} events</span>
               </div>
             </div>
-            <table className="w-full text-left text-sm">
+            <table data-records="AccessControl" className="w-full text-left text-sm">
               <thead className="bg-gray-900/80 text-[10px] uppercase tracking-wider text-gray-500 border-b border-gray-800">
                 <tr>
                   <th className="px-4 py-3 font-semibold w-44">When</th>
@@ -727,20 +742,20 @@ export const AccessControlView: React.FC<{ embedded?: boolean }> = ({ embedded =
                         className="border-b border-gray-800/80 hover:bg-white/[0.02] cursor-pointer"
                         onClick={() => setExpandedAuditId(open ? null : log.AuditId)}
                       >
-                        <td className="px-4 py-3 text-gray-400 text-xs whitespace-nowrap">
+                        <td data-field="When" className="px-4 py-3 text-gray-400 text-xs whitespace-nowrap">
                           {log.createdAt ? new Date(log.createdAt).toLocaleString() : '—'}
                         </td>
-                        <td className="px-4 py-3">
+                        <td data-field="Action" className="px-4 py-3">
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded border border-gray-700 text-accent bg-accent/10">
                             {log.Action}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-gray-300 text-xs">{log.ActorEmail}</td>
-                        <td className="px-4 py-3 text-white text-xs">
+                        <td data-field="Actor" className="px-4 py-3 text-gray-300 text-xs">{log.ActorEmail}</td>
+                        <td data-field="Target" className="px-4 py-3 text-white text-xs">
                           <span className="text-gray-500 mr-1">{log.TargetType}</span>
                           {log.TargetLabel || log.TargetId}
                         </td>
-                        <td className="px-4 py-3 text-gray-400 text-xs">{log.Summary}</td>
+                        <td data-field="Summary" className="px-4 py-3 text-gray-400 text-xs">{log.Summary}</td>
                       </tr>
                       {open && (
                         <tr className="border-b border-gray-800/80 bg-black/40">

@@ -6,6 +6,8 @@ import './index.css';
 
 import { AuthProvider } from '../contexts/AuthContext';
 import AppRouter from './AppRouter';
+import './workspace.css';
+import './modules.css';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
 const root = document.getElementById('root');

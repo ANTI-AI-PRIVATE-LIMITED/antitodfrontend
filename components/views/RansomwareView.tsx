@@ -223,7 +223,7 @@ export const RansomwareView: React.FC<RansomwareViewProps> = ({ posts, groups })
             <div className="lg:hidden grid grid-cols-2 gap-1 p-1 mx-4 mt-3 mb-2 rounded-lg bg-[#111] border border-[#222] shrink-0">
                 <button
                     type="button"
-                    onClick={() => setMobilePane('feed')}
+                    aria-pressed={mobilePane === 'feed'} onClick={() => setMobilePane('feed')}
                     className={`py-1.5 px-3 rounded text-xs font-semibold transition-colors ${
                         mobilePane === 'feed'
                             ? 'bg-accent text-white'
@@ -234,7 +234,7 @@ export const RansomwareView: React.FC<RansomwareViewProps> = ({ posts, groups })
                 </button>
                 <button
                     type="button"
-                    onClick={() => setMobilePane('groups')}
+                    aria-pressed={mobilePane === 'groups'} onClick={() => setMobilePane('groups')}
                     className={`py-1.5 px-3 rounded text-xs font-semibold transition-colors ${
                         mobilePane === 'groups'
                             ? 'bg-accent text-white'
@@ -256,7 +256,7 @@ export const RansomwareView: React.FC<RansomwareViewProps> = ({ posts, groups })
                             <Search className="absolute left-2 top-1.5 text-neutral-600 w-3 h-3"/>
                             <input 
                                 type="text" 
-                                placeholder="Filter victims..." 
+                                aria-label="Filter victims" placeholder="Filter victims"
                                 className="bg-[#111] border border-[#333] rounded-full pl-7 pr-3 py-1 text-xs text-neutral-300 focus:outline-none focus:border-accent w-36 sm:w-44 lg:w-32 transition-all lg:focus:w-48"
                                 value={victimSearch}
                                 onChange={(e) => setVictimSearch(e.target.value)}
@@ -365,7 +365,7 @@ export const RansomwareView: React.FC<RansomwareViewProps> = ({ posts, groups })
                             <Search className="absolute left-2 top-1.5 text-neutral-600 w-3 h-3"/>
                             <input 
                                 type="text" 
-                                placeholder="Search groups..." 
+                                aria-label="Search groups" placeholder="Search groups"
                                 className="bg-[#111] border border-[#333] rounded-full pl-7 pr-3 py-1 text-xs text-neutral-300 focus:outline-none focus:border-accent w-36 sm:w-48"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}

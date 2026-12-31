@@ -29,8 +29,13 @@ const Rocket = ({ size, className }: { size: number; className?: string }) => (
     </svg>
 );
 
-const HelpSection = ({ title, icon: Icon, children }: { title: string; icon: any; children?: React.ReactNode }) => (
-    <div className="bg-[#111] border border-[#222] rounded-lg p-6 hover:border-[#333] transition-colors">
+const TopicSearch = React.createContext('');
+
+const HelpSection = ({ title, icon: Icon, children }: { title: string; icon: any; children?: React.ReactNode }) => {
+    const query = React.useContext(TopicSearch);
+    if (!title.toLowerCase().includes(query)) return null;
+    return (
+    <div className="guide-topic bg-[#111] border border-[#222] rounded-lg p-6 hover:border-[#333] transition-colors">
         <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-3 border-b border-[#222] pb-3">
             <Icon className="text-accent" size={24}/> {title}
         </h3>
@@ -38,7 +43,8 @@ const HelpSection = ({ title, icon: Icon, children }: { title: string; icon: any
             {children}
         </div>
     </div>
-);
+    );
+};
 
 const KeyShortcut = ({ keys, desc }: { keys: string[]; desc: string }) => (
     <div className="flex justify-between items-center py-2 border-b border-[#222] last:border-0">
@@ -54,8 +60,10 @@ const KeyShortcut = ({ keys, desc }: { keys: string[]; desc: string }) => (
 );
 
 export const HelpView: React.FC<{ onNavigate?: (viewId: string) => void }> = ({ onNavigate }) => {
+    const [query, setQuery] = React.useState('');
+    const content = React.useRef<HTMLDivElement>(null);
     return (
-        <div className="h-[calc(100vh-70px)] bg-cyber-grid flex flex-col">
+        <div className="guide-view h-full min-h-0 flex flex-col">
             <div className="bg-[#111]/40 border-b border-[#222] p-4 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center gap-4 shrink-0">
                 <div className="flex items-center gap-3 sm:gap-4 w-full">
                     <div className="p-2.5 sm:p-3 bg-[#111] rounded-lg border border-neutral-500/30 text-accent shrink-0">
@@ -64,7 +72,7 @@ export const HelpView: React.FC<{ onNavigate?: (viewId: string) => void }> = ({ 
                     </div>
                     <div className="flex-1 min-w-0">
                         <h2 className="text-lg sm:text-2xl font-bold text-white font-cyber flex items-center gap-2">
-                            SYSTEM <span className="text-accent">GUIDE</span>
+                            System guide
                         </h2>
                         <p className="text-xs sm:text-sm text-[#888] font-mono mt-1">ANTITODE Platform Operations Manual & Architecture Reference</p>
                     </div>
@@ -89,7 +97,18 @@ export const HelpView: React.FC<{ onNavigate?: (viewId: string) => void }> = ({ 
                 </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto custom-scrollbar p-6 md:p-8">
+            <div className="server-search">
+                <input type="search" value={query} aria-label="Search guide topics" placeholder="Find a topic, e.g. shortcuts"
+                    onChange={event => {
+                        setQuery(event.target.value);
+                        content.current?.scrollTo(0, 0);
+                    }} />
+            </div>
+            <div ref={content} className="guide-results flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6">
+              <TopicSearch.Provider value={query.trim().toLowerCase()}>
+                <div role="status" className="record-empty">No matching topics
+                    <button className="at-btn at-btn-secondary" onClick={() => setQuery('')}>Clear search</button>
+                </div>
                 <div className="max-w-7xl mx-auto space-y-8">
 
                     {/* Introduction & Architecture */}
@@ -253,6 +272,7 @@ export const HelpView: React.FC<{ onNavigate?: (viewId: string) => void }> = ({ 
                     </div>
 
                 </div>
+              </TopicSearch.Provider>
             </div>
         </div>
     );

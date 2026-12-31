@@ -129,7 +129,7 @@ describe('Server Health Alerts, Heartbeat Freshness & Maintenance UI', () => {
     expect(infraSrc).toContain('LOGS STALE');
     expect(infraSrc).toContain('Schedule Maintenance');
     expect(infraSrc).toContain('End Maintenance');
-    expect(infraSrc).toContain('HEALTH ALERTS');
+    expect(infraSrc).toContain('Health alerts');
 
     expect(headerSrc).toContain('serverHealthAlertsStore');
     expect(headerSrc).toContain('Mark all read');

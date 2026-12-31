@@ -392,12 +392,12 @@ export default function SupportTicketsPage({ onNavigate }: SupportTicketsPagePro
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search reference or subject..."
+                aria-label="Search tickets" placeholder="Search reference or subject"
                 className="w-full rounded-lg border border-[var(--at-border-strong)] bg-[var(--at-surface)] pl-9 pr-3 py-1.5 text-xs text-[var(--at-text)] placeholder:text-[var(--at-muted)] focus:border-accent focus:outline-none"
               />
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
+            <div className="ticket-filters flex flex-wrap gap-1.5">
               {(
                 [
                   { id: 'all', label: 'All' },
@@ -410,6 +410,7 @@ export default function SupportTicketsPage({ onNavigate }: SupportTicketsPagePro
                 <button
                   key={f.id}
                   type="button"
+                  aria-pressed={statusFilter === f.id}
                   onClick={() => setStatusFilter(f.id)}
                   className={`px-2.5 py-1 rounded-md border text-[11px] font-mono transition-colors ${
                     statusFilter === f.id

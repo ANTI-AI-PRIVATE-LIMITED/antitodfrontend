@@ -95,3 +95,11 @@
 .otp-options button:last-child { color:#ff918a; font-weight:550 }
 .otp-options button:hover { text-decoration:underline; text-underline-offset:4px }
 .otp-options button:disabled { opacity:.6 }
+
+.access .password-progress{display:flex;align-items:center;gap:12px;font-size:12px;color:#c5c5ce;white-space:nowrap;margin:12px 0 8px}
+.access .password-progress progress{margin:0;min-width:0;accent-color:#53c69d}
+.access .password-progress progress::-webkit-progress-value{background:#53c69d}
+.access #caps-warning{font-size:13px;color:#f9c26c;margin:8px 0}
+.access form[aria-busy=true] button[type=submit]{cursor:progress}
+.access .requirements{row-gap:6px}
+@media(prefers-reduced-motion: reduce){.access .animate-shake,.access .animate-pulse{animation:none}}

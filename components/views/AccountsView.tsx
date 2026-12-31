@@ -510,7 +510,7 @@ export const AccountsView: React.FC = () => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
             <input
               className={`${inputClass} pl-10`}
-              placeholder="Search customer name, id, plan…"
+              aria-label="Search accounts" placeholder="Search customer, ID or plan"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -550,7 +550,7 @@ export const AccountsView: React.FC = () => {
         </div>
 
         <div className="overflow-x-auto border border-neutral-800 bg-[#0c0d10] rounded-2xl">
-          <table className="w-full text-left text-sm font-mono">
+          <table data-records="Accounts" className="w-full text-left text-sm font-mono">
             <thead className="bg-neutral-950/70 text-neutral-400 text-[11px] uppercase tracking-wider">
               <tr>
                 <th className="px-4 py-3">Customer</th>
@@ -581,11 +581,11 @@ export const AccountsView: React.FC = () => {
                     key={c.CustomerID}
                     className="border-t border-neutral-800/80 text-neutral-200 hover:bg-white/[0.02]"
                   >
-                    <td className="px-4 py-3">
+                    <td data-field="Customer" className="px-4 py-3">
                       <div className="font-sans font-semibold text-white">{c.Name}</div>
                       <div className="text-[11px] text-neutral-500 mt-0.5">{c.CustomerID}</div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-field="Plan" className="px-4 py-3">
                       <span
                         className={`inline-block px-2 py-0.5 rounded border text-[10px] uppercase tracking-wider ${
                           PLAN_STYLES[c.Plan] || PLAN_STYLES.basic
@@ -599,14 +599,14 @@ export const AccountsView: React.FC = () => {
                         </div>
                       )}
                     </td>
-                    <td
+                    <td data-field="Status"
                       className={`px-4 py-3 capitalize text-xs ${
                         STATUS_STYLES[c.PlanStatus] || 'text-neutral-300'
                       }`}
                     >
                       {c.PlanStatus.replace('_', ' ')}
                     </td>
-                    <td className="px-4 py-3 text-xs text-neutral-300">
+                    <td data-field="Usage" className="px-4 py-3 text-xs text-neutral-300">
                       <div>
                         Servers:{' '}
                         <span className="text-white">
@@ -620,10 +620,10 @@ export const AccountsView: React.FC = () => {
                         </span>
                       </div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-field="Onboarding Progress" className="px-4 py-3">
                       <OnboardingFunnelPills progress={c.onboardingProgress} />
                     </td>
-                    <td className="px-4 py-3 text-xs">
+                    <td data-field="Onboarding Call" className="px-4 py-3 text-xs">
                       {c.OnboardingCallStatus === 'scheduled' ? (
                         <div className="flex flex-col gap-1">
                           <div className="flex flex-wrap items-center gap-2">
@@ -662,7 +662,7 @@ export const AccountsView: React.FC = () => {
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-field="Actions" className="px-4 py-3">
                       <div className="flex justify-end gap-2 text-xs">
                         <button
                           type="button"

@@ -27,6 +27,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
   const [adminId, setAdminId] = useState<string | null>(null);
+  const [capsLock, setCapsLock] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -375,7 +376,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
           )}
 
           {step === "password" ? (
-            <form onSubmit={handlePasswordSubmit} className="space-y-6">
+            <form aria-busy={isLoading} onSubmit={handlePasswordSubmit} className="space-y-6">
               {/* Email field */}
               <div className="space-y-2">
                 <label
@@ -425,6 +426,9 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
                   <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-500 group-focus-within:text-accent transition-colors" />
                   <input
                     id="password"
+                    aria-describedby={capsLock ? 'caps-warning' : undefined}
+                    onKeyUp={e => setCapsLock(e.getModifierState('CapsLock'))}
+                    onBlur={() => setCapsLock(false)}
                     type={showPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -451,6 +455,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
               </div>
 
               {/* Submit button */}
+              {capsLock && <p id="caps-warning" role="status">Caps Lock is on</p>}
               <button
                 type="submit"
                 disabled={isLoading || !email || !password}
@@ -494,7 +499,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigateToSignup }) => {
               </div>
             </form>
           ) : (
-            <form onSubmit={handleOtpSubmit} className="otp-form">
+            <form aria-busy={isLoading} onSubmit={handleOtpSubmit} className="otp-form">
               <div className="otp-heading">
                 <label htmlFor="otp">Verification code</label>
                 {timeLeft > 0 && <span role="timer">Expires in {formatTimer(timeLeft)}</span>}

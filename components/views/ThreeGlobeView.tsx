@@ -100,6 +100,14 @@ export const ThreeGlobeView = forwardRef<ThreeGlobeViewHandle, ThreeGlobeViewPro
 }, ref) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const globeEl = useRef<GlobeMethods | undefined>(undefined);
+    const [reduceMotion, setReduceMotion] = useState(() =>
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    useEffect(() => {
+        const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const update = () => setReduceMotion(preference.matches);
+        preference.addEventListener('change', update);
+        return () => preference.removeEventListener('change', update);
+    }, []);
     const [dimensions, setDimensions] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
     const [isCompactViewport, setIsCompactViewport] = useState<boolean>(() =>
         typeof window !== 'undefined' ? window.innerWidth <= 1023 : false
@@ -157,7 +165,7 @@ export const ThreeGlobeView = forwardRef<ThreeGlobeViewHandle, ThreeGlobeViewPro
 
         const controls = globe.controls();
         if (controls) {
-            controls.autoRotate = !isPaused;
+            controls.autoRotate = !isPaused && !reduceMotion;
             controls.autoRotateSpeed = 0.45; // Slow, majestic rotation
             controls.enableDamping = true;
             controls.dampingFactor = 0.05;
@@ -193,21 +201,21 @@ export const ThreeGlobeView = forwardRef<ThreeGlobeViewHandle, ThreeGlobeViewPro
         }
 
         if (onGlobeReady) onGlobeReady();
-    }, [isPaused, onGlobeReady, allowInteraction, isCompactViewport, initialAltitude]);
+    }, [reduceMotion, isPaused, onGlobeReady, allowInteraction, isCompactViewport, initialAltitude]);
 
     // Update autoRotate when isPaused, allowInteraction, or viewport compact mode changes
     useEffect(() => {
         if (!globeEl.current) return;
         const controls = globeEl.current.controls();
         if (controls) {
-            controls.autoRotate = !isPaused;
+            controls.autoRotate = !isPaused && !reduceMotion;
             controls.enableZoom = allowInteraction && !isCompactViewport;
             controls.enableRotate = allowInteraction;
             if (controls.domElement) {
                 controls.domElement.style.touchAction = isCompactViewport ? 'pan-y' : 'none';
             }
         }
-    }, [isPaused, allowInteraction, isCompactViewport]);
+    }, [reduceMotion, isPaused, allowInteraction, isCompactViewport]);
 
     return (
         <div ref={containerRef} className="w-full h-full relative overflow-hidden bg-transparent select-none">

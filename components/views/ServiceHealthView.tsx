@@ -553,7 +553,7 @@ export const ServiceHealthView: React.FC = () => {
 
               {/* Desktop Table View */}
               <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs font-mono">
+                <table data-records="ServiceHealth" className="w-full text-left border-collapse text-xs font-mono">
                   <thead>
                     <tr className="border-b border-neutral-800 text-[10px] uppercase tracking-wider text-neutral-500">
                       <th className="py-2.5 pr-4">Worker</th>
@@ -568,13 +568,13 @@ export const ServiceHealthView: React.FC = () => {
                   <tbody className="divide-y divide-neutral-800/70">
                     {filteredWorkers.map((w) => (
                       <tr key={w.name} className="hover:bg-neutral-900/40">
-                        <td className="py-3 pr-4">
+                        <td data-field="Worker" className="py-3 pr-4">
                           <div className="font-sans text-xs font-semibold text-white">{w.label}</div>
                           <div className="text-[10px] text-neutral-500">
                             {w.name} · {w.category}
                           </div>
                         </td>
-                        <td className="py-3 pr-4 whitespace-nowrap">
+                        <td data-field="Status" className="py-3 pr-4 whitespace-nowrap">
                           <span
                             className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wider border ${statusPillClasses(
                               w.status
@@ -583,26 +583,26 @@ export const ServiceHealthView: React.FC = () => {
                             {workerDisplayLabel(w)}
                           </span>
                         </td>
-                        <td className="py-3 pr-4 text-neutral-300 whitespace-nowrap">
+                        <td data-field="Cadence" className="py-3 pr-4 text-neutral-300 whitespace-nowrap">
                           {formatDurationMs(w.expectedIntervalMs)}
                         </td>
-                        <td className="py-3 pr-4 whitespace-nowrap">
+                        <td data-field="Lag / Threshold" className="py-3 pr-4 whitespace-nowrap">
                           <span className={w.delayed ? 'text-amber-300 font-semibold' : 'text-neutral-300'}>
                             {formatDurationMs(w.lagMs)}
                           </span>
                           <span className="text-neutral-500"> / {formatDurationMs(w.staleAfterMs)}</span>
                         </td>
-                        <td className="py-3 pr-4 text-neutral-300 whitespace-nowrap">
+                        <td data-field="Last Success" className="py-3 pr-4 text-neutral-300 whitespace-nowrap">
                           {formatTime(w.lastSuccessAt)}
                         </td>
-                        <td className="py-3 pr-4 whitespace-nowrap">
+                        <td data-field="Runs / Fails" className="py-3 pr-4 whitespace-nowrap">
                           <span className="text-neutral-200">{w.runCount}</span>
                           <span className="text-neutral-500"> / </span>
                           <span className={w.failureCount > 0 ? 'text-rose-400 font-semibold' : 'text-neutral-400'}>
                             {w.failureCount}
                           </span>
                         </td>
-                        <td className="py-3 text-neutral-300 max-w-sm truncate" title={w.reason}>
+                        <td data-field="Detail" className="py-3 text-neutral-300 max-w-sm truncate" title={w.reason}>
                           {w.reason}
                         </td>
                       </tr>

@@ -389,7 +389,7 @@ export default function StaffSupportQueuePage() {
                   type="search"
                   value={onboardingSearch}
                   onChange={(e) => setOnboardingSearch(e.target.value)}
-                  placeholder="Search customer, email, or stage..."
+                  aria-label="Search onboarding queue" placeholder="Search customer, email or stage"
                   className="w-full rounded-lg border border-[var(--at-border-strong)] bg-[var(--at-surface)] pl-9 pr-3 py-1.5 text-xs text-[var(--at-text)] placeholder:text-[var(--at-muted)] focus:border-accent focus:outline-none"
                 />
               </div>
@@ -414,7 +414,7 @@ export default function StaffSupportQueuePage() {
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search TKT-ID, subject, customer..."
+                aria-label="Search support queue" placeholder="Search ticket, subject or customer"
                 className="w-full rounded-lg border border-[var(--at-border-strong)] bg-[var(--at-surface)] pl-9 pr-3 py-1.5 text-xs text-[var(--at-text)] placeholder:text-[var(--at-muted)] focus:border-accent focus:outline-none"
               />
             </div>

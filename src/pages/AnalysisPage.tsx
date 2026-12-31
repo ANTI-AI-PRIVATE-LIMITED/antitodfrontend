@@ -1,3 +1,4 @@
+import RecordInspector from '../components/common/RecordInspector';
 import {
     useEffect,
     useMemo,
@@ -139,6 +140,7 @@ export default function AnalysisPage({
     const [blacklistedOnly, setBlacklistedOnly] =
         useState(false);
 
+    const [inspectorOpen, setInspectorOpen] = useState(false);
     const [selectedHostIp, setSelectedHostIp] =
         useState<string | null>(
             (typeof window !== 'undefined'
@@ -305,6 +307,7 @@ export default function AnalysisPage({
 
     const openHost = (host: AnalyzedHost) => {
         setSelectedHostIp(host.ip);
+        setInspectorOpen(true);
     };
 
     const handleRowKeyDown = (
@@ -544,7 +547,7 @@ export default function AnalysisPage({
                     </div>
 
                     <div className="at-analysis-table-wrap">
-                        <table className="at-analysis-table">
+                        <table data-records="Analysis" className="at-analysis-table">
                             <thead>
                                 <tr>
                                     <th>Host</th>
@@ -613,7 +616,7 @@ export default function AnalysisPage({
                                                     )
                                                 }
                                             >
-                                                <td>
+                                                <td data-field="Host">
                                                     <button
                                                         type="button"
                                                         className="at-analysis-host-ip"
@@ -632,7 +635,7 @@ export default function AnalysisPage({
                                                     </span>
                                                 </td>
 
-                                                <td>
+                                                <td data-field="Risk">
                                                     <span
                                                         className={`at-analysis-risk ${riskClass(
                                                             host.riskLevel,
@@ -643,37 +646,37 @@ export default function AnalysisPage({
                                                     </span>
                                                 </td>
 
-                                                <td>
+                                                <td data-field="Score">
                                                     <span className="at-analysis-score">
                                                         {host.totalScore}
                                                     </span>
                                                 </td>
 
-                                                <td>
+                                                <td data-field="Events">
                                                     <span className="at-analysis-events">
                                                         {host.eventCount}
                                                     </span>
                                                 </td>
 
-                                                <td>
+                                                <td data-field="Location">
                                                     <span className="at-analysis-country">
                                                         {host.country}
                                                     </span>
                                                 </td>
 
-                                                <td>
+                                                <td data-field="ASN">
                                                     <code className="at-analysis-code">
                                                         {host.asn || '—'}
                                                     </code>
                                                 </td>
 
-                                                <td>
+                                                <td data-field="Organization">
                                                     <span className="at-analysis-org">
                                                         {host.org || '—'}
                                                     </span>
                                                 </td>
 
-                                                <td>
+                                                <td data-field="Last Seen">
                                                     <code className="at-analysis-time">
                                                         {formatDate(
                                                             host.lastSeen,
@@ -701,6 +704,7 @@ export default function AnalysisPage({
         /* HOST INSPECTOR                                                    */
         /* ================================================================ */}
 
+                <RecordInspector label="Host analysis" open={inspectorOpen} onDismiss={() => setInspectorOpen(false)}>
                 <aside className="at-analysis-inspector">
                     {!selectedHost ? (
                         <div className="at-analysis-inspector-empty">
@@ -982,6 +986,7 @@ export default function AnalysisPage({
             </>
                     )}
                 </aside>
+                </RecordInspector>
             </div>
         </div>
     );

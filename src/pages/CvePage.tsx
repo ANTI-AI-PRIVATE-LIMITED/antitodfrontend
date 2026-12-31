@@ -1,3 +1,5 @@
+import { cveStatus } from '../utils/cveStatus';
+import RecordInspector from '../components/common/RecordInspector';
 import React from 'react';
 import {
   useMemo,
@@ -382,7 +384,7 @@ export default function CvePage() {
           return true;
         }
 
-        return Boolean(cve.exploitAvailable || cve.hasExploit || cve.isKev);
+        return Boolean(cveStatus(cve));
       })
       .filter((cve) => {
         if (!vendorFilter) {
@@ -406,7 +408,7 @@ export default function CvePage() {
           return true;
         }
 
-        const isExploit = Boolean(cve.exploitAvailable || cve.hasExploit || cve.isKev);
+        const isExploit = Boolean(cveStatus(cve));
         return isExploit === parsedQuery.exploit;
       })
       .filter((cve) => {
@@ -477,7 +479,7 @@ export default function CvePage() {
   const exploitCount = useMemo(
     () =>
       MOCK_CVES.filter(
-        (cve) => Boolean(cve.exploitAvailable || cve.hasExploit || cve.isKev),
+        (cve) => Boolean(cveStatus(cve)),
       ).length,
     [MOCK_CVES],
   );
@@ -776,7 +778,7 @@ export default function CvePage() {
               </div>
               <div className="flex flex-col">
                 <strong className="text-sm text-white leading-none">{exploitCount}</strong>
-                <small className="text-[10px] text-[#888] uppercase tracking-wider">Exploited in the Wild</small>
+                <small className="text-[10px] text-[#888] uppercase tracking-wider">Exploit or KEV</small>
               </div>
             </div>
 
@@ -895,7 +897,7 @@ export default function CvePage() {
                   onChange={(e) => setExploitOnly(e.target.checked)}
                   className="accent-accent rounded-sm bg-black border-[#333]"
                 />
-                Exploit available only
+                Available exploit or known exploitation
               </label>
 
               <button
@@ -999,7 +1001,7 @@ export default function CvePage() {
           </div>
 
           <div className="w-full overflow-x-auto">
-            <table className="at-cve-table">
+            <table data-records="Cve" className="at-cve-table">
               <thead>
                 <tr>
                   <th>CVE ID</th>
@@ -1051,7 +1053,7 @@ export default function CvePage() {
                       >
                         {/* CVE ID */}
 
-                        <td>
+                        <td data-field="CVE ID">
                           <div className="at-cve-id-cell whitespace-nowrap">
                             {cve.exploitAvailable && (
                               <span className="at-cve-exploit-mark" aria-hidden="true">
@@ -1078,9 +1080,9 @@ export default function CvePage() {
                                 {cve.id}
                               </button>
 
-                              {(cve.exploitAvailable || cve.hasExploit || cve.isKev) && (
+                              {cveStatus(cve) && (
                                 <span className="at-cve-id-meta">
-                                  EXPLOITED IN THE WILD
+                                  {cveStatus(cve)}
                                 </span>
                               )}
                             </div>
@@ -1089,7 +1091,7 @@ export default function CvePage() {
 
                         {/* CVSS */}
 
-                        <td>
+                        <td data-field="CVSS">
                           <span
                             className={`at-cve-score ${
                               cve.cvssScore && Number(cve.cvssScore) > 0
@@ -1105,7 +1107,7 @@ export default function CvePage() {
 
                         {/* Severity */}
 
-                        <td>
+                        <td data-field="Severity">
                           <span
                             className={`at-cve-severity ${severityClass(
                               cve.severity,
@@ -1120,7 +1122,7 @@ export default function CvePage() {
 
                         {/* Description */}
 
-                        <td>
+                        <td data-field="Description">
                           <span className="at-cve-description">
                             {cve.description}
                           </span>
@@ -1128,7 +1130,7 @@ export default function CvePage() {
 
                         {/* Product */}
 
-                        <td>
+                        <td data-field="Product">
                           <span className="at-cve-product">
                             {cve.vendor}{' '}
                             {cve.product}
@@ -1137,7 +1139,7 @@ export default function CvePage() {
 
                         {/* Published */}
 
-                        <td>
+                        <td data-field="Published">
                           <code className="at-cve-date">
                             {formatDate(
                               cve.published,
@@ -1180,6 +1182,7 @@ export default function CvePage() {
         /* ================================================================ */}
 
         {selectedCve && (
+          <RecordInspector label="Vulnerability details" onDismiss={() => setSelectedCveId(null)}>
           <aside
             className="at-cve-inspector"
             aria-label={`Details for ${selectedCve.id}`}
@@ -1251,10 +1254,10 @@ export default function CvePage() {
                 {severityLabel(selectedCve.severity)}
               </span>
 
-              {(selectedCve.exploitAvailable || selectedCve.hasExploit || selectedCve.isKev) && (
+              {cveStatus(selectedCve) && (
                 <span className="at-cve-exploit-badge">
                   <Target size={10} />
-                  EXPLOITED IN THE WILD
+                  {cveStatus(selectedCve)}
                 </span>
               )}
             </div>
@@ -1439,13 +1442,13 @@ export default function CvePage() {
                       </div>
 
                       <div
-                        className={`at-cve-exploit-status ${selectedCve.exploitAvailable
+                        className={`at-cve-exploit-status ${cveStatus(selectedCve)
                             ? 'available'
                             : 'unavailable'
                           }`}
                       >
                         <span>
-                          {selectedCve.exploitAvailable ? (
+                          {cveStatus(selectedCve) ? (
                             <Target
                               size={14}
                             />
@@ -1458,15 +1461,15 @@ export default function CvePage() {
 
                         <div>
                           <strong>
-                            {selectedCve.exploitAvailable
-                              ? 'Exploit available'
-                              : 'No exploit recorded'}
+                            {cveStatus(selectedCve) ?? 'No exploit recorded'}
                           </strong>
 
                           <small>
-                            {selectedCve.exploitAvailable
-                              ? 'This vulnerability is marked as having an available exploit in the current dataset.'
-                              : 'The current dataset does not mark an available exploit for this CVE.'}
+                            {selectedCve.isKev
+                              ? 'This CVE is flagged in the Known Exploited Vulnerabilities catalog.'
+                              : cveStatus(selectedCve)
+                                ? 'An exploit is available. The feed does not flag this CVE as known exploited.'
+                                : 'This feed has no exploit information for this CVE.'}
                           </small>
                         </div>
                       </div>
@@ -1662,6 +1665,7 @@ export default function CvePage() {
               </button>
             </div>
           </aside>
+          </RecordInspector>
         )}
       </div>
         </div>

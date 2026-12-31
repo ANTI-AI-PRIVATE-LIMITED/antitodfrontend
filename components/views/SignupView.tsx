@@ -205,7 +205,7 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
             </div>
           ) : (
             /* Signup registration form */
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form aria-busy={isLoading} onSubmit={handleSubmit} className="space-y-4">
               <div><h1>Create your account</h1>
                 <p className="intro">Set up your team’s Antitode workspace.</p></div>
               {error && (
@@ -301,7 +301,7 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
                 </label>
                 <div className="relative group">
                   <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500 group-focus-within:text-accent transition-colors pointer-events-none" />
-                  <input id="password" autoComplete="new-password"
+                  <input id="password" autoComplete="new-password" aria-describedby="password-requirements"
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
@@ -312,6 +312,7 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
                   />
                   <button
                     type="button"
+                    aria-pressed={showPassword} aria-label="Show password"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white transition-colors cursor-pointer p-1"
                     title={showPassword ? 'Hide password' : 'Show password'}
@@ -320,7 +321,11 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigateToLogin }) => 
                   </button>
                 </div>
 
-                <ul className="requirements" aria-live="polite">
+                <div className="password-progress" role="status">
+                  <progress aria-label="Password requirements met" max={5} value={Object.values(passwordCriteria).filter(Boolean).length} />
+                  {Object.values(passwordCriteria).filter(Boolean).length} of 5 met
+                </div>
+                <ul id="password-requirements" className="requirements">
                   {([['length','12+ characters'],['hasUpper','Uppercase'],['hasLower','Lowercase'],['hasNumber','Number'],['hasSymbol','Symbol']] as const).map(([key,label]) =>
                     <li key={key} data-met={passwordCriteria[key]}>{passwordCriteria[key] ? '✓' : '○'} {label}</li>)}
                 </ul>

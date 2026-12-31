@@ -192,7 +192,7 @@ export const WebCheckView: React.FC<WebCheckViewProps> = ({ logoUrl }) => {
                     <input
                         type="text"
                         className="block w-full truncate pl-10 pr-20 sm:pr-24 py-3 bg-[#111]/50 border border-[#333] rounded-lg focus:ring-2 focus:ring-accent focus:border-accent text-white placeholder-neutral-500 text-xs sm:text-sm font-mono transition-all"
-                        placeholder="example.com, 8.8.8.8, or https://site.com"
+                        aria-label="Domain, IP address or URL" placeholder="Domain, IP or URL"
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
                     />

@@ -844,7 +844,7 @@ export const IntegrationsView: React.FC = () => {
           </div>
         ) : (
           <div className="overflow-x-auto at-scroll-fade-x">
-            <table className="w-full text-left text-xs border-collapse">
+            <table data-records="Integrations" className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-neutral-800 bg-neutral-900/60 text-neutral-400 uppercase tracking-wider text-[10px] font-semibold">
                   <th className="py-3 px-4">Connector</th>
@@ -869,7 +869,7 @@ export const IntegrationsView: React.FC = () => {
                       className="hover:bg-neutral-800/30 transition-colors group"
                     >
                       {/* Name & ID */}
-                      <td className="py-3.5 px-4 font-medium">
+                      <td data-field="Connector" className="py-3.5 px-4 font-medium">
                         <div className="text-white font-semibold text-xs flex items-center gap-2">
                           <span>{c.name}</span>
                         </div>
@@ -879,7 +879,7 @@ export const IntegrationsView: React.FC = () => {
                       </td>
 
                       {/* Type & Format */}
-                      <td className="py-3.5 px-3">
+                      <td data-field="Type &amp; Format" className="py-3.5 px-3">
                         <span className="inline-block px-2 py-0.5 rounded text-[11px] font-medium bg-accent/10 text-accent border border-accent/25">
                           {typeMeta?.label || c.type}
                         </span>
@@ -889,7 +889,7 @@ export const IntegrationsView: React.FC = () => {
                       </td>
 
                       {/* Endpoint URL (Masked / HTTPS) */}
-                      <td className="py-3.5 px-3 max-w-[220px]">
+                      <td data-field="Endpoint URL" className="py-3.5 px-3 max-w-[220px]">
                         <div
                           className="font-mono text-xs text-neutral-300 truncate"
                           title={c.endpointUrl}
@@ -902,7 +902,7 @@ export const IntegrationsView: React.FC = () => {
                       </td>
 
                       {/* Secrets Posture (Write-only verification: strictly "set" or "not set") */}
-                      <td className="py-3.5 px-3">
+                      <td data-field="Secrets Posture" className="py-3.5 px-3">
                         <div className="flex flex-col gap-1">
                           <span
                             className={`inline-flex items-center gap-1 text-[10px] font-mono font-medium ${
@@ -946,7 +946,7 @@ export const IntegrationsView: React.FC = () => {
                       </td>
 
                       {/* Telemetry Scope */}
-                      <td className="py-3.5 px-3">
+                      <td data-field="Telemetry Feed" className="py-3.5 px-3">
                         <div className="flex items-center gap-1 flex-wrap">
                           {c.includeAsm && (
                             <span className="px-1.5 py-0.5 rounded text-[10px] bg-neutral-800 text-neutral-300 font-mono">
@@ -965,7 +965,7 @@ export const IntegrationsView: React.FC = () => {
                       </td>
 
                       {/* Status Toggle */}
-                      <td className="py-3.5 px-3">
+                      <td data-field="Status" className="py-3.5 px-3">
                         <button
                           type="button"
                           onClick={() => handleToggleEnabled(c)}
@@ -986,7 +986,7 @@ export const IntegrationsView: React.FC = () => {
                       </td>
 
                       {/* Last Push */}
-                      <td className="py-3.5 px-3">
+                      <td data-field="Last Push" className="py-3.5 px-3">
                         {c.lastPushAt ? (
                           <div>
                             <div className="flex items-center gap-1 text-[11px] font-mono">
@@ -1017,7 +1017,7 @@ export const IntegrationsView: React.FC = () => {
                       </td>
 
                       {/* Actions */}
-                      <td className="py-3.5 px-4 text-right">
+                      <td data-field="Actions" className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           {canPushConnectors && (
                             <button

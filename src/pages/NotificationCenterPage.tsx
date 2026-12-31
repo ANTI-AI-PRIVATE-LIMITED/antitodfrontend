@@ -274,7 +274,7 @@ export default function NotificationCenterPage({ onNavigate }: NotificationCente
 
       <div className="p-4 sm:p-6 space-y-5 max-w-6xl w-full mx-auto">
         {/* KPI strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="inbox-summary grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="rounded-xl border border-[var(--at-border)] bg-[var(--at-surface)] p-4 flex items-center justify-between">
             <div>
               <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--at-muted)]">
@@ -386,7 +386,7 @@ export default function NotificationCenterPage({ onNavigate }: NotificationCente
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search title, server ID, IP address, or ticket reference..."
+                aria-label="Search notifications" placeholder="Search title, server, IP or ticket"
                 className="w-full pl-9 pr-3 py-2 rounded-lg bg-[var(--at-bg)] border border-[var(--at-border)] text-xs text-[var(--at-text)] placeholder:text-[var(--at-muted)] focus:outline-none focus:border-accent"
               />
             </div>

@@ -299,7 +299,7 @@ export const AuthShield3D: React.FC<AuthShield3DProps> = ({ signup }) => {
         let hasMarkedReady = false;
 
         const animate = (now: number) => {
-          if (disposed) return;
+          if (disposed || document.hidden) return;
           const dt = Math.min(0.05, (now - prevTime) / 1000);
           prevTime = now;
 
@@ -333,7 +333,14 @@ export const AuthShield3D: React.FC<AuthShield3DProps> = ({ signup }) => {
 
         frameId = requestAnimationFrame(animate);
 
+        const syncVisibility = () => {
+          cancelAnimationFrame(frameId);
+          if (!document.hidden) frameId = requestAnimationFrame(animate);
+        };
+        document.addEventListener('visibilitychange', syncVisibility);
+
         disposeScene = () => {
+          document.removeEventListener('visibilitychange', syncVisibility);
           for (const item of disposables) item.dispose();
           renderer.dispose();
         };

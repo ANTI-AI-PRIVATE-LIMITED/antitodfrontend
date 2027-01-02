@@ -339,6 +339,11 @@ export const BetaPricingFaqFooter: React.FC<BetaPricingFaqFooterProps> = ({
                       Questions
                     </a>
                   </li>
+                  <li>
+                    <a href="/research" className="transition-colors hover:text-white">
+                      Threat Research
+                    </a>
+                  </li>
                 </ul>
               </div>
 

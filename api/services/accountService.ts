@@ -2,6 +2,7 @@ import axios from 'axios';
 import { API_ENDPOINTS, AUTH_CONFIG, BACKEND_URL } from '../../config/config';
 import { isPublicDemo } from '../../src/utils/demoMode';
 import type { CustomerOnboardingProgress } from './onboardingService';
+import type { TrialReminderSummary } from './billingService';
 
 export type CustomerPlan = 'free' | 'basic' | 'pro';
 export type CustomerPlanStatus = 'trial' | 'active' | 'past_due' | 'cancelled';
@@ -25,6 +26,7 @@ export interface CustomerRow {
   OnboardingCallMeetingLink: string | null;
   OnboardingCallStatus: OnboardingCallStatus;
   onboardingProgress?: CustomerOnboardingProgress | null;
+  trialReminders?: TrialReminderSummary | null;
   CreatedAt?: string;
   usage?: {
     servers: CustomerUsageMetric;
@@ -162,6 +164,19 @@ export const accountService = {
     const response = await axios.put<{ customer: CustomerRow }>(
       `${BACKEND_URL}${url}`,
       payload,
+      { headers: superAdminHeaders() }
+    );
+    return response.data;
+  },
+
+  async getCustomerTrialReminders(customerId: string): Promise<TrialReminderSummary> {
+    assertNotDemo();
+    const url = API_ENDPOINTS.SUPER_ADMIN_CUSTOMER_TRIAL_REMINDERS.replace(
+      ':customerId',
+      encodeURIComponent(customerId)
+    );
+    const response = await axios.get<TrialReminderSummary>(
+      `${BACKEND_URL}${url}`,
       { headers: superAdminHeaders() }
     );
     return response.data;

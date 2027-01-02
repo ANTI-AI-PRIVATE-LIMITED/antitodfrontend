@@ -298,6 +298,28 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigate }) => {
     void load();
   }, [load]);
 
+  const scrollToPlanOptions = useCallback(() => {
+    if (typeof document === 'undefined') return;
+    document.getElementById('plan-options')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || loading) return;
+    const maybeScroll = () => {
+      const qs = new URLSearchParams(window.location.search);
+      if (
+        window.location.hash === '#plan-options' ||
+        window.location.hash === '#plans' ||
+        qs.get('section') === 'plans'
+      ) {
+        window.setTimeout(scrollToPlanOptions, 60);
+      }
+    };
+    maybeScroll();
+    window.addEventListener('antitode:locationchange', maybeScroll);
+    return () => window.removeEventListener('antitode:locationchange', maybeScroll);
+  }, [loading, scrollToPlanOptions]);
+
   const run = async (fn: () => Promise<void>) => {
     if (isPublicDemo()) return;
     setBusy(true);
@@ -718,8 +740,103 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigate }) => {
         );
       })()}
 
+      {(() => {
+        const reminders = usage?.trialReminders;
+        const allReminders = [
+          ...(reminders?.scheduled ?? []),
+          ...(reminders?.sent ?? []),
+          ...(reminders?.cancelled ?? []),
+        ].sort((a, b) => new Date(a.scheduledFor).getTime() - new Date(b.scheduledFor).getTime());
+        const showTrialCard =
+          !usage?.platform && (usage?.plan?.status === 'trial' || allReminders.length > 0);
+        if (!showTrialCard) return null;
+
+        const reminderLabel = (key: string) => {
+          switch (key) {
+            case '7d_before':
+              return '7 days before end';
+            case '3d_before':
+              return '3 days before end';
+            case '1d_before':
+              return '1 day before end';
+            case 'on_expiry':
+              return 'Trial end date';
+            default:
+              return key;
+          }
+        };
+
+        return (
+          <section
+            aria-label="Trial reminders and renewal timeline"
+            className="border border-neutral-800 rounded-2xl p-5 bg-[#0c0d10] space-y-4"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                    <Clock size={15} className="text-accent" /> Trial Reminder Schedule
+                  </h2>
+                  {usage?.plan?.status === 'trial' && typeof usage.plan.daysLeft === 'number' && (
+                    <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded border border-amber-500/35 bg-amber-500/10 text-amber-300">
+                      {Math.max(usage.plan.daysLeft, 0)}d left
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-neutral-400 mt-1">
+                  Administrators receive advance email and inbox reminders ahead of trial end. Upgrading or extending a trial automatically cancels outdated reminders.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={scrollToPlanOptions}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-mono font-semibold transition-colors cursor-pointer"
+              >
+                Choose a plan <ArrowUpRight size={13} />
+              </button>
+            </div>
+
+            {allReminders.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {allReminders.map((r) => (
+                  <div
+                    key={r.reminderId}
+                    className="border border-neutral-800/90 bg-neutral-950/60 rounded-xl px-3.5 py-2.5 font-mono text-[11px] space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-white font-semibold">{reminderLabel(r.reminderKey)}</span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded border text-[9px] uppercase ${
+                          r.status === 'sent'
+                            ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+                            : r.status === 'cancelled'
+                              ? 'border-neutral-700 bg-neutral-900 text-neutral-400 line-through'
+                              : r.status === 'failed'
+                                ? 'border-red-500/35 bg-red-500/10 text-red-300'
+                                : 'border-amber-500/35 bg-amber-500/10 text-amber-300'
+                        }`}
+                      >
+                        {r.status}
+                      </span>
+                    </div>
+                    <div className="text-neutral-400">
+                      {new Date(r.scheduledFor).toLocaleDateString()}
+                    </div>
+                    {r.status === 'cancelled' && r.cancelReason && (
+                      <div className="text-[10px] text-neutral-500 capitalize">
+                        Cancelled: {r.cancelReason.replace('_', ' ')}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })()}
+
       {/* Plans Catalog */}
-      <section className="space-y-4">
+      <section id="plans" className="space-y-4">
         <div>
           <h2 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
             <CreditCard size={16} className="text-accent" /> Available Subscription Plans

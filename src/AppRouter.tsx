@@ -41,6 +41,26 @@ const BetaLandingView = lazyWithRetry(() =>
     default: m.BetaLandingView,
   })),
 );
+const PublicResearchPage = lazyWithRetry(() =>
+  import('./pages/PublicResearchPage').then((m) => ({
+    default: m.default,
+  })),
+);
+
+function parsePublicResearchSlug(pathname: string): string | null | undefined {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/research') return null;
+  if (clean.startsWith('/research/')) {
+    const rawSlug = clean.slice('/research/'.length);
+    if (!rawSlug || rawSlug.includes('/')) return undefined;
+    try {
+      return decodeURIComponent(rawSlug);
+    } catch {
+      return rawSlug;
+    }
+  }
+  return undefined;
+}
 
 const BootScreen = ({ status }: { status: string }) => (
   <div className="at-boot-screen" role="status" aria-live="polite">
@@ -80,6 +100,9 @@ export default function AppRouter() {
     const pathname = window.location.pathname;
 
     if (!isAuthenticated) {
+      if (parsePublicResearchSlug(pathname) !== undefined) {
+        return;
+      }
       if (!PUBLIC_LOGGED_OUT_PATHS.includes(pathname)) {
         const search = window.location.search || '';
         const hasRef = Boolean(new URLSearchParams(search).get('ref'));
@@ -107,7 +130,7 @@ export default function AppRouter() {
      * The workspace itself owns route resolution, so AppRouter only
      * needs to move an authenticated user away from public logged-out screens.
      */
-    if (LEGAL_PAGES[pathname]) return; // policy pages stay open when logged in
+    if (LEGAL_PAGES[pathname] || parsePublicResearchSlug(pathname) !== undefined) return; // policy & public research pages stay open when logged in
     if (PUBLIC_LOGGED_OUT_PATHS.includes(pathname) || pathname === '/') {
       const dashboardPath = routeForView('dashboard');
 
@@ -136,6 +159,28 @@ export default function AppRouter() {
           else window.location.href = '/';
         }}
       />
+    );
+  }
+
+  const publicResearchSlug = parsePublicResearchSlug(currentPath);
+  if (publicResearchSlug !== undefined) {
+    const navigatePublic = (targetPath: string) => {
+      window.history.pushState({}, '', targetPath);
+      setCurrentPath(targetPath.split('?')[0]);
+    };
+    const goSignupFromResearch = (planId?: 'free' | 'basic') => {
+      const target = planId ? `/signup?plan=${encodeURIComponent(planId)}` : '/signup';
+      navigatePublic(target);
+    };
+    return (
+      <Suspense fallback={<BootScreen status="Loading research" />}>
+        <PublicResearchPage
+          slug={publicResearchSlug}
+          onNavigatePath={navigatePublic}
+          onGetStarted={goSignupFromResearch}
+          onNavigateToLogin={() => navigatePublic('/login')}
+        />
+      </Suspense>
     );
   }
 

@@ -582,7 +582,17 @@ export default function IncidentsPage({ onNavigate }: IncidentsPageProps) {
         </div>
 
         <div className="rounded-xl border border-[var(--at-border)] bg-[var(--at-surface)] flex flex-col overflow-hidden">
-          {selectedId && <button type="button" className="case-back at-btn at-btn-ghost" onClick={() => setSelectedId(null)}>← Back to cases</button>}
+          {selectedId && (
+            <div className="case-back-bar shrink-0 border-b border-[var(--at-border)] px-3 py-2">
+              <button
+                type="button"
+                className="case-back at-btn at-btn-ghost at-btn-sm"
+                onClick={() => setSelectedId(null)}
+              >
+                ← Back to cases
+              </button>
+            </div>
+          )}
           {!selectedId ? (
             <div className="flex-1 flex items-center justify-center text-sm text-neutral-500">
               Select a case to view its shared timeline.
@@ -662,7 +672,7 @@ export default function IncidentsPage({ onNavigate }: IncidentsPageProps) {
                   )}
                 </div>
 
-                <div className="flex items-center gap-1 ml-auto">
+                <div className="flex items-center gap-1.5 flex-wrap sm:ml-auto">
                   {STATUSES.filter((s) => s !== detail.case.status).map((s) => (
                     <button
                       key={s}

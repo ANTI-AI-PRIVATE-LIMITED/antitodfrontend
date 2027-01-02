@@ -51,6 +51,7 @@ export const API_ENDPOINTS = {
     BILLING_PLANS: '/AdminRoutes/billing/plans',
     BILLING_HISTORY: '/AdminRoutes/billing/history',
     BILLING_SUBSCRIPTION: '/AdminRoutes/billing/subscription',
+    BILLING_TRIAL_REMINDERS: '/AdminRoutes/billing/trial-reminders',
     BILLING_SUBSCRIBE: '/AdminRoutes/billing/subscribe',
     BILLING_CHANGE_PLAN: '/AdminRoutes/billing/change-plan',
     BILLING_CANCEL: '/AdminRoutes/billing/cancel',
@@ -65,6 +66,7 @@ export const API_ENDPOINTS = {
     SUPER_ADMIN_VERIFY_OTP: '/SuperAdminRoutes/SuperAdminVerifyOtp',
     SUPER_ADMIN_CUSTOMERS: '/SuperAdminRoutes/customers',
     SUPER_ADMIN_CUSTOMER: '/SuperAdminRoutes/customers/:customerId',
+    SUPER_ADMIN_CUSTOMER_TRIAL_REMINDERS: '/SuperAdminRoutes/customers/:customerId/trial-reminders',
 
     // Marketing / launch campaigns (SuperAdmin)
     MARKETING_CAMPAIGNS: '/MarketingRoutes/campaigns',
@@ -229,6 +231,17 @@ export const API_ENDPOINTS = {
     ALERT_RULE: '/AdminRoutes/alert-rules/:ruleId',
     ALERT_RULE_TEST: '/AdminRoutes/alert-rules/:ruleId/test',
     ALERT_RULE_DELIVERIES: '/AdminRoutes/alert-rules/:ruleId/deliveries',
+
+    // Threat Research Publications (Public + Dashboard + Staff Editorial Studio)
+    PUBLIC_RESEARCH: '/PublicRoutes/research',
+    PUBLIC_RESEARCH_DETAIL: '/PublicRoutes/research/:slug',
+    RESEARCH_LIST: '/AdminRoutes/research',
+    RESEARCH_DETAIL: '/AdminRoutes/research/:slug',
+    STAFF_RESEARCH: '/AdminRoutes/staff/research',
+    STAFF_RESEARCH_DETAIL: '/AdminRoutes/staff/research/:articleId',
+    STAFF_RESEARCH_REVIEW: '/AdminRoutes/staff/research/:articleId/review',
+    STAFF_RESEARCH_PUBLISH: '/AdminRoutes/staff/research/:articleId/publish',
+    STAFF_RESEARCH_ARCHIVE: '/AdminRoutes/staff/research/:articleId/archive',
 } as const;
 
 export const AUTH_CONFIG = {

@@ -43,6 +43,36 @@ export interface BillingOnboardingCall {
   bookingUrl: string | null;
 }
 
+export interface TrialReminderDTO {
+  reminderId: string;
+  customerId: string;
+  reminderKey: '7d_before' | '3d_before' | '1d_before' | 'on_expiry' | string;
+  offsetDays: number;
+  trialEndsAt: string;
+  scheduledFor: string;
+  plan: string;
+  status: 'scheduled' | 'sent' | 'cancelled' | 'failed';
+  sentAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  channelsDelivered: {
+    emails?: string[];
+    inAppNotificationId?: string | null;
+  } | null;
+  lastError: string | null;
+}
+
+export interface TrialReminderSummary {
+  customerId: string;
+  plan: string;
+  planStatus: string;
+  trialEndsAt: string | null;
+  planOptionsUrl: string;
+  scheduled: TrialReminderDTO[];
+  sent: TrialReminderDTO[];
+  cancelled: TrialReminderDTO[];
+}
+
 export interface BillingUsage {
   platform?: boolean;
   customer?: {
@@ -61,6 +91,7 @@ export interface BillingUsage {
   exportFormats?: string[];
   warnings?: BillingWarning[];
   onboardingProgress?: CustomerOnboardingProgress | null;
+  trialReminders?: TrialReminderSummary | null;
   onboardingCall?: BillingOnboardingCall;
   upgrade?: BillingUpgradeInfo;
   message?: string;
@@ -218,6 +249,16 @@ export const billingService = {
    */
   getSubscription: async (): Promise<SubscriptionStatus> => {
     const { data } = await api.get<SubscriptionStatus>(API_ENDPOINTS.BILLING_SUBSCRIPTION);
+    return data;
+  },
+
+  /**
+   * Get scheduled, sent, and cancelled trial reminders for the workspace.
+   */
+  getTrialReminders: async (): Promise<TrialReminderSummary & { platform?: boolean }> => {
+    const { data } = await api.get<TrialReminderSummary & { platform?: boolean }>(
+      API_ENDPOINTS.BILLING_TRIAL_REMINDERS
+    );
     return data;
   },
 

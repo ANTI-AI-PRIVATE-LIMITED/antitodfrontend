@@ -191,6 +191,10 @@ export const API_ENDPOINTS = {
     INCIDENT_LINK_ALERT: '/AdminRoutes/incidents/:caseId/links',
     INCIDENT_UNLINK_ALERT: '/AdminRoutes/incidents/:caseId/links/:notificationId',
 
+    // Threat watchlists (#03)
+    WATCHLISTS: '/AdminRoutes/watchlists',
+    WATCHLIST_ITEM: '/AdminRoutes/watchlists/:itemId',
+
     // Investigation graph (#13)
     INVESTIGATION_CORRELATE: '/AdminRoutes/investigation/correlate',
     INVESTIGATION_NODE_EDGES: '/AdminRoutes/investigation/graph/:nodeType/:nodeId',

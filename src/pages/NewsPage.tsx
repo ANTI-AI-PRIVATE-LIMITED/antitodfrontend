@@ -1,3 +1,4 @@
+import RecordInspector from '../components/common/RecordInspector';
 import React from 'react';
 import {
   useMemo,
@@ -559,7 +560,7 @@ export default function NewsPage() {
 
           <div className="at-news-table-wrap">
 
-            <table className="at-news-table">
+            <table data-records="News" className="at-news-table">
 
               <thead>
                 <tr>
@@ -614,7 +615,7 @@ export default function NewsPage() {
                           }
                         >
 
-                          <td>
+                          <td data-field="Published">
                             <span className="at-news-date">
 
                               <CalendarClock
@@ -628,7 +629,7 @@ export default function NewsPage() {
                             </span>
                           </td>
 
-                          <td>
+                          <td data-field="Headline">
 
                             <button
                               type="button"
@@ -656,7 +657,7 @@ export default function NewsPage() {
 
                           </td>
 
-                          <td>
+                          <td data-field="Source">
                             <span className="at-news-source">
                               {
                                 news.source
@@ -664,7 +665,7 @@ export default function NewsPage() {
                             </span>
                           </td>
 
-                          <td>
+                          <td data-field="Category">
 
                             <span className="at-news-category">
                               <Tag
@@ -704,6 +705,7 @@ export default function NewsPage() {
             ==================================================== */}
 
         {selectedNews && (
+          <RecordInspector label="Article details" onDismiss={() => setSelectedNewsId(null)}>
           <aside className="at-news-inspector">
 
             {/* Header */}
@@ -1009,6 +1011,7 @@ export default function NewsPage() {
             </div>
 
           </aside>
+          </RecordInspector>
         )}
 
       </div>

@@ -996,10 +996,15 @@ export default function DashboardPage({
               <div className="at-saas-panel-header at-panel-header-large">
                 <div>
                   <h3>Events by hour</h3>
+                  {!timelineDataUnavailable && <span className="chart-caption">
+                    {numberFormatter.format(timeline.reduce((sum, bucket) =>
+                      sum + bucket.critical + bucket.high + bucket.medium + bucket.low, 0))} events · Last 24 hours
+                  </span>}
                 </div>
                 <div className="series-toggle" role="group" aria-label="Visible severity levels">
                   {severityCounts.map(item => (
                     <button type="button" key={item.key} aria-pressed={!mutedSeries.includes(item.key)}
+                      title={`${mutedSeries.includes(item.key) ? 'Show' : 'Hide'} ${item.label.toLowerCase()} events`}
                       onClick={() => toggleSeries(item.key)}>
                       <i style={{background: item.color}} />{item.label}
                     </button>

@@ -1345,7 +1345,7 @@ export default function AttackMapPage({
 
                             {events.length > 0 ? (
                                 <div className="at-map-events-table-wrap">
-                                    <table className="at-map-events-table">
+                                    <table data-records="AttackMap" className="at-map-events-table">
                                         <thead>
                                             <tr>
                                                 <th>
@@ -1394,7 +1394,7 @@ export default function AttackMapPage({
                                                                 )
                                                             }
                                                         >
-                                                            <td>
+                                                            <td data-field="Severity">
                                                                 <span
                                                                     className={`at-map-severity-pill ${event.severity}`}
                                                                 >
@@ -1404,7 +1404,7 @@ export default function AttackMapPage({
                                                                 </span>
                                                             </td>
 
-                                                            <td>
+                                                            <td data-field="Source">
                                                                 <code>
                                                                     {
                                                                         event.src_ip
@@ -1412,7 +1412,7 @@ export default function AttackMapPage({
                                                                 </code>
                                                             </td>
 
-                                                            <td>
+                                                            <td data-field="Event">
                                                                 <span>
                                                                     {prettyEvent(
                                                                         event.event_type,
@@ -1420,19 +1420,19 @@ export default function AttackMapPage({
                                                                 </span>
                                                             </td>
 
-                                                            <td>
+                                                            <td data-field="Country">
                                                                 {
                                                                     event.countryCode
                                                                 }
                                                             </td>
 
-                                                            <td>
+                                                            <td data-field="Date">
                                                                 {formatDate(
                                                                     event.timestamp,
                                                                 )}
                                                             </td>
 
-                                                            <td>
+                                                            <td data-field="Time">
                                                                 {formatTime(
                                                                     event.timestamp,
                                                                 )}

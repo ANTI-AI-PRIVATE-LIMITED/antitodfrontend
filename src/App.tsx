@@ -524,7 +524,7 @@ export const App: React.FC = () => {
         void processDnsQueue();
     };
 
-    const handleDataLoaded = async (data: LogEntry[]) => {
+    const handleDataLoaded = async (data: LogEntry[], silent = false) => {
         setErrorMsg(null);
         setAppState(AppState.ANALYZING);
 
@@ -567,7 +567,7 @@ export const App: React.FC = () => {
             setAnalysisResults(results);
             setAppState(AppState.RESULTS);
 
-            addToast(
+            if (!silent) addToast(
                 `Analysis complete: ${results.length} hosts processed`,
                 'success',
             );
@@ -1140,7 +1140,7 @@ export const App: React.FC = () => {
                         const json = await response.json();
 
                         if (Array.isArray(json)) {
-                            await handleDataLoaded(json);
+                            await handleDataLoaded(json, true);
 
                             addSystemLog(
                                 'Loaded default base logs.',
@@ -1651,6 +1651,16 @@ const THEME_PALETTES: Record<
                 (localStorage.getItem(SIDEBAR_STORAGE_KEY) ?? String(window.innerWidth < 1200)) !== 'false',
         );
 
+    useEffect(() => {
+        const narrow = window.matchMedia('(max-width: 900px)');
+        const syncDrawer = () => {
+            setSidebarCollapsed(narrow.matches ||
+                (localStorage.getItem(SIDEBAR_STORAGE_KEY) ?? String(window.innerWidth < 1200)) !== 'false');
+        };
+        narrow.addEventListener('change', syncDrawer);
+        return () => narrow.removeEventListener('change', syncDrawer);
+    }, []);
+
     const [searchOpen, setSearchOpen] =
         useState(false);
 
@@ -2040,7 +2050,7 @@ const THEME_PALETTES: Record<
 
 
             {toasts.length > 0 && (
-                <div className="at-toast-stack">
+                <div className="at-toast-stack" aria-live="polite">
                     {toasts.map((toast) => (
                         <div
                             key={toast.id}
@@ -2067,6 +2077,10 @@ const THEME_PALETTES: Record<
                                     toast.message
                                 }
                             </span>
+                            <button type="button" aria-label="Dismiss notification"
+                                onClick={() => setToasts(items => items.filter(item => item.id !== toast.id))}>
+                                ×
+                            </button>
                         </div>
                     ))}
                 </div>

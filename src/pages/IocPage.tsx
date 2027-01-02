@@ -1,3 +1,4 @@
+import RecordInspector from '../components/common/RecordInspector';
 import {
   useEffect,
   useMemo,
@@ -448,6 +449,7 @@ export default function IocPage() {
   const [severityFilter, setSeverityFilter] = useState<IocSeverity | 'ALL'>('ALL');
   const [typeFilter, setTypeFilter] = useState<IocType | 'ALL'>('ALL');
   const [sourceFilter, setSourceFilter] = useState('');
+  const [inspectorOpen, setInspectorOpen] = useState(false);
   const [selectedIocId, setSelectedIocId] = useState<string | null>(null);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('Overview');
   const [showFilters, setShowFilters] = useState(false);
@@ -1031,6 +1033,11 @@ export default function IocPage() {
   /*                           Keyboard interaction                           */
   /* ------------------------------------------------------------------------ */
 
+  const inspectIndicator = (id: string) => {
+    setSelectedIocId(id);
+    setInspectorOpen(true);
+  };
+
   const handleRowKeyDown =
     (
       event: KeyboardEvent<HTMLTableRowElement>,
@@ -1042,7 +1049,7 @@ export default function IocPage() {
         event.key === ' '
       ) {
         event.preventDefault();
-        setSelectedIocId(id);
+        inspectIndicator(id);
       }
     };
 
@@ -1324,7 +1331,7 @@ export default function IocPage() {
           </div>
 
           <div className="at-ioc-table-wrap overflow-x-auto !min-h-0 !h-auto">
-            <table className="at-ioc-table">
+            <table data-records="Ioc" className="at-ioc-table">
               <thead>
                 <tr>
                   <th>
@@ -1418,7 +1425,7 @@ export default function IocPage() {
                             selected
                           }
                           onClick={() =>
-                            setSelectedIocId(
+                            inspectIndicator(
                               ioc.id,
                             )
                           }
@@ -1431,7 +1438,7 @@ export default function IocPage() {
                             )
                           }
                         >
-                          <td>
+                          <td data-field="Type">
                             <span
                               className={`at-ioc-type-icon-table ${ioc.type}`}
                             >
@@ -1441,7 +1448,7 @@ export default function IocPage() {
                             </span>
                           </td>
 
-                          <td>
+                          <td data-field="Indicator">
                             <button
                               type="button"
                               className="at-ioc-value"
@@ -1450,7 +1457,7 @@ export default function IocPage() {
                               ) => {
                                 event.stopPropagation();
 
-                                setSelectedIocId(
+                                inspectIndicator(
                                   ioc.id,
                                 );
                               }}
@@ -1468,7 +1475,7 @@ export default function IocPage() {
                             </span>
                           </td>
 
-                          <td>
+                          <td data-field="Severity">
                             <span
                               className={`at-ioc-severity ${severityClass(
                                 ioc.severity,
@@ -1481,13 +1488,13 @@ export default function IocPage() {
                             </span>
                           </td>
 
-                          <td>
+                          <td data-field="Source">
                             <span className="at-ioc-source">
                               {ioc.source}
                             </span>
                           </td>
 
-                          <td>
+                          <td data-field="Last Seen">
                             <code className="at-ioc-date">
                               {formatDate(
                                 ioc.lastSeen ??
@@ -1496,7 +1503,7 @@ export default function IocPage() {
                             </code>
                           </td>
 
-                          <td>
+                          <td data-field="Tags">
                             <div className="at-ioc-tags">
                               {ioc.tags
                                 .slice(
@@ -1589,6 +1596,7 @@ export default function IocPage() {
         /* INSPECTOR                                                          */
         /* ================================================================ */}
 
+        <RecordInspector label="Indicator details" open={inspectorOpen} onDismiss={() => setInspectorOpen(false)}>
         <aside className="w-full lg:w-[400px] min-w-0 shrink-0 border border-[#222] rounded-lg bg-[#111] flex flex-col lg:sticky lg:top-[90px] lg:h-[calc(100vh-140px)] overflow-hidden">
           {!selectedIoc ? (
             <div
@@ -1651,11 +1659,10 @@ export default function IocPage() {
                 <button
                   type="button"
                   className="at-ioc-close"
-                  onClick={() =>
-                    setSelectedIocId(
-                      null,
-                    )
-                  }
+                  onClick={() => {
+                    setInspectorOpen(false);
+                    setSelectedIocId(null);
+                  }}
                   aria-label="Close inspector"
                 >
                   <X size={15} />
@@ -2033,6 +2040,7 @@ export default function IocPage() {
             </>
           )}
         </aside>
+        </RecordInspector>
       </div>
         </div>
       </div>

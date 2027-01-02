@@ -1,3 +1,4 @@
+import RecordInspector from '../components/common/RecordInspector';
 import React from 'react';
 import {
   useEffect,
@@ -842,7 +843,7 @@ export default function ActorsPage() {
           </div>
 
           <div className="at-actors-table-wrap">
-            <table className="at-actors-table">
+            <table data-records="Actors" className="at-actors-table">
               <thead>
                 <tr>
                   <th>Designation</th>
@@ -925,7 +926,7 @@ export default function ActorsPage() {
                           }
                         }}
                       >
-                        <td>
+                        <td data-field="Designation">
                           <div className="at-actors-designation">
                             <span
                               className={`at-actors-actor-icon ${selected
@@ -956,7 +957,7 @@ export default function ActorsPage() {
                           </div>
                         </td>
 
-                        <td>
+                        <td data-field="Aliases">
                           <div className="at-actors-aliases">
                             {(actor.aliases || [])
                               .slice(0, 3)
@@ -981,20 +982,20 @@ export default function ActorsPage() {
                           </div>
                         </td>
 
-                        <td>
+                        <td data-field="Origin">
                           <span className="at-actors-origin">
                             <MapPin size={11} />
                             {actor.country}
                           </span>
                         </td>
 
-                        <td>
+                        <td data-field="Motivation">
                           <span className="at-actors-motivation">
                             {actor.motivation}
                           </span>
                         </td>
 
-                        <td>
+                        <td data-field="Targets">
                           <div className="at-actors-targets">
                             {(actor.targets || [])
                               .slice(0, 2)
@@ -1015,7 +1016,7 @@ export default function ActorsPage() {
                           </div>
                         </td>
 
-                        <td>
+                        <td data-field="Activity">
                           <div className="at-actors-activity">
                             <span>
                               {actor.ttps?.length || 0}{' '}
@@ -1078,6 +1079,7 @@ export default function ActorsPage() {
         /* ================================================================ */}
 
         {selectedActor && (
+          <RecordInspector label="Actor profile" onDismiss={() => setSelectedActorId(null)}>
           <aside
             className="at-actors-inspector"
             aria-label={`Actor details for ${selectedActor.name}`}
@@ -1490,6 +1492,7 @@ export default function ActorsPage() {
               </PlanExportButton>
             </div>
           </aside>
+          </RecordInspector>
         )}
       </div>
     </div>

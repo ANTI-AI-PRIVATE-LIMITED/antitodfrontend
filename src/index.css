@@ -18203,13 +18203,13 @@ body.theme-terminal {
 .at-btn-primary {
   border-color: var(--theme-accent, #d62828) !important;
   background: var(--theme-accent, #d62828) !important;
-  color: #ffffff !important;
-  box-shadow: 0 3px 12px var(--theme-accent-glow, rgba(214, 40, 40, 0.2)) !important;
-  transition: all 180ms ease !important;
+  color: var(--ui-on-accent, #fff) !important;
+  box-shadow: none;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 .at-btn-primary:hover {
   border-color: var(--theme-accent-hover, #ef4444) !important;
   background: var(--theme-accent-hover, #ef4444) !important;
-  box-shadow: 0 5px 20px var(--theme-accent-glow, rgba(214, 40, 40, 0.35)) !important;
+
 }

@@ -7,6 +7,7 @@ import {
   useCallback,
   type KeyboardEvent,
 } from 'react';
+import CopyValue from '../components/common/CopyValue';
 import PlanExportButton from '../components/common/PlanExportButton';
 import { escapeCsv } from '../utils/exportHelpers';
 import { isPublicDemo } from '../utils/demoMode';
@@ -774,8 +775,16 @@ export default function HoneypotLogsPage({
                 </span>
               </div>
 
+              <div className="log-severity" role="group" aria-label="Quick severity filters">
+                {(['ALL', 'critical', 'high', 'medium', 'low'] as const).map(level => (
+                  <button type="button" key={level} aria-pressed={sevFilter === level}
+                    onClick={() => { setSevFilter(level); setOffset(0); }}>
+                    <i className={level} />{level === 'ALL' ? 'All events' : level}
+                  </button>
+                ))}
+              </div>
               <div ref={tableWrap} className="at-hp-table-wrap">
-                <table className="at-hp-table">
+                <table className="at-hp-table" aria-label="Honeypot events">
                   <thead>
                     <tr>
                       <th scope="col">Time</th>
@@ -905,6 +914,7 @@ export default function HoneypotLogsPage({
 
                             <td>
                               <div className="at-hp-source-cell">
+                                <div className="event-source-actions">
                                 <button
                                   type="button"
                                   title="Filter by source IP"
@@ -918,6 +928,8 @@ export default function HoneypotLogsPage({
                                   {event.src_ip}
                                 </button>
 
+                                <CopyValue value={event.src_ip} />
+                                </div>
                                 {event.src_port && (
                                   <span className="at-hp-subvalue">
                                     Source port {event.src_port}

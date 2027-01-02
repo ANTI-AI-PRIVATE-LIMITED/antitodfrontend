@@ -37,7 +37,13 @@ export const IntelSearchView: React.FC<IntelSearchViewProps> = ({ initialQuery }
     const [result, setResult] = useState<ResearchResult | null>(null);
     const [history, setHistory] = useState<ResearchResult[]>([]);
     const [error, setError] = useState<string | null>(null);
-    const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+    const [isSidebarOpen, setIsSidebarOpen] = useState(() => window.innerWidth > 900);
+    useEffect(() => {
+        const narrow = window.matchMedia('(max-width: 900px)');
+        const sync = () => setIsSidebarOpen(!narrow.matches);
+        narrow.addEventListener('change', sync);
+        return () => narrow.removeEventListener('change', sync);
+    }, []);
     const [aiCapabilities, setAiCapabilities] = useState<AiCapabilities | null>(null);
     const demoMode = isPublicDemo();
     const searchEndRef = useRef<HTMLDivElement>(null);
@@ -292,12 +298,12 @@ export const IntelSearchView: React.FC<IntelSearchViewProps> = ({ initialQuery }
 
     return (
         <div className="at-intel-grounding-page">
-            <div className={`at-intel-history ${isSidebarOpen ? "is-open" : "is-closed"}`}>
+            <div id="intel-history" hidden={!isSidebarOpen} className={`at-intel-history ${isSidebarOpen ? "is-open" : "is-closed"}`}>
                 <div className="p-4 border-b border-at-border flex items-center justify-between shrink-0">
                     <h3 className="text-[10px] font-bold text-at-muted uppercase tracking-widest flex items-center gap-2">
                         <History size={14} className="text-at-muted"/> INTEL HISTORY
                     </h3>
-                    <button onClick={() => setHistory([])} className="text-at-disabled hover:text-accent transition-colors">
+                    <button aria-label="Clear history" onClick={() => setHistory([])} className="text-at-disabled hover:text-accent transition-colors">
                         <Trash2 size={14}/>
                     </button>
                 </div>
@@ -305,12 +311,14 @@ export const IntelSearchView: React.FC<IntelSearchViewProps> = ({ initialQuery }
                     {history.map((item, idx) => (
                         <div 
                             key={idx}
-                            onClick={() => handleSearch(undefined, item.query)}
                             className={`group p-4 border-b border-at-border cursor-pointer transition-colors relative overflow-hidden ${result?.query === item.query ? 'bg-[#151920]' : 'hover:bg-[#111418]'}`}
                         >
                             <div className="flex justify-between items-start relative z-10">
-                                <span className="text-xs font-bold text-at-text truncate pr-4 uppercase tracking-wide">{item.query}</span>
-                                <button onClick={(e) => deleteHistoryItem(e, item.query)} className="opacity-0 group-hover:opacity-100 text-at-disabled hover:text-accent transition-all"><X size={12}/></button>
+                                <button type="button" className="text-sm text-left text-at-text truncate pr-3" onClick={() => {
+                                    handleSearch(undefined, item.query);
+                                    if (window.innerWidth <= 900) setIsSidebarOpen(false);
+                                }}>{item.query}</button>
+                                <button aria-label={`Remove ${item.query} from history`} onClick={(e) => deleteHistoryItem(e, item.query)} className="opacity-0 group-hover:opacity-100 text-at-disabled hover:text-accent transition-all"><X size={12}/></button>
                             </div>
                             <div className="flex justify-between items-center text-[10px] text-at-disabled font-mono mt-2 relative z-10">
                                 <span className="flex items-center gap-1"><Clock size={10}/> {new Date(item.timestamp).toLocaleDateString()}</span>
@@ -326,7 +334,9 @@ export const IntelSearchView: React.FC<IntelSearchViewProps> = ({ initialQuery }
 
             <div className="at-intel-main">
                 <button 
-                    onClick={() => setIsSidebarOpen(!isSidebarOpen)} 
+                    aria-controls="intel-history" aria-expanded={isSidebarOpen}
+                    aria-label={isSidebarOpen ? 'Close research history' : 'Open research history'}
+                    onClick={() => setIsSidebarOpen(!isSidebarOpen)}
                     className="absolute left-0 top-1/2 -translate-y-1/2 z-30 p-2 bg-at-surface border border-l-0 border-at-border rounded-r text-at-muted hover:text-white transition-all shadow-md"
                 >
                     {isSidebarOpen ? <ChevronLeft size={16}/> : <ChevronRight size={16}/>}
@@ -364,7 +374,7 @@ export const IntelSearchView: React.FC<IntelSearchViewProps> = ({ initialQuery }
                                 <input 
                                     type="text" 
                                     className="flex-1 bg-transparent border-none text-at-text px-4 py-4 focus:ring-0 placeholder-[#5e666f] font-mono text-sm"
-                                    placeholder="Execute research query (e.g. Lazarus TTPs, CVE-2025 details)..."
+                                    aria-label="Research query" placeholder="Search a topic or CVE"
                                     value={query}
                                     onChange={(e) => setQuery(e.target.value)}
                                 />

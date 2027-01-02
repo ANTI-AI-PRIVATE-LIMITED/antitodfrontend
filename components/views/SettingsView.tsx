@@ -230,15 +230,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
     <div className="flex-1 min-h-0 w-full overflow-y-auto custom-scrollbar">
       <div className="w-full p-4 sm:p-6 pb-12 max-w-5xl mx-auto text-white">
         <h1 className="text-xl sm:text-2xl font-bold mb-1">Settings</h1>
-      <p className="text-xs sm:text-sm text-neutral-400 mb-4 sm:mb-6">Manage your account, team and plan.</p>
+      <p className="text-xs sm:text-sm text-neutral-400 mb-4 sm:mb-6">Manage your profile, access, subscription and appearance.</p>
 
-      <div className="flex gap-1.5 sm:gap-2 border-b border-neutral-800 mb-4 sm:mb-6 flex-wrap">
+      <div className="settings-sections" role="group" aria-label="Settings sections">
         {tabs
           .filter((t) => t.show)
           .map((t) => (
             <button
               key={t.id}
               type="button"
+              aria-pressed={tab === t.id}
               onClick={() => setTab(t.id)}
               className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold border-b-2 -mb-px whitespace-nowrap transition-colors ${
                 tab === t.id
@@ -602,7 +603,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSe
           <p className="text-xs text-neutral-400">
             Select an interface accent palette. Changes apply instantly across the entire platform.
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {THEMES.map((t) => {
               const isSelected = settings.theme === t.id;
               return (

@@ -548,7 +548,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigate }) => {
       )}
 
       {/* Overview Cards */}
-      <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+      <section aria-label="Subscription usage" className="quota-grid">
         {/* Current Plan Card */}
         <div className="border border-neutral-800 rounded-2xl p-5 bg-[#0c0d10] relative overflow-hidden">
           <div className="flex items-center justify-between text-neutral-400 mb-2">
@@ -575,6 +575,9 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigate }) => {
           <div className="text-xl text-white font-bold font-mono">
             {usage?.usage?.servers?.used ?? 0} <span className="text-sm text-neutral-500">/ {usage?.usage?.servers?.limit ?? '—'}</span>
           </div>
+          {usage?.usage?.servers?.limit != null && usage.usage.servers.limit > 0 && (
+            <progress aria-label="Honeypot servers used" value={usage.usage.servers.used} max={usage.usage.servers.limit} />
+          )}
           <div className="text-xs text-neutral-400 mt-3 font-mono">
             {usage?.usage?.servers?.percent ?? 0}% quota allocated
           </div>
@@ -594,6 +597,9 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigate }) => {
             {usage?.usage?.eventsThisMonth?.used?.toLocaleString() ?? 0}{' '}
             <span className="text-sm text-neutral-500">/ {usage?.usage?.eventsThisMonth?.limit?.toLocaleString() ?? '—'}</span>
           </div>
+          {usage?.usage?.eventsThisMonth?.limit != null && usage.usage.eventsThisMonth.limit > 0 && (
+            <progress aria-label="Monthly events used" value={usage.usage.eventsThisMonth.used} max={usage.usage.eventsThisMonth.limit} />
+          )}
           <div
             className={`text-xs mt-3 font-mono ${
               usage?.usage?.eventsThisMonth?.blocked ? 'text-red-400' : 'text-neutral-400'
@@ -614,6 +620,9 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigate }) => {
           <div className="text-xl text-white font-bold font-mono">
             {usage?.usage?.users?.used ?? 0} <span className="text-sm text-neutral-500">/ {usage?.usage?.users?.limit ?? '—'}</span>
           </div>
+          {usage?.usage?.users?.limit != null && usage.usage.users.limit > 0 && (
+            <progress aria-label="Team seats used" value={usage.usage.users.used} max={usage.usage.users.limit} />
+          )}
           <div className="text-xs text-neutral-400 mt-3 font-mono">
             {usage?.usage?.users?.percent ?? 0}% quota allocated
           </div>
@@ -622,7 +631,6 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigate }) => {
 
       {!usage?.platform && (
         <OnboardingProgressCard
-          compact
           onNavigate={onNavigate}
           preloadedProgress={usage?.onboardingProgress ?? undefined}
         />
@@ -721,7 +729,27 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigate }) => {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        {plans?.plans && plans.plans.length > 1 && (
+          <details className="plan-compare">
+            <summary>Compare plan limits</summary>
+            <div role="region" aria-label="Plan comparison" tabIndex={0}>
+              <table>
+                <thead><tr><th scope="col">Plan</th><th scope="col">Servers</th><th scope="col">Analysts</th><th scope="col">Retention</th></tr></thead>
+                <tbody>{plans.plans.map(tier => (
+                  <tr key={tier.id} aria-current={tier.id === currentId ? 'true' : undefined}>
+                    <th scope="row">{tier.label}</th>
+                    {tier.contactSales ? <td colSpan={3}>Contact sales</td> : <>
+                      <td>{tier.maxServers}</td>
+                      <td>{tier.maxUsers}</td>
+                      <td>{tier.retentionDays} days</td>
+                    </>}
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </details>
+        )}
+        <div id="plan-options" className="plan-catalog grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {(plans?.plans || []).map((p) => {
             const isCurrent = p.current || p.id === currentId;
             return (

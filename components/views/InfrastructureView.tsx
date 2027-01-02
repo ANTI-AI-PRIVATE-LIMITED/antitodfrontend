@@ -1402,12 +1402,12 @@ const ServerDetailPanel: React.FC<{
                     {can('infrastructure.servers.manage') && (<button onClick={doDeleteServer} title="Delete server (cascade)" className="p-1.5 rounded hover:bg-red-900/40 text-red-500/60 hover:text-red-400 transition-colors" >
                         <Trash2 size={15}/>
                     </button>)}
-                    <button onClick={onClose} className="p-1.5 rounded hover:bg-[#151515] text-[#AAA] hover:text-white"><X size={16}/></button>
+                    <button aria-label="Close details" onClick={onClose} className="p-1.5 rounded hover:bg-[#151515] text-[#AAA] hover:text-white"><X size={16}/></button>
                 </div>
             </div>
 
             {/* Tab Bar */}
-            <div className="flex border-b border-[#222] shrink-0">
+            <div className="server-detail-tabs flex border-b border-[#222] shrink-0">
                 {tabs.map(t => (
                     <button key={t.id} onClick={() => !t.disabled && setTab(t.id)} disabled={t.disabled} className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-mono font-bold transition-colors border-b-2 ${tab === t.id ? 'text-accent border-accent' : 'text-[#888] border-transparent hover:text-neutral-300'} ${t.disabled ? 'opacity-30 cursor-not-allowed' : ''}`}>
                         <t.icon size={13}/>{t.label}
@@ -2125,7 +2125,7 @@ const ShippersPanel: React.FC<{
                 )}
                 {shippers.length > 0 && (
                     <div className="overflow-x-auto at-scroll-fade-x">
-                        <table className="w-full text-xs font-mono">
+                        <table data-records="Infrastructure" className="w-full text-xs font-mono">
                             <thead>
                                 <tr className="border-b border-[#222] text-[10px] text-neutral-600 uppercase tracking-widest">
                                     <th className="text-left px-4 py-2">Shipper ID</th>
@@ -2141,27 +2141,27 @@ const ShippersPanel: React.FC<{
                             <tbody>
                                 {shippers.map(s => (
                                     <tr key={s.ShipperId} className="border-b border-[#222]/60 hover:bg-white/5 transition-colors">
-                                        <td className="px-4 py-3 text-neutral-200">
+                                        <td data-field="Shipper ID" className="px-4 py-3 text-neutral-200">
                                             <div className="flex items-center gap-1.5">
                                                 <span>{s.ShipperId.slice(0, 8)}...</span>
                                                 <CopyButton text={s.ShipperId} className="text-neutral-600"/>
                                             </div>
                                         </td>
-                                        <td className="px-4 py-3 text-neutral-300">{s.ServerId}</td>
-                                        <td className="px-4 py-3 text-neutral-300">{s.AllowedIp}</td>
-                                        <td className="px-4 py-3">
+                                        <td data-field="Server ID" className="px-4 py-3 text-neutral-300">{s.ServerId}</td>
+                                        <td data-field="Allowed IP" className="px-4 py-3 text-neutral-300">{s.AllowedIp}</td>
+                                        <td data-field="Status" className="px-4 py-3">
                                             <span className={`px-2 py-0.5 rounded border font-bold ${s.Active ? 'text-white bg-neutral-500/10 border-neutral-500/30' : 'text-[#AAA] bg-[#151515] border-[#333]'}`}>
                                                 {s.Active ? 'ACTIVE' : 'INACTIVE'}
                                             </span>
                                         </td>
-                                        <td className="px-4 py-3 text-[#888]">
+                                        <td data-field="Last Heartbeat" className="px-4 py-3 text-[#888]">
                                             {(s.LastHeartbeatAt || s.LastSeenAt) ? `${formatRelativeAge(s.LastHeartbeatAt ?? s.LastSeenAt)} · ${fmtDate((s.LastHeartbeatAt ?? s.LastSeenAt)!)}` : '—'}
                                         </td>
-                                        <td className="px-4 py-3 text-[#888]">
+                                        <td data-field="Last Event" className="px-4 py-3 text-[#888]">
                                             {s.LastEventAt ? `${formatRelativeAge(s.LastEventAt)} · ${fmtDate(s.LastEventAt)}` : '—'}
                                         </td>
-                                        <td className="px-4 py-3 text-[#888]">{fmtDate(s.CreatedAt)}</td>
-                                        <td className="px-4 py-3">
+                                        <td data-field="Registered" className="px-4 py-3 text-[#888]">{fmtDate(s.CreatedAt)}</td>
+                                        <td data-field="Action" className="px-4 py-3">
                                             {can('infrastructure.shippers.manage') && (<div className="flex items-center justify-center gap-1.5">
                                                 <button
                                                     onClick={() => toggle(s)}
@@ -2357,6 +2357,7 @@ type InfraTab = 'servers' | 'shippers' | 'alerts' | 'templates';
 export const InfrastructureView: React.FC = () => {
     const can = useCan();
     const [infraTab, setInfraTab] = useState<InfraTab>('servers');
+    const [serverSearch, setServerSearch] = useState('');
     const [overview, setOverview] = useState<ServersOverviewResponse | null>(null);
     const [templates, setTemplates] = useState<ListTemplatesResponse | null>(null);
     const [shippers, setShippers] = useState<Shipper[]>([]);
@@ -2500,8 +2501,15 @@ export const InfrastructureView: React.FC = () => {
     const maintenanceCount = overview?.servers.filter(s => s.health?.inMaintenance).length ?? 0;
     const totalServers = overview?.servers.length ?? 0;
 
+    const query = serverSearch.trim().toLowerCase();
+    const servers = overview?.servers ?? [];
+    const visibleServers = query ? servers.filter(server =>
+        [server.Hostname, server.PublicIp, server.Region, server.Provider, server.ServerId]
+            .some(value => String(value ?? '').toLowerCase().includes(query))
+    ) : servers;
+
     return (
-        <div className="h-full flex flex-col bg-cyber-grid relative">
+        <div className="infra-workspace h-full flex flex-col relative">
             {/* Top Header */}
             <div className="p-3.5 sm:p-4 border-b border-[#222] bg-[#111]/40 backdrop-blur-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -2511,7 +2519,7 @@ export const InfrastructureView: React.FC = () => {
                     </div>
                     <div className="min-w-0">
                         <h2 className="text-base sm:text-lg font-bold text-white font-cyber flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <span className="whitespace-nowrap">INFRASTRUCTURE <span className="text-accent">MANAGER</span></span>
+                            <span className="whitespace-nowrap">Infrastructure</span>
                             {demoMode && (
                                 <span className="px-2 py-0.5 rounded border border-amber-500/35 bg-amber-500/10 text-amber-300 text-[10px] font-mono font-bold tracking-wider whitespace-nowrap">
                                     DEMO SANDBOX
@@ -2556,18 +2564,18 @@ export const InfrastructureView: React.FC = () => {
             )}
 
             {/* Section Tab Bar */}
-            <div className="flex overflow-x-auto custom-scrollbar border-b border-[#222] bg-[#111]/30 shrink-0">
+            <div className="infra-tabs flex overflow-x-auto custom-scrollbar border-b border-[#222] shrink-0">
                 {([
-                    { id: 'servers' as InfraTab, label: 'SERVERS & AGENTS', icon: Server },
-                    { id: 'shippers' as InfraTab, label: 'SHIPPERS', icon: Radio },
+                    { id: 'servers' as InfraTab, label: 'Servers & agents', icon: Server },
+                    { id: 'shippers' as InfraTab, label: 'Shippers', icon: Radio },
                     {
                         id: 'alerts' as InfraTab,
-                        label: unreadAlertsCount > 0 ? `HEALTH ALERTS (${unreadAlertsCount})` : 'HEALTH ALERTS',
+                        label: unreadAlertsCount > 0 ? `Health alerts (${unreadAlertsCount})` : 'Health alerts',
                         icon: Bell,
                     },
-                    { id: 'templates' as InfraTab, label: 'TEMPLATES', icon: Layers },
+                    { id: 'templates' as InfraTab, label: 'Templates', icon: Layers },
                 ] as const).map(t => (
-                    <button key={t.id} onClick={() => setInfraTab(t.id)} className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2.5 sm:py-3 text-[11px] sm:text-xs font-mono font-bold border-b-2 whitespace-nowrap shrink-0 transition-colors ${infraTab === t.id ? 'text-accent border-accent bg-accent/5' : 'text-[#888] border-transparent hover:text-neutral-300'}`}>
+                    <button key={t.id} aria-pressed={infraTab === t.id} onClick={() => setInfraTab(t.id)} className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2.5 sm:py-3 text-[11px] sm:text-xs font-mono font-bold border-b-2 whitespace-nowrap shrink-0 transition-colors ${infraTab === t.id ? 'text-accent border-accent bg-accent/5' : 'text-[#888] border-transparent hover:text-neutral-300'}`}>
                         <t.icon size={13} className="sm:hidden"/>
                         <t.icon size={14} className="hidden sm:block"/>
                         {t.label}
@@ -2587,7 +2595,7 @@ export const InfrastructureView: React.FC = () => {
             {infraTab === 'servers' && (
                 <div className="flex flex-1 min-h-0">
                     {/* Server List */}
-                    <div className={`flex flex-col ${selectedServer ? 'w-1/2' : 'w-full'} border-r border-[#222] transition-all duration-300`}>
+                    <div className={`server-list flex flex-col min-w-0 ${selectedServer ? 'hidden lg:flex lg:w-1/2' : 'w-full'} border-r border-[#222]`}>
                         <div className="p-3 border-b border-[#222] flex items-center justify-between shrink-0">
                             <span className="text-xs text-[#888] font-mono">{overview?.count ?? 0} servers registered</span>
                             <div className="flex items-center gap-2">
@@ -2603,8 +2611,14 @@ export const InfrastructureView: React.FC = () => {
                                         <Plus size={12}/> Register Server
                                     </button>
                                 )}
-                                <button onClick={loadOverview} disabled={loadingOverview} className="p-1.5 rounded hover:bg-[#151515] text-[#AAA] hover:text-white"><RefreshCw size={13} className={loadingOverview ? 'animate-spin' : ''}/></button>
+                                <button aria-label="Refresh server status" onClick={loadOverview} disabled={loadingOverview} className="p-1.5 rounded hover:bg-[#151515] text-[#AAA] hover:text-white"><RefreshCw size={13} className={loadingOverview ? 'animate-spin' : ''}/></button>
                             </div>
+                        </div>
+                        <div className="server-search">
+                            <input type="search" value={serverSearch} aria-label="Search servers"
+                                placeholder="Search name, IP, region or provider"
+                                onChange={event => setServerSearch(event.target.value)} />
+                            <span role="status">{visibleServers.length} of {overview?.servers.length ?? 0}</span>
                         </div>
                         {overviewError && (
                             <div className="m-3 flex items-center gap-2 text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
@@ -2616,15 +2630,21 @@ export const InfrastructureView: React.FC = () => {
                         )}
                         <div className="flex-1 overflow-y-auto custom-scrollbar">
                             {/* Table Header */}
-                            <div className="grid grid-cols-[1fr_auto_auto_auto_auto] gap-3 px-4 py-2 text-[10px] text-neutral-600 font-mono font-bold uppercase tracking-widest border-b border-[#222] sticky top-0 bg-[#111]/80 backdrop-blur-sm">
+                            <div className="server-head grid grid-cols-[1fr_auto_auto_auto_auto] gap-3 px-4 py-2 text-[10px] text-neutral-600 font-mono font-bold uppercase tracking-widest border-b border-[#222] sticky top-0 bg-[#111]/80 backdrop-blur-sm">
                                 <span>Server</span>
                                 <span>Connection</span>
                                 <span className="hidden sm:inline">Events</span>
                                 <span>Shipper</span>
                                 <span>Deployments</span>
                             </div>
-                            {overview?.servers.map(srv => (
-                                <button key={srv.ServerId} onClick={() => setSelectedServer(selectedServer?.ServerId === srv.ServerId ? null : srv)} className={`w-full grid grid-cols-[1fr_auto_auto_auto_auto] gap-3 items-center px-4 py-3 border-b border-[#222] text-left transition-colors hover:bg-white/5 ${selectedServer?.ServerId === srv.ServerId ? 'bg-accent/5 border-l-2 border-l-accent' : ''}`}>
+                            {!loadingOverview && !overviewError && !visibleServers.length && (
+                                <div className="record-empty">
+                                    {query ? 'No servers match your search.' : 'Register a server to see connection and event health.'}
+                                    {query && <button className="at-btn at-btn-secondary" onClick={() => setServerSearch('')}>Clear search</button>}
+                                </div>
+                            )}
+                            {visibleServers.map(srv => (
+                                <button key={srv.ServerId} aria-pressed={selectedServer?.ServerId === srv.ServerId} onClick={() => setSelectedServer(selectedServer?.ServerId === srv.ServerId ? null : srv)} className={`server-record w-full grid grid-cols-[1fr_auto_auto_auto_auto] gap-3 items-center px-4 py-3 border-b border-[#222] text-left transition-colors hover:bg-white/5 ${selectedServer?.ServerId === srv.ServerId ? 'bg-accent/5 border-l-2 border-l-accent' : ''}`}>
                                     <div className="min-w-0">
                                         <div className="flex items-center gap-2 min-w-0">
                                             <span className="text-sm font-bold text-white font-mono truncate">{srv.Hostname}</span>
@@ -2663,7 +2683,7 @@ export const InfrastructureView: React.FC = () => {
 
                     {/* Server Detail Panel */}
                     {selectedServer && (
-                        <div className="w-1/2 min-h-0 flex flex-col">
+                        <div className="server-detail w-full lg:w-1/2 min-w-0 min-h-0 flex flex-col">
                             <ServerDetailPanel
                                 key={selectedServer.ServerId}
                                 server={selectedServer}

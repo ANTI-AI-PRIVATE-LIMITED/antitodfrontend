@@ -221,7 +221,7 @@ const NewsTicker = React.memo(({ items }: { items: ThreatNewsItem[] }) => {
     }
 
     return (
-        <div className="at-soc-news-ticker">
+        <div className="at-soc-news-ticker" tabIndex={0} role="region" aria-label="Intelligence headlines">
             <div className="absolute left-0 bg-[#111] px-4 z-20 h-full flex items-center border-r border-accent/30 shadow-[5px_0_15px_rgba(0,0,0,0.8)]">
                 <span className="text-[10px] font-bold text-accent uppercase tracking-widest flex items-center gap-2 animate-pulse">
                     <Rss size={12} /> CYBER INTEL
@@ -803,6 +803,7 @@ export const BigScreenView: React.FC<BigScreenViewProps> = ({
                     ].map((tab) => (
                         <button
                             key={tab.id}
+                            aria-pressed={activeTab === tab.id}
                             onClick={() => setActiveTab(tab.id as SocTab)}
                             className={`at-soc-tab-btn px-2.5 lg:px-3 py-1.5 rounded flex items-center justify-center gap-1.5 lg:gap-2 text-[11px] lg:text-xs font-bold transition-all shrink-0 ${activeTab === tab.id
                                 ? 'bg-accent text-white shadow-[0_6px_18px_rgb(var(--theme-accent-rgb,214_40_40)/0.20)]'

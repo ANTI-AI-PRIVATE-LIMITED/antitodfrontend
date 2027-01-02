@@ -10,6 +10,7 @@ import {
   User,
   X,
 } from 'lucide-react';
+import WorkspaceState from '../components/common/WorkspaceState';
 import PageHeader from '../components/layout/PageHeader';
 import { useAuth } from '../../contexts/AuthContext';
 import { handleApiError } from '../../api/client';
@@ -237,7 +238,10 @@ export default function IncidentsPage({ onNavigate }: IncidentsPageProps) {
   const [newServerId, setNewServerId] = useState('');
   const [newSourceIp, setNewSourceIp] = useState('');
 
+  const [listFailed, setListFailed] = useState(false);
+  const listRequest = useRef(0);
   const loadCases = useCallback(async () => {
+    const request = ++listRequest.current;
     if (demoMode) {
       const sample = buildDemoIncidents().filter((c) => statusTab === 'all' || c.status === statusTab);
       if (sortByPriority) {
@@ -247,10 +251,13 @@ export default function IncidentsPage({ onNavigate }: IncidentsPageProps) {
       }
       setCases(sample);
       setTotal(sample.length);
+      setListFailed(false);
+      setLoadingList(false);
       setError(null);
       return;
     }
     setLoadingList(true);
+    setListFailed(false);
     setError(null);
     try {
       const result = await incidentsService.list({
@@ -258,12 +265,15 @@ export default function IncidentsPage({ onNavigate }: IncidentsPageProps) {
         sortBy: sortByPriority ? 'priority' : 'recent',
         limit: 50,
       });
+      if (request !== listRequest.current) return;
       setCases(result.cases);
       setTotal(result.total);
     } catch (err) {
+      if (request !== listRequest.current) return;
+      setListFailed(true);
       setError(handleApiError(err));
     } finally {
-      setLoadingList(false);
+      if (request === listRequest.current) setLoadingList(false);
     }
   }, [demoMode, sortByPriority, statusTab]);
 
@@ -283,7 +293,9 @@ export default function IncidentsPage({ onNavigate }: IncidentsPageProps) {
       .catch(() => setServers([]));
   }, [demoMode]);
 
+  const detailRequest = useRef(0);
   const loadDetail = useCallback(async (caseId: string) => {
+    const request = ++detailRequest.current;
     if (demoMode) {
       const match = buildDemoIncidents().find((c) => c.caseId === caseId) ?? null;
       if (match) {
@@ -304,24 +316,29 @@ export default function IncidentsPage({ onNavigate }: IncidentsPageProps) {
           linkedAlerts: [],
         });
         setResolutionDraft('');
+      } else {
+        setDetail(null);
       }
+      setLoadingDetail(false);
       return;
     }
     setLoadingDetail(true);
     try {
       const result = await incidentsService.get(caseId);
+      if (request !== detailRequest.current) return;
       setDetail(result);
       setResolutionDraft(result.case.resolutionNotes ?? '');
     } catch (err) {
-      setError(handleApiError(err));
+      if (request === detailRequest.current) setError(handleApiError(err));
     } finally {
-      setLoadingDetail(false);
+      if (request === detailRequest.current) setLoadingDetail(false);
     }
   }, [demoMode]);
 
   useEffect(() => {
+    setDetail(null);
     if (selectedId) void loadDetail(selectedId);
-    else setDetail(null);
+    return () => { detailRequest.current++; };
   }, [selectedId, loadDetail]);
 
   const stats = useMemo(() => {
@@ -464,12 +481,19 @@ export default function IncidentsPage({ onNavigate }: IncidentsPageProps) {
         </div>
       )}
 
-      <div className="px-4 sm:px-6 pt-3 flex flex-wrap items-center gap-1">
+      <div className="case-tabs flex-wrap" aria-label="Filter by case status" role="group">
         {STATUS_TABS.map((tab) => (
           <button
             key={tab.id}
             type="button"
-            onClick={() => setStatusTab(tab.id)}
+            aria-pressed={statusTab === tab.id}
+            onClick={() => {
+              if (tab.id !== statusTab) {
+                setSelectedId(null);
+                setCases([]);
+                setStatusTab(tab.id);
+              }
+            }}
             className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${
               statusTab === tab.id
                 ? 'bg-[var(--at-accent)]/15 border-[var(--at-accent)]/40 text-[var(--at-text)]'
@@ -493,16 +517,29 @@ export default function IncidentsPage({ onNavigate }: IncidentsPageProps) {
         </button>
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] gap-4 p-4 sm:p-6 overflow-hidden">
+      <div className={`case-workspace${selectedId ? ' has-selection' : ''}${!cases.length && !selectedId ? ' is-empty' : ''}`}>
         <div className="rounded-xl border border-[var(--at-border)] bg-[var(--at-surface)] flex flex-col overflow-hidden">
           <div className="flex-1 overflow-y-auto custom-scrollbar divide-y divide-[var(--at-border)]">
-            {cases.length === 0 && !loadingList && (
-              <div className="p-6 text-center text-xs text-neutral-500">No cases in this view.</div>
-            )}
+            {cases.length === 0 && (loadingList ? (
+              <div className="workspace-state" role="status">Loading cases…</div>
+            ) : listFailed ? (
+              <WorkspaceState icon={<AlertTriangle />} title="Cases unavailable" description="Check your connection and try loading cases again.">
+                <button className="at-btn at-btn-secondary" onClick={() => void loadCases()}>Try again</button>
+              </WorkspaceState>
+            ) : statusTab === 'all' ? (
+              <WorkspaceState icon={<Siren />} title="No cases yet" description="Create a case to link alerts, assign an owner and track the response in a shared timeline.">
+                <button className="at-btn at-btn-secondary" onClick={() => setShowCreate(true)}><Plus size={15} /> Create a case</button>
+              </WorkspaceState>
+            ) : (
+              <WorkspaceState icon={<Check />} title="No matching cases" description="There are no cases with this status.">
+                <button className="at-btn at-btn-secondary" onClick={() => setStatusTab('all')}>View all cases</button>
+              </WorkspaceState>
+            ))}
             {cases.map((c) => (
               <button
                 key={c.caseId}
                 type="button"
+                aria-pressed={selectedId === c.caseId}
                 onClick={() => setSelectedId(c.caseId)}
                 className={`w-full text-left p-3 hover:bg-white/[0.03] transition-colors ${
                   selectedId === c.caseId ? 'bg-white/[0.05]' : ''
@@ -545,13 +582,14 @@ export default function IncidentsPage({ onNavigate }: IncidentsPageProps) {
         </div>
 
         <div className="rounded-xl border border-[var(--at-border)] bg-[var(--at-surface)] flex flex-col overflow-hidden">
+          {selectedId && <button type="button" className="case-back at-btn at-btn-ghost" onClick={() => setSelectedId(null)}>← Back to cases</button>}
           {!selectedId ? (
             <div className="flex-1 flex items-center justify-center text-sm text-neutral-500">
               Select a case to view its shared timeline.
             </div>
-          ) : loadingDetail && !detail ? (
+          ) : loadingDetail && detail?.case.caseId !== selectedId ? (
             <div className="flex-1 flex items-center justify-center text-sm text-neutral-500">Loading case…</div>
-          ) : detail ? (
+          ) : detail?.case.caseId === selectedId ? (
             <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-5">
               <div>
                 <h2 className="text-lg font-semibold text-[var(--at-text)]">{detail.case.title}</h2>
@@ -695,7 +733,7 @@ export default function IncidentsPage({ onNavigate }: IncidentsPageProps) {
                 <h3 className="text-xs font-semibold text-neutral-400 uppercase tracking-wide mb-2">Shared timeline</h3>
                 <div className="space-y-2">
                   {detail.timeline.map((e) => (
-                    <div key={e.auditId} className="text-xs border-l-2 border-[var(--at-border)] pl-3 py-0.5">
+                    <div key={e.auditId} className="case-activity">
                       <div className="text-neutral-300">{e.summary}</div>
                       <div className="text-[10px] text-neutral-500 mt-0.5">
                         {e.actorEmail} · {formatFullTimestamp(e.createdAt)}
@@ -726,7 +764,11 @@ export default function IncidentsPage({ onNavigate }: IncidentsPageProps) {
                 </button>
               </div>
             </div>
-          ) : null}
+          ) : (
+            <WorkspaceState icon={<AlertTriangle />} title="Case unavailable" description="Try loading this case again.">
+              <button className="at-btn at-btn-secondary" onClick={() => void loadDetail(selectedId)}>Try again</button>
+            </WorkspaceState>
+          )}
         </div>
       </div>
 

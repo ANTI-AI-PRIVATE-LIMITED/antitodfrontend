@@ -22,6 +22,8 @@ const DEMO_SERVERS: ServerOverviewItem[] = [
     Os: 'Ubuntu 24.04 LTS',
     DockerVersion: '27.3.1',
     AgentStatus: 'online',
+    AssetImportance: 'critical',
+    AssetRole: 'Primary Production Edge',
     LastHeartbeatAt: '2026-11-26T14:00:00.000Z',
     LastEventAt: '2026-11-26T13:58:00.000Z',
     HealthAlertState: 'healthy',
@@ -74,6 +76,8 @@ const DEMO_SERVERS: ServerOverviewItem[] = [
     Os: 'Ubuntu 24.04 LTS',
     DockerVersion: null,
     AgentStatus: 'none',
+    AssetImportance: null,
+    AssetRole: null,
     HealthAlertState: 'healthy',
     CreatedAt: '2026-11-18T11:30:00.000Z',
     agent: {
@@ -170,6 +174,8 @@ export const getDemoServerDetail = (serverId: string): ServerDetailResponse => {
       Os: server.Os,
       DockerVersion: server.DockerVersion,
       AgentStatus: server.AgentStatus,
+      AssetImportance: server.AssetImportance ?? null,
+      AssetRole: server.AssetRole ?? null,
       CreatedAt: server.CreatedAt,
     },
     agent: server.agent.isRegistered

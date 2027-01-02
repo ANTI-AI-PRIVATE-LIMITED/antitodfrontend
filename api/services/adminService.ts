@@ -1,5 +1,6 @@
 import api from '../client';
 import { API_ENDPOINTS } from '../../config/config';
+import type { AssetImportanceLevel } from './agentService';
 
 // ============================================
 // Server Management Types
@@ -14,6 +15,8 @@ export interface Server {
     Provider: string;
     Os?: string;
     AgentStatus?: string;
+    AssetImportance?: AssetImportanceLevel | null;
+    AssetRole?: string | null;
     CreatedAt: string;
 }
 
@@ -25,6 +28,8 @@ export interface RegisterServerRequest {
     Region: string;
     Provider?: string;
     Os?: string;
+    AssetImportance?: AssetImportanceLevel | null;
+    AssetRole?: string | null;
 }
 
 export interface RegisterServerResponse {

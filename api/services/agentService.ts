@@ -7,6 +7,7 @@ import { API_ENDPOINTS } from '../../config/config';
 
 export type AgentStatus = 'pending' | 'online' | 'offline' | 'error';
 export type ServerAgentStatus = 'none' | 'pending' | 'online' | 'offline';
+export type AssetImportanceLevel = 'critical' | 'high' | 'standard' | 'low';
 export type DeploymentStatus = 'deploying' | 'active' | 'stopped' | 'error' | 'removed';
 export type TemplateCategory = 'honeypot' | 'utility' | 'monitoring';
 export type ServerAlertState = 'healthy' | 'warning' | 'maintenance' | 'warning_muted';
@@ -87,6 +88,8 @@ export interface ServerOverviewItem {
     MaintenanceUntil?: string | null;
     MaintenanceReason?: string | null;
     HealthAlertState?: ServerAlertState;
+    AssetImportance?: AssetImportanceLevel | null;
+    AssetRole?: string | null;
     CreatedAt: string;
     agent: {
         isRegistered: true;
@@ -168,6 +171,8 @@ export interface ServerDetailResponse {
         MaintenanceUntil?: string | null;
         MaintenanceReason?: string | null;
         HealthAlertState?: ServerAlertState;
+        AssetImportance?: AssetImportanceLevel | null;
+        AssetRole?: string | null;
         CreatedAt: string;
     };
     agent: (AgentRecord & { EdgeKey?: string; EdgeId?: string }) | { isRegistered: false };
@@ -662,6 +667,23 @@ export const agentService = {
     }> {
         const endpoint = r(API_ENDPOINTS.SERVER_MAINTENANCE, { serverId });
         const res = await api.delete(endpoint);
+        return res.data;
+    },
+
+    async updateServerImportance(
+        serverId: string,
+        data: { assetImportance: AssetImportanceLevel | null; assetRole?: string | null }
+    ): Promise<{
+        message: string;
+        server: {
+            ServerId: string;
+            Hostname: string;
+            AssetImportance: AssetImportanceLevel | null;
+            AssetRole: string | null;
+        };
+    }> {
+        const endpoint = r(API_ENDPOINTS.SERVER_IMPORTANCE, { serverId });
+        const res = await api.patch(endpoint, data);
         return res.data;
     },
 };

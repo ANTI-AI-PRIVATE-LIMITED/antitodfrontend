@@ -42,7 +42,7 @@ const ROUTE_SLUGS: Record<string, string> = {
   settings: 'settings',
   incidents: 'incident-management',
   investigation: 'investigation-graph',
-  watchlists: 'watchlists',
+  research_studio: 'research-studio',
 };
 
 const DEPRECATED_VIEW_PREFIX = 'deprecated:';
@@ -80,7 +80,7 @@ export function routeForView(id: string) {
 }
 
 export function viewForPath(pathname: string) {
-  const clean = pathname.split('?')[0].replace(/\/+$/, '') || '/';
+  const clean = pathname.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
   if (clean === '/') return 'dashboard';
   if (PATH_TO_VIEW[clean]) return PATH_TO_VIEW[clean];
   const bareSlug = clean.slice(1);
@@ -91,7 +91,7 @@ export function viewForPath(pathname: string) {
 }
 
 export function isKnownRoute(pathname: string) {
-  const clean = pathname.split('?')[0].replace(/\/+$/, '') || '/';
+  const clean = pathname.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
   return clean === '/' || clean === '/login' || Boolean(PATH_TO_VIEW[clean]);
 }
 

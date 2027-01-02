@@ -98,6 +98,7 @@ export const AccountsView: React.FC = () => {
   const [editName, setEditName] = useState('');
   const [editPlan, setEditPlan] = useState<CustomerPlan>('basic');
   const [editPlanStatus, setEditPlanStatus] = useState<CustomerPlanStatus>('trial');
+  const [editPaidUntil, setEditPaidUntil] = useState('');
 
   const flash = (msg: string) => {
     setSuccess(msg);
@@ -248,7 +249,21 @@ export const AccountsView: React.FC = () => {
     setEditName(c.Name);
     setEditPlan(c.Plan);
     setEditPlanStatus(c.PlanStatus);
+    if (c.PaidUntil) {
+      const d = new Date(c.PaidUntil);
+      setEditPaidUntil(Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10));
+    } else {
+      setEditPaidUntil('');
+    }
     setError(null);
+  };
+
+  const extendEditPaidUntilByDays = (extraDays: number) => {
+    const baseMs = editPaidUntil
+      ? Math.max(Date.now(), new Date(`${editPaidUntil}T00:00:00Z`).getTime())
+      : Date.now();
+    const next = new Date(baseMs + extraDays * 86_400_000);
+    setEditPaidUntil(next.toISOString().slice(0, 10));
   };
 
   const submitEdit = async (e: React.FormEvent) => {
@@ -257,13 +272,17 @@ export const AccountsView: React.FC = () => {
     setSaving(true);
     setError(null);
     try {
+      const nextPaidUntil = editPaidUntil.trim()
+        ? new Date(`${editPaidUntil.trim()}T23:59:59Z`).toISOString()
+        : null;
       await accountService.updateCustomer(editCustomer.CustomerID, {
         Name: editName.trim(),
         Plan: editPlan,
         PlanStatus: editPlanStatus,
+        ...(editPaidUntil.trim() ? { PaidUntil: nextPaidUntil } : {}),
       });
       setEditCustomer(null);
-      flash('Customer updated');
+      flash('Customer updated (trial reminders synced)');
       await load();
     } catch (err) {
       setError(handleApiError(err));
@@ -748,6 +767,47 @@ export const AccountsView: React.FC = () => {
                   </select>
                 </div>
               </div>
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-[11px] font-mono font-bold text-neutral-400 uppercase tracking-wider">
+                    Trial / Plan End Date
+                  </label>
+                  {editPlanStatus === 'trial' && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => extendEditPaidUntilByDays(7)}
+                        className="text-[10px] font-mono px-2 py-0.5 rounded border border-accent/40 text-accent hover:bg-accent/10 cursor-pointer"
+                      >
+                        +7d
+                      </button>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => extendEditPaidUntilByDays(14)}
+                        className="text-[10px] font-mono px-2 py-0.5 rounded border border-accent/40 text-accent hover:bg-accent/10 cursor-pointer"
+                      >
+                        +14d
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <input
+                  type="date"
+                  className={inputClass}
+                  value={editPaidUntil}
+                  onChange={(e) => setEditPaidUntil(e.target.value)}
+                  disabled={saving}
+                />
+                {editCustomer?.trialReminders && (
+                  <div className="mt-2 rounded-lg border border-neutral-800 bg-neutral-950/70 px-3 py-2 text-[11px] font-mono text-neutral-400 flex flex-wrap gap-3">
+                    <span>Scheduled: <strong className="text-white">{editCustomer.trialReminders.scheduled.length}</strong></span>
+                    <span>Sent: <strong className="text-emerald-400">{editCustomer.trialReminders.sent.length}</strong></span>
+                    <span>Cancelled: <strong className="text-neutral-300">{editCustomer.trialReminders.cancelled.length}</strong></span>
+                  </div>
+                )}
+              </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -825,6 +885,47 @@ export const AccountsView: React.FC = () => {
                     <option value="cancelled">Cancelled</option>
                   </select>
                 </div>
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-[11px] font-mono font-bold text-neutral-400 uppercase tracking-wider">
+                    Trial / Plan End Date
+                  </label>
+                  {editPlanStatus === 'trial' && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => extendEditPaidUntilByDays(7)}
+                        className="text-[10px] font-mono px-2 py-0.5 rounded border border-accent/40 text-accent hover:bg-accent/10 cursor-pointer"
+                      >
+                        +7d
+                      </button>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => extendEditPaidUntilByDays(14)}
+                        className="text-[10px] font-mono px-2 py-0.5 rounded border border-accent/40 text-accent hover:bg-accent/10 cursor-pointer"
+                      >
+                        +14d
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <input
+                  type="date"
+                  className={inputClass}
+                  value={editPaidUntil}
+                  onChange={(e) => setEditPaidUntil(e.target.value)}
+                  disabled={saving}
+                />
+                {editCustomer?.trialReminders && (
+                  <div className="mt-2 rounded-lg border border-neutral-800 bg-neutral-950/70 px-3 py-2 text-[11px] font-mono text-neutral-400 flex flex-wrap gap-3">
+                    <span>Scheduled: <strong className="text-white">{editCustomer.trialReminders.scheduled.length}</strong></span>
+                    <span>Sent: <strong className="text-emerald-400">{editCustomer.trialReminders.sent.length}</strong></span>
+                    <span>Cancelled: <strong className="text-neutral-300">{editCustomer.trialReminders.cancelled.length}</strong></span>
+                  </div>
+                )}
               </div>
               <div className="flex justify-end gap-2">
                 <button

@@ -7,12 +7,14 @@ import {
 
 import {
   ArrowUpRight,
+  BookOpen,
   BrainCircuit,
   CalendarClock,
   ChevronRight,
   CircleX, Loader2,
   Download,
   ExternalLink,
+  FileEdit,
   Hash,
   Newspaper,
   Search,
@@ -24,6 +26,12 @@ import PlanExportButton from '../components/common/PlanExportButton';
 import { dataProvider } from '../services/dataProvider';
 import { exportAsJson } from '../utils/exportHelpers';
 import { useAppData } from '../contexts/AppDataContext';
+import { useAuth } from '../../contexts/AuthContext';
+import { isPublicDemo } from '../utils/demoMode';
+import {
+  researchService,
+  type PublicResearchArticle,
+} from '../../api/services/researchService';
 
 import PageHeader from '../components/layout/PageHeader';
 
@@ -53,15 +61,44 @@ function formatNewsDateTime(timestamp?: number) {
     });
 }
 
-export default function NewsPage() {
+export default function NewsPage({ onNavigate }: { onNavigate?: (viewId: string) => void }) {
+  const { admin, account } = useAuth();
+  const isPlatformStaff = !isPublicDemo() && !admin?.CustomerID && !account?.CustomerID;
+
   const [MOCK_NEWS, set_MOCK_NEWS] = React.useState<any[]>([]);
   const [isLoading, setIsLoading] = React.useState<boolean>(true);
+  const [activeSection, setActiveSection] = useState<'feed' | 'research'>('feed');
+  const [publishedResearch, setPublishedResearch] = useState<PublicResearchArticle[]>([]);
+  const [researchTopics, setResearchTopics] = useState<string[]>([]);
+  const [researchTopicFilter, setResearchTopicFilter] = useState<string>('all');
+  const [researchLoading, setResearchLoading] = useState(false);
 
   React.useEffect(() => {
       dataProvider.getNews().then((news) => {
           set_MOCK_NEWS(news);
           setIsLoading(false);
       });
+  }, []);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    setResearchLoading(true);
+    researchService
+      .listPublished({ limit: 50 })
+      .then((res) => {
+        if (cancelled) return;
+        setPublishedResearch(res.articles);
+        setResearchTopics(res.topics);
+      })
+      .catch(() => {
+        // Non-fatal if published research feed has no items yet
+      })
+      .finally(() => {
+        if (!cancelled) setResearchLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const [search, setSearch] =
@@ -271,7 +308,17 @@ export default function NewsPage() {
         title="Threat Intelligence Feed"
         description="Aggregated and normalized security news, advisories, and research."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {isPlatformStaff && onNavigate && (
+              <button
+                type="button"
+                className="at-btn at-btn-secondary at-btn-sm"
+                onClick={() => onNavigate('research_studio')}
+              >
+                <BookOpen size={13} />
+                Research Studio
+              </button>
+            )}
             <button
               type="button"
               className="at-btn at-btn-secondary at-btn-sm"
@@ -292,6 +339,134 @@ export default function NewsPage() {
           </div>
         }
       />
+
+      {/* Section Switcher: Live News Stream vs Reviewed Threat Research */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setActiveSection('feed')}
+          aria-pressed={activeSection === 'feed'}
+          className={`px-3.5 py-2 rounded-lg border text-xs font-mono transition-colors cursor-pointer inline-flex items-center gap-2 ${
+            activeSection === 'feed'
+              ? 'bg-accent/15 border-accent text-accent font-semibold'
+              : 'bg-[var(--at-surface)] border-[var(--at-border)] text-[var(--at-muted)] hover:text-white'
+          }`}
+        >
+          <Newspaper size={13} /> Threat News ({MOCK_NEWS.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSection('research')}
+          aria-pressed={activeSection === 'research'}
+          className={`px-3.5 py-2 rounded-lg border text-xs font-mono transition-colors cursor-pointer inline-flex items-center gap-2 ${
+            activeSection === 'research'
+              ? 'bg-accent/15 border-accent text-accent font-semibold'
+              : 'bg-[var(--at-surface)] border-[var(--at-border)] text-[var(--at-muted)] hover:text-white'
+          }`}
+        >
+          <BookOpen size={13} /> Reviewed Research ({publishedResearch.length})
+        </button>
+      </div>
+
+      {activeSection === 'research' ? (
+        <section className="rounded-2xl border border-[var(--at-border)] bg-[var(--at-surface)] p-5 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-white">Published Antitode Threat Research</h2>
+              <p className="text-xs text-[var(--at-muted)] mt-0.5">
+                Editorially reviewed briefings with verified sources and permanent shareable publication pages.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setResearchTopicFilter('all')}
+                className={`px-2.5 py-1 rounded-full border text-[11px] font-mono cursor-pointer ${
+                  researchTopicFilter === 'all'
+                    ? 'bg-accent/15 border-accent text-accent'
+                    : 'border-[var(--at-border)] text-[var(--at-muted)] hover:text-white'
+                }`}
+              >
+                All topics
+              </button>
+              {researchTopics.map((topic) => (
+                <button
+                  key={topic}
+                  type="button"
+                  onClick={() => setResearchTopicFilter(topic)}
+                  className={`px-2.5 py-1 rounded-full border text-[11px] font-mono cursor-pointer ${
+                    researchTopicFilter.toLowerCase() === topic.toLowerCase()
+                      ? 'bg-accent/15 border-accent text-accent'
+                      : 'border-[var(--at-border)] text-[var(--at-muted)] hover:text-white'
+                  }`}
+                >
+                  {topic}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {researchLoading ? (
+            <div className="py-12 text-center text-xs font-mono text-[var(--at-muted)]">
+              <Loader2 size={16} className="inline animate-spin mr-2" /> Loading reviewed research...
+            </div>
+          ) : (() => {
+            const visibleResearch = publishedResearch.filter(
+              (item) =>
+                researchTopicFilter === 'all' ||
+                item.topics.some((t) => t.toLowerCase() === researchTopicFilter.toLowerCase())
+            );
+            if (visibleResearch.length === 0) {
+              return (
+                <div className="py-10 text-center text-xs text-[var(--at-muted)]">
+                  No published research briefs in this topic yet.
+                </div>
+              );
+            }
+            return (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {visibleResearch.map((brief) => (
+                  <article
+                    key={brief.articleId}
+                    className="rounded-xl border border-[var(--at-border)] bg-black/25 p-4 flex flex-col justify-between gap-3"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-[11px] font-mono text-[var(--at-muted)]">
+                        <span>{new Date(brief.publishedAt).toLocaleDateString()}</span>
+                        <span>{brief.sources.length} source(s)</span>
+                      </div>
+                      <h3 className="text-sm font-semibold text-white">{brief.title}</h3>
+                      <p className="text-xs text-[var(--at-muted)] leading-relaxed">{brief.summary}</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {brief.topics.map((t) => (
+                          <span
+                            key={t}
+                            className="px-2 py-0.5 rounded border border-[var(--at-border)] text-[10px] font-mono text-neutral-300"
+                          >
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-[var(--at-border)] pt-3 text-xs font-mono">
+                      <span className="text-[var(--at-muted)]">By {brief.authorName}</span>
+                      <a
+                        href={`/research/${encodeURIComponent(brief.slug)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-accent hover:underline inline-flex items-center gap-1"
+                      >
+                        Open publication <ExternalLink size={12} />
+                      </a>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            );
+          })()}
+        </section>
+      ) : (
+        <>
 
       {/* ======================================================
           FEED SUMMARY
@@ -976,19 +1151,34 @@ export default function NewsPage() {
 
             <div className="at-news-inspector-footer">
 
+              {isPlatformStaff && onNavigate && (
+                <button
+                  type="button"
+                  className="at-btn at-btn-secondary"
+                  onClick={() => {
+                    const params = new URLSearchParams({
+                      new: '1',
+                      title: String(selectedNews.title || ''),
+                      summary: String(selectedNews.description || ''),
+                      sourceLabel: String(selectedNews.source || 'Threat Advisory'),
+                      sourceUrl: String(selectedNews.link || selectedNews.url || ''),
+                      topic: String(selectedNews.category || ''),
+                    });
+                    onNavigate(`/research-studio?${params.toString()}`);
+                  }}
+                >
+                  <FileEdit size={12} />
+                  Draft Research
+                </button>
+              )}
+
               <button
                 type="button"
                 className="at-btn at-btn-secondary"
                 onClick={() => {
-                  if (
-                    selectedNews.url !==
-                    '#'
-                  ) {
-                    window.open(
-                      selectedNews.url,
-                      '_blank',
-                      'noopener,noreferrer'
-                    );
+                  const target = selectedNews.link || selectedNews.url;
+                  if (target && target !== '#') {
+                    window.open(target, '_blank', 'noopener,noreferrer');
                   }
                 }}
               >
@@ -1015,6 +1205,8 @@ export default function NewsPage() {
         )}
 
       </div>
+      </>
+      )}
 
     </div>
   );

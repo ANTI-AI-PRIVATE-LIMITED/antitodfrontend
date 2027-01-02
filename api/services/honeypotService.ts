@@ -224,6 +224,82 @@ export const honeypotServiceV2 = {
 // V3 API Types (Latest - Aggregated & Optimized)
 // ============================================
 
+export type EffectiveAssetImportanceTier = 'critical' | 'high' | 'standard' | 'low' | 'unknown';
+export type RiskPriorityLevel = 'critical' | 'high' | 'medium' | 'low';
+
+export interface RiskDriverItem {
+    key: string;
+    label: string;
+    category: string;
+    points: number;
+    detail: string;
+}
+
+export interface RiskMissingDataItem {
+    key: 'asset_importance' | 'active_signals' | 'external_reputation' | 'event_telemetry' | 'network_enrichment';
+    severity: 'warning' | 'info';
+    label: string;
+    description: string;
+    impact: string;
+    remediationPath?: string;
+}
+
+export interface RiskScoreBreakdown {
+    version: '2.0';
+    deterministic: true;
+    priorityScore: number;
+    priorityLevel: RiskPriorityLevel;
+    baseThreatScore: number;
+    baseThreatLevel: RiskPriorityLevel;
+    baseRiskScore: number;
+    dataCompletenessPct: number;
+    formula: {
+        severityWeightPct: number;
+        confidenceWeightPct: number;
+        assetMultiplier: number;
+        expression: string;
+    };
+    factors: {
+        severity: {
+            score: number;
+            weightPct: number;
+            contributionPoints: number;
+            level: RiskPriorityLevel;
+            signalCount: number;
+            summary: string;
+            drivers: RiskDriverItem[];
+        };
+        sourceConfidence: {
+            score: number;
+            weightPct: number;
+            contributionPoints: number;
+            level: 'high' | 'moderate' | 'low';
+            distinctFamilies: number;
+            summary: string;
+            drivers: RiskDriverItem[];
+        };
+        assetImportance: {
+            tier: EffectiveAssetImportanceTier;
+            label: string;
+            score: number;
+            multiplier: number;
+            contributionDelta: number;
+            configuredAssetCount: number;
+            totalAssetCount: number;
+            summary: string;
+            assets: Array<{
+                serverId: string | null;
+                hostname: string | null;
+                importance: EffectiveAssetImportanceTier;
+                role: string | null;
+                matchedBy: string;
+            }>;
+        };
+    };
+    justificationSummary: string;
+    missingData: RiskMissingDataItem[];
+}
+
 export interface HostV3 {
     src_ip: string;
     first_seen: string;
@@ -235,6 +311,9 @@ export interface HostV3 {
     unique_sessions: number;
     threat_score: number;
     risk_level: 'low' | 'medium' | 'high' | 'critical';
+    priority_score?: number;
+    priority_level?: RiskPriorityLevel;
+    risk_breakdown?: RiskScoreBreakdown | null;
     detection_labels: string[];
     geo_country: string;
     geo_city: string;
@@ -250,7 +329,7 @@ export interface HostV3 {
     dns_hostname: string | null;
 }
 
-export type HostsV3SortBy = 'risk_level' | 'threat_score' | 'last_seen';
+export type HostsV3SortBy = 'risk_level' | 'threat_score' | 'priority_score' | 'last_seen';
 export type HostsV3SortOrder = 'asc' | 'desc';
 
 export interface GetHostsV3Params {
@@ -324,6 +403,7 @@ export interface ThreatMapV3Response {
 
 export interface HostDetailsV3 {
     host: HostV3;
+    risk_breakdown?: RiskScoreBreakdown | null;
     enrichment?: {
         geo: {
             country: string;
@@ -587,6 +667,21 @@ export const honeypotServiceV3 = {
             endpoint,
             { params: { include_enrichment: params.include_enrichment } }
         );
+        return response.data;
+    },
+
+    async getHostRiskBreakdown(
+        ip: string,
+        opts?: { include_enrichment?: boolean }
+    ): Promise<{
+        ip: string;
+        host: { src_ip: string; threat_score: number; risk_level: string } | null;
+        risk_breakdown: RiskScoreBreakdown;
+    }> {
+        const endpoint = API_ENDPOINTS.GET_HOST_RISK_BREAKDOWN_V3.replace(':ip', encodeURIComponent(ip));
+        const response = await api.get(endpoint, {
+            params: opts?.include_enrichment ? { include_enrichment: 'true' } : undefined,
+        });
         return response.data;
     },
 

@@ -1665,7 +1665,9 @@ const THEME_PALETTES: Record<
         useState(false);
 
     const navigate = (viewId: string) => {
-        const [rawTarget, rawQuery] = viewId.split('?');
+        const [withoutHash, rawHash] = viewId.split('#');
+        const nextHash = rawHash ? `#${rawHash}` : '';
+        const [rawTarget, rawQuery] = withoutHash.split('?');
         const nextQuery = rawQuery ? `?${rawQuery}` : '';
         const next = canonicalViewId(
             rawTarget.startsWith('/') ? viewForPath(rawTarget) : rawTarget,
@@ -1675,17 +1677,23 @@ const THEME_PALETTES: Record<
             window.location.pathname;
         const currentSearch =
             window.location.search;
+        const currentHash =
+            window.location.hash;
 
         const nextPath = routeForView(next);
-        const nextUrl = `${nextPath}${nextQuery}`;
+        const nextUrl = `${nextPath}${nextQuery}${nextHash}`;
 
         setSearchOpen(false);
 
         if (
             next === activeView &&
             currentPath === nextPath &&
-            currentSearch === nextQuery
+            currentSearch === nextQuery &&
+            currentHash === nextHash
         ) {
+            if (rawHash) {
+                document.getElementById(rawHash)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
             return;
         }
 
@@ -1697,6 +1705,12 @@ const THEME_PALETTES: Record<
             nextUrl,
         );
         window.dispatchEvent(new Event('antitode:locationchange'));
+
+        if (rawHash) {
+            window.setTimeout(() => {
+                document.getElementById(rawHash)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 80);
+        }
 
         try {
             localStorage.setItem(

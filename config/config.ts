@@ -52,15 +52,22 @@ export const API_ENDPOINTS = {
     BILLING_PLANS: '/AdminRoutes/billing/plans',
     BILLING_HISTORY: '/AdminRoutes/billing/history',
     BILLING_SUBSCRIPTION: '/AdminRoutes/billing/subscription',
+    BILLING_TRIAL_REMINDERS: '/AdminRoutes/billing/trial-reminders',
     BILLING_SUBSCRIBE: '/AdminRoutes/billing/subscribe',
     BILLING_CHANGE_PLAN: '/AdminRoutes/billing/change-plan',
     BILLING_CANCEL: '/AdminRoutes/billing/cancel',
+    BILLING_INVOICES: '/AdminRoutes/billing/invoices',
+    BILLING_INVOICES_RECONCILE: '/AdminRoutes/billing/invoices/reconcile',
+    BILLING_INVOICE_DETAIL: '/AdminRoutes/billing/invoices/:invoiceId',
+    BILLING_INVOICE_RECEIPT: '/AdminRoutes/billing/invoices/:invoiceId/receipt',
+    BILLING_INVOICE_ADJUSTMENTS: '/AdminRoutes/billing/invoices/:invoiceId/adjustments',
 
     // SuperAdmin customer management
     SUPER_ADMIN_LOGIN: '/SuperAdminRoutes/SuperAdminLogin',
     SUPER_ADMIN_VERIFY_OTP: '/SuperAdminRoutes/SuperAdminVerifyOtp',
     SUPER_ADMIN_CUSTOMERS: '/SuperAdminRoutes/customers',
     SUPER_ADMIN_CUSTOMER: '/SuperAdminRoutes/customers/:customerId',
+    SUPER_ADMIN_CUSTOMER_TRIAL_REMINDERS: '/SuperAdminRoutes/customers/:customerId/trial-reminders',
 
     // Marketing / launch campaigns (SuperAdmin)
     MARKETING_CAMPAIGNS: '/MarketingRoutes/campaigns',
@@ -102,6 +109,7 @@ export const API_ENDPOINTS = {
     // V3 HoneyPot endpoints (latest)
     GET_HOSTS_V3: '/HoneyPotRoutes/v3/hosts',
     GET_HOST_DETAILS_V3: '/HoneyPotRoutes/v3/hosts/:ip',
+    GET_HOST_RISK_BREAKDOWN_V3: '/HoneyPotRoutes/v3/hosts/:ip/risk-breakdown',
     GET_HOST_EVENTS_V3: '/HoneyPotRoutes/v3/hosts/:ip/events',
     GET_HOST_COMMANDS_V3: '/HoneyPotRoutes/v3/hosts/:ip/commands',
     GET_STATS_V3: '/HoneyPotRoutes/v3/stats',
@@ -128,6 +136,7 @@ export const API_ENDPOINTS = {
     // Server overview
     SERVERS_OVERVIEW: '/AdminRoutes/servers/overview',
     SERVER_OVERVIEW: '/AdminRoutes/servers/:serverId/overview',
+    SERVER_IMPORTANCE: '/AdminRoutes/servers/:serverId/importance',
     SERVER_HEALTH_ALERTS: '/AdminRoutes/servers/health-alerts',
     SERVER_HEALTH_ALERT_ACK: '/AdminRoutes/servers/health-alerts/:alertId/acknowledge',
     SERVER_HEALTH_ALERTS_ACK_ALL: '/AdminRoutes/servers/health-alerts/acknowledge-all',
@@ -227,6 +236,17 @@ export const API_ENDPOINTS = {
     ALERT_RULE: '/AdminRoutes/alert-rules/:ruleId',
     ALERT_RULE_TEST: '/AdminRoutes/alert-rules/:ruleId/test',
     ALERT_RULE_DELIVERIES: '/AdminRoutes/alert-rules/:ruleId/deliveries',
+
+    // Threat Research Publications (Public + Dashboard + Staff Editorial Studio)
+    PUBLIC_RESEARCH: '/PublicRoutes/research',
+    PUBLIC_RESEARCH_DETAIL: '/PublicRoutes/research/:slug',
+    RESEARCH_LIST: '/AdminRoutes/research',
+    RESEARCH_DETAIL: '/AdminRoutes/research/:slug',
+    STAFF_RESEARCH: '/AdminRoutes/staff/research',
+    STAFF_RESEARCH_DETAIL: '/AdminRoutes/staff/research/:articleId',
+    STAFF_RESEARCH_REVIEW: '/AdminRoutes/staff/research/:articleId/review',
+    STAFF_RESEARCH_PUBLISH: '/AdminRoutes/staff/research/:articleId/publish',
+    STAFF_RESEARCH_ARCHIVE: '/AdminRoutes/staff/research/:articleId/archive',
 } as const;
 
 export const AUTH_CONFIG = {

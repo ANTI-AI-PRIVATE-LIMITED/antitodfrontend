@@ -75,6 +75,12 @@ export const BetaNavbar: React.FC<BetaNavbarProps> = ({ onGetStarted, onNavigate
               {item.label}
             </button>
           ))}
+          <a
+            href="/research"
+            className="border-b border-transparent py-1 text-[11px] font-medium uppercase tracking-[0.2em] text-[#5E5B53] transition-colors duration-200 hover:border-[#D62828] hover:text-[#141413]"
+          >
+            Research
+          </a>
         </nav>
 
         {/* Right: Log in + Start free */}
@@ -134,6 +140,13 @@ export const BetaNavbar: React.FC<BetaNavbarProps> = ({ onGetStarted, onNavigate
                 {item.label}
               </button>
             ))}
+            <a
+              href="/research"
+              onClick={() => setMobileOpen(false)}
+              className="py-3 text-left font-mono text-xs uppercase tracking-[0.18em] text-[#141413] transition-colors hover:text-[#B91C1C]"
+            >
+              Research
+            </a>
             <div className="flex items-center justify-between pt-4">
               <button
                 type="button"

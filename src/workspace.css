@@ -128,13 +128,15 @@
 .case-tabs { overflow-x: auto; padding-bottom: 3px; }
 .case-workspace:not(.is-empty) { grid-template-columns: minmax(260px,32%) minmax(0,1fr); }
 .case-workspace button[aria-pressed=true] { box-shadow: inset 3px 0 var(--at-accent); background: var(--ui-accent-wash); }
+.case-workspace .case-back-bar,
 .case-workspace .case-back { display: none; }
 .case-activity { position: relative; border-left: 1px solid var(--at-border-strong); margin-left: 5px; padding: 0 0 12px 16px; font-size: 13px; }
 .case-activity::before { content: ''; position: absolute; left: -4px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--quiet-text); }
 @media(max-width: 1023px) {
   .case-workspace:not(.is-empty),.graph-workspace.has-evidence { grid-template-columns: minmax(0,1fr); }
   .case-workspace.has-selection > :first-child,.case-workspace:not(.has-selection) > :last-child { display: none; }
-  .case-workspace .case-back { display: flex; align-self: start; margin: 8px; }
+  .case-workspace .case-back-bar { display: flex; align-items: center; }
+  .case-workspace .case-back { display: inline-flex; align-self: center; margin: 0; }
   .graph-workspace.has-evidence > :last-child {
     position: absolute; z-index: 6; inset: auto var(--workspace-gap) var(--workspace-gap);
     max-height: 65%; box-shadow: 0 -8px 28px #0003;

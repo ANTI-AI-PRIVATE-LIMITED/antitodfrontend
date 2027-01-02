@@ -146,6 +146,9 @@ export interface AnalyzedHost {
     total_commands?: number | null;
     isBlacklisted?: boolean;
     ports?: any[];
+    priorityScore?: number;
+    priorityLevel?: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+    riskBreakdown?: import('./api/services/honeypotService').RiskScoreBreakdown | null;
 }
 
 export interface CaseFile {

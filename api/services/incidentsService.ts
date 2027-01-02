@@ -1,5 +1,6 @@
 import apiClient from '../client';
 import { API_ENDPOINTS } from '../../config/config';
+import type { RiskPriorityLevel, RiskScoreBreakdown } from './honeypotService';
 
 export type CaseSeverity = 'low' | 'medium' | 'high' | 'critical';
 export type CaseStatus = 'open' | 'investigating' | 'resolved' | 'closed' | 'reopened';
@@ -13,6 +14,17 @@ export interface CaseSummary {
   ownerAdminId: string | null;
   createdByAdminId: string;
   resolutionNotes: string | null;
+  affectedServerId?: string | null;
+  sourceIp?: string | null;
+  affectedServer?: {
+    serverId: string;
+    hostname: string;
+    importance: string | null;
+    role: string | null;
+  } | null;
+  priorityScore?: number;
+  priorityLevel?: RiskPriorityLevel;
+  riskBreakdown?: RiskScoreBreakdown | null;
   createdAt: string;
   updatedAt: string;
   resolvedAt: string | null;
@@ -55,6 +67,7 @@ export interface ListCasesParams {
   status?: CaseStatus;
   severity?: CaseSeverity;
   ownerAdminId?: string;
+  sortBy?: 'priority' | 'recent';
   limit?: number;
   offset?: number;
 }
@@ -69,7 +82,13 @@ export const incidentsService = {
     return response.data;
   },
 
-  async create(input: { title: string; severity?: CaseSeverity; initialAlertIds?: string[] }): Promise<CaseSummary> {
+  async create(input: {
+    title: string;
+    severity?: CaseSeverity;
+    initialAlertIds?: string[];
+    affectedServerId?: string | null;
+    sourceIp?: string | null;
+  }): Promise<CaseSummary> {
     const response = await apiClient.post<CaseSummary>(API_ENDPOINTS.INCIDENTS_LIST, input);
     return response.data;
   },

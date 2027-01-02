@@ -26,9 +26,11 @@ import {
 } from 'lucide-react';
 
 import type { AnalyzedHost } from '../../types';
-
+import { honeypotServiceV3, type RiskScoreBreakdown } from '../../api/services/honeypotService';
 import { dataProvider } from '../services/dataProvider';
 import { isPublicDemo } from '../utils/demoMode';
+import { buildBreakdownFromAnalyzedHost } from '../utils/riskScoring';
+import { RiskScoreBreakdownCard } from '../components/risk/RiskScoreBreakdownCard';
 import PageHeader from '../components/layout/PageHeader';
 
 /* -------------------------------------------------------------------------- */
@@ -139,6 +141,12 @@ export default function AnalysisPage({
         useState<RiskFilter>('ALL');
     const [blacklistedOnly, setBlacklistedOnly] =
         useState(false);
+    const [sortByPriority, setSortByPriority] =
+        useState(true);
+    const [liveBreakdown, setLiveBreakdown] =
+        useState<RiskScoreBreakdown | null>(null);
+    const [loadingBreakdown, setLoadingBreakdown] =
+        useState(false);
 
     const [inspectorOpen, setInspectorOpen] = useState(false);
     const [selectedHostIp, setSelectedHostIp] =
@@ -210,6 +218,45 @@ export default function AnalysisPage({
         [MOCK_HOSTS, selectedHostIp],
     );
 
+    useEffect(() => {
+        if (!selectedHost) {
+            setLiveBreakdown(null);
+            return;
+        }
+        if (isPublicDemo()) {
+            setLiveBreakdown(buildBreakdownFromAnalyzedHost(selectedHost));
+            return;
+        }
+        if (selectedHost.riskBreakdown) {
+            setLiveBreakdown(selectedHost.riskBreakdown);
+        }
+        let cancelled = false;
+        setLoadingBreakdown(true);
+        void honeypotServiceV3
+            .getHostRiskBreakdown(selectedHost.ip)
+            .then((res) => {
+                if (!cancelled && res?.risk_breakdown) {
+                    setLiveBreakdown(res.risk_breakdown);
+                }
+            })
+            .catch(() => {
+                if (!cancelled && !selectedHost.riskBreakdown) {
+                    setLiveBreakdown(buildBreakdownFromAnalyzedHost(selectedHost));
+                }
+            })
+            .finally(() => {
+                if (!cancelled) setLoadingBreakdown(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedHost]);
+
+    const activeBreakdown = useMemo(() => {
+        if (!selectedHost) return null;
+        return liveBreakdown ?? buildBreakdownFromAnalyzedHost(selectedHost);
+    }, [liveBreakdown, selectedHost]);
+
     /* ------------------------------------------------------------------------ */
     /*                           Filtered hosts                                 */
     /* ------------------------------------------------------------------------ */
@@ -251,16 +298,20 @@ export default function AnalysisPage({
 
                 return host.rblStatus === 'LISTED';
             })
-            .sort(
-                (a, b) =>
-                    RISK_ORDER[b.riskLevel] -
-                    RISK_ORDER[a.riskLevel],
-            );
+            .sort((a, b) => {
+                if (sortByPriority) {
+                    const pa = a.priorityScore ?? a.totalScore ?? 0;
+                    const pb = b.priorityScore ?? b.totalScore ?? 0;
+                    if (pb !== pa) return pb - pa;
+                }
+                return RISK_ORDER[b.riskLevel] - RISK_ORDER[a.riskLevel] || (b.totalScore ?? 0) - (a.totalScore ?? 0);
+            });
     }, [
         MOCK_HOSTS,
         query,
         riskFilter,
         blacklistedOnly,
+        sortByPriority,
     ]);
 
     /* ------------------------------------------------------------------------ */
@@ -346,7 +397,7 @@ export default function AnalysisPage({
                 ]}
                 title="Host Analysis"
                 description={`${summary.total} analyzed ${summary.total === 1 ? 'host' : 'hosts'
-                    } · sorted by risk`}
+                    } · sorted by ${sortByPriority ? 'asset-weighted priority' : 'base risk score'}`}
                 actions={
                     <button
                         type="button"
@@ -428,6 +479,18 @@ export default function AnalysisPage({
                         >
                             <ShieldAlert size={13} />
                             Blacklisted
+                        </button>
+
+                        {/* Sort Priority vs Base Score */}
+
+                        <button
+                            type="button"
+                            className={`at-analysis-blacklist-filter ${sortByPriority ? 'active' : ''}`}
+                            onClick={() => setSortByPriority((current) => !current)}
+                            aria-pressed={sortByPriority}
+                            title="Order hosts by composite Priority Score (Severity + Confidence + Asset Importance)"
+                        >
+                            Priority First
                         </button>
 
                         {/* Additional filters */}
@@ -552,7 +615,7 @@ export default function AnalysisPage({
                                 <tr>
                                     <th>Host</th>
                                     <th>Risk</th>
-                                    <th>Score</th>
+                                    <th>Priority / Base</th>
                                     <th>Events</th>
                                     <th>Location</th>
                                     <th>ASN</th>
@@ -648,8 +711,13 @@ export default function AnalysisPage({
 
                                                 <td data-field="Score">
                                                     <span className="at-analysis-score">
-                                                        {host.totalScore}
+                                                        {host.priorityScore ?? host.totalScore}
                                                     </span>
+                                                    {typeof host.priorityScore === 'number' && host.priorityScore !== host.totalScore && (
+                                                        <span className="ml-1 text-[10px] font-mono text-neutral-500">
+                                                            (base {host.totalScore})
+                                                        </span>
+                                                    )}
                                                 </td>
 
                                                 <td data-field="Events">
@@ -792,6 +860,28 @@ export default function AnalysisPage({
                     <span>100</span>
                   </div>
                 </section>
+
+                {/* ======================================================== */
+                /* Explainable Multi-Factor Risk Breakdown (#14)              */
+                /* ======================================================== */}
+
+                {activeBreakdown && (
+                  <section className="at-analysis-section">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400">
+                        RISK &amp; PRIORITY DRIVERS
+                      </span>
+                      {loadingBreakdown && (
+                        <span className="text-[10px] font-mono text-neutral-500">Refreshing…</span>
+                      )}
+                    </div>
+                    <RiskScoreBreakdownCard
+                      breakdown={activeBreakdown}
+                      compact
+                      onOpenInfrastructure={() => onNavigate('infrastructure')}
+                    />
+                  </section>
+                )}
 
                 {/* ======================================================== */
                 /* Host profile                                               */

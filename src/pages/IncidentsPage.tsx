@@ -14,6 +14,10 @@ import WorkspaceState from '../components/common/WorkspaceState';
 import PageHeader from '../components/layout/PageHeader';
 import { useAuth } from '../../contexts/AuthContext';
 import { handleApiError } from '../../api/client';
+import { isPublicDemo } from '../utils/demoMode';
+import { computeClientRiskBreakdown } from '../utils/riskScoring';
+import { RiskScoreBreakdownCard } from '../components/risk/RiskScoreBreakdownCard';
+import { agentService, type ServerOverviewItem } from '../../api/services/agentService';
 import {
   incidentsService,
   type CaseDetailResponse,
@@ -94,10 +98,106 @@ function formatFullTimestamp(iso: string | null): string {
   });
 }
 
-export default function IncidentsPage({ onNavigate: _onNavigate }: IncidentsPageProps) {
+function buildDemoIncidents(): CaseSummary[] {
+  const critBreakdown = computeClientRiskBreakdown({
+    entityType: 'incident',
+    entityValue: 'demo-case-crit',
+    signals: [
+      { signalType: 'ssh_bruteforce', label: 'SSH Brute Force', weight: 30 },
+      { signalType: 'reverse_shell', label: 'Reverse Shell', weight: 35 },
+    ],
+    fallbackSeverity: 'high',
+    telemetry: { totalEvents: 38, uniqueSessions: 5, commandCount: 2, honeypotsTargetedCount: 2, hasGeo: true, hasAsn: true },
+    externalIntel: { abuseipdbChecked: true, abuseConfidenceScore: 92, otxChecked: true, otxPulseCount: 2 },
+    affectedAssets: [
+      {
+        serverId: 'demo-edge-sensor-01',
+        hostname: 'us-west-honeypot-01',
+        importance: 'critical',
+        role: 'Primary Production Edge',
+        matchedBy: 'incident_asset',
+      },
+    ],
+  });
+  const unclassifiedBreakdown = computeClientRiskBreakdown({
+    entityType: 'incident',
+    entityValue: 'demo-case-unset',
+    signals: [{ signalType: 'ssh_bruteforce', label: 'SSH Brute Force', weight: 30 }],
+    fallbackSeverity: 'high',
+    telemetry: { totalEvents: 6, uniqueSessions: 1, commandCount: 0, honeypotsTargetedCount: 1, hasGeo: true, hasAsn: false },
+    externalIntel: null,
+    affectedAssets: [
+      {
+        serverId: 'demo-edge-sensor-02',
+        hostname: 'eu-central-decoy-02',
+        importance: null,
+        role: null,
+        matchedBy: 'incident_asset',
+      },
+    ],
+  });
+
+  return [
+    {
+      caseId: 'demo-case-crit',
+      customerId: 'demo-sandbox',
+      title: 'Reverse shell & SSH burst from 185.15.20.10 targeting prod edge',
+      severity: 'high',
+      status: 'investigating',
+      ownerAdminId: 'demo@xyberah.com',
+      createdByAdminId: 'demo@xyberah.com',
+      resolutionNotes: null,
+      affectedServerId: 'demo-edge-sensor-01',
+      sourceIp: '185.15.20.10',
+      affectedServer: {
+        serverId: 'demo-edge-sensor-01',
+        hostname: 'us-west-honeypot-01',
+        importance: 'critical',
+        role: 'Primary Production Edge',
+      },
+      priorityScore: critBreakdown.priorityScore,
+      priorityLevel: critBreakdown.priorityLevel,
+      riskBreakdown: critBreakdown,
+      createdAt: '2026-12-28T08:30:00.000Z',
+      updatedAt: '2026-12-29T09:10:00.000Z',
+      resolvedAt: null,
+      closedAt: null,
+    },
+    {
+      caseId: 'demo-case-unset',
+      customerId: 'demo-sandbox',
+      title: 'Repeated SSH login probes from 193.187.112.44 on eu-central-decoy-02',
+      severity: 'high',
+      status: 'open',
+      ownerAdminId: null,
+      createdByAdminId: 'demo@xyberah.com',
+      resolutionNotes: null,
+      affectedServerId: 'demo-edge-sensor-02',
+      sourceIp: '193.187.112.44',
+      affectedServer: {
+        serverId: 'demo-edge-sensor-02',
+        hostname: 'eu-central-decoy-02',
+        importance: null,
+        role: null,
+      },
+      priorityScore: unclassifiedBreakdown.priorityScore,
+      priorityLevel: unclassifiedBreakdown.priorityLevel,
+      riskBreakdown: unclassifiedBreakdown,
+      createdAt: '2026-12-29T07:15:00.000Z',
+      updatedAt: '2026-12-29T07:15:00.000Z',
+      resolvedAt: null,
+      closedAt: null,
+    },
+  ];
+}
+
+export default function IncidentsPage({ onNavigate }: IncidentsPageProps) {
   const { admin } = useAuth();
+  const demoMode = isPublicDemo();
   const [statusTab, setStatusTab] = useState<StatusTab>('all');
+  const [sortByPriority, setSortByPriority] = useState(true);
   const [cases, setCases] = useState<CaseSummary[]>([]);
+  const [servers, setServers] = useState<ServerOverviewItem[]>([]);
   const [total, setTotal] = useState(0);
   const [loadingList, setLoadingList] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -135,17 +235,34 @@ export default function IncidentsPage({ onNavigate: _onNavigate }: IncidentsPage
   const [showCreate, setShowCreate] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newSeverity, setNewSeverity] = useState<CaseSeverity>('medium');
+  const [newServerId, setNewServerId] = useState('');
+  const [newSourceIp, setNewSourceIp] = useState('');
 
   const [listFailed, setListFailed] = useState(false);
   const listRequest = useRef(0);
   const loadCases = useCallback(async () => {
     const request = ++listRequest.current;
+    if (demoMode) {
+      const sample = buildDemoIncidents().filter((c) => statusTab === 'all' || c.status === statusTab);
+      if (sortByPriority) {
+        sample.sort((a, b) => (b.priorityScore ?? 0) - (a.priorityScore ?? 0));
+      } else {
+        sample.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      }
+      setCases(sample);
+      setTotal(sample.length);
+      setListFailed(false);
+      setLoadingList(false);
+      setError(null);
+      return;
+    }
     setLoadingList(true);
     setListFailed(false);
     setError(null);
     try {
       const result = await incidentsService.list({
         status: statusTab === 'all' ? undefined : statusTab,
+        sortBy: sortByPriority ? 'priority' : 'recent',
         limit: 50,
       });
       if (request !== listRequest.current) return;
@@ -158,22 +275,53 @@ export default function IncidentsPage({ onNavigate: _onNavigate }: IncidentsPage
     } finally {
       if (request === listRequest.current) setLoadingList(false);
     }
-  }, [statusTab]);
+  }, [demoMode, sortByPriority, statusTab]);
 
   useEffect(() => {
     void loadCases();
   }, [loadCases]);
 
   useEffect(() => {
+    if (demoMode) return;
     rbacService
       .listUsers()
       .then(setTeammates)
       .catch(() => setTeammates([]));
-  }, []);
+    agentService
+      .getServersOverview()
+      .then((res) => setServers(res.servers || []))
+      .catch(() => setServers([]));
+  }, [demoMode]);
 
   const detailRequest = useRef(0);
   const loadDetail = useCallback(async (caseId: string) => {
     const request = ++detailRequest.current;
+    if (demoMode) {
+      const match = buildDemoIncidents().find((c) => c.caseId === caseId) ?? null;
+      if (match) {
+        setDetail({
+          case: match,
+          timeline: [
+            {
+              auditId: 'demo-aud-1',
+              action: 'case.create',
+              actorAdminId: 'demo',
+              actorEmail: 'demo@xyberah.com',
+              summary: `Opened case "${match.title}" (${match.severity})`,
+              before: null,
+              after: null,
+              createdAt: match.createdAt,
+            },
+          ],
+          linkedAlerts: [],
+        });
+        setResolutionDraft('');
+      } else {
+        setDetail(null);
+      }
+      setLoadingDetail(false);
+      return;
+    }
     setLoadingDetail(true);
     try {
       const result = await incidentsService.get(caseId);
@@ -185,7 +333,7 @@ export default function IncidentsPage({ onNavigate: _onNavigate }: IncidentsPage
     } finally {
       if (request === detailRequest.current) setLoadingDetail(false);
     }
-  }, []);
+  }, [demoMode]);
 
   useEffect(() => {
     setDetail(null);
@@ -200,13 +348,20 @@ export default function IncidentsPage({ onNavigate: _onNavigate }: IncidentsPage
   }, [cases, total]);
 
   const handleCreate = async () => {
-    if (!newTitle.trim()) return;
+    if (!newTitle.trim() || demoMode) return;
     setBusy(true);
     try {
-      const created = await incidentsService.create({ title: newTitle.trim(), severity: newSeverity });
+      const created = await incidentsService.create({
+        title: newTitle.trim(),
+        severity: newSeverity,
+        affectedServerId: newServerId || null,
+        sourceIp: newSourceIp.trim() || null,
+      });
       setShowCreate(false);
       setNewTitle('');
       setNewSeverity('medium');
+      setNewServerId('');
+      setNewSourceIp('');
       await loadCases();
       setSelectedId(created.caseId);
     } catch (err) {
@@ -326,7 +481,7 @@ export default function IncidentsPage({ onNavigate: _onNavigate }: IncidentsPage
         </div>
       )}
 
-      <div className="case-tabs" aria-label="Filter by case status" role="group">
+      <div className="case-tabs flex-wrap" aria-label="Filter by case status" role="group">
         {STATUS_TABS.map((tab) => (
           <button
             key={tab.id}
@@ -348,6 +503,18 @@ export default function IncidentsPage({ onNavigate: _onNavigate }: IncidentsPage
             {tab.label}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => setSortByPriority((v) => !v)}
+          className={`ml-auto px-3 py-1.5 text-xs rounded-lg border font-mono transition-colors ${
+            sortByPriority
+              ? 'bg-[var(--at-accent)]/15 border-[var(--at-accent)]/40 text-[var(--at-text)]'
+              : 'bg-transparent border-[var(--at-border)] text-neutral-400 hover:text-neutral-200'
+          }`}
+          title="Order incidents by combined Severity + Source Confidence + Asset Importance"
+        >
+          Sort: {sortByPriority ? 'Priority First' : 'Most Recent'}
+        </button>
       </div>
 
       <div className={`case-workspace${selectedId ? ' has-selection' : ''}${!cases.length && !selectedId ? ' is-empty' : ''}`}>
@@ -380,7 +547,13 @@ export default function IncidentsPage({ onNavigate: _onNavigate }: IncidentsPage
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-sm font-medium text-[var(--at-text)] line-clamp-2">{c.title}</span>
-                  <Siren size={14} className="shrink-0 mt-0.5 text-neutral-500" />
+                  {typeof c.priorityScore === 'number' ? (
+                    <span className="shrink-0 px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-mono font-bold text-white tabular-nums">
+                      P{c.priorityScore}
+                    </span>
+                  ) : (
+                    <Siren size={14} className="shrink-0 mt-0.5 text-neutral-500" />
+                  )}
                 </div>
                 <div className="mt-2 flex items-center gap-1.5 flex-wrap">
                   <span className={`px-1.5 py-0.5 rounded border text-[10px] font-mono uppercase ${severityBadgeClass(c.severity)}`}>
@@ -389,6 +562,11 @@ export default function IncidentsPage({ onNavigate: _onNavigate }: IncidentsPage
                   <span className={`px-1.5 py-0.5 rounded border text-[10px] font-mono uppercase ${statusBadgeClass(c.status)}`}>
                     {c.status}
                   </span>
+                  {c.affectedServer && (
+                    <span className="px-1.5 py-0.5 rounded border border-white/10 bg-white/[0.03] text-[10px] font-mono text-neutral-300">
+                      {c.affectedServer.hostname} ({c.affectedServer.importance?.toUpperCase() || 'UNSET'})
+                    </span>
+                  )}
                   <span className="ml-auto text-[10px] text-neutral-500 flex items-center gap-1">
                     <Clock size={10} />
                     {formatAge(c.createdAt)}
@@ -404,7 +582,17 @@ export default function IncidentsPage({ onNavigate: _onNavigate }: IncidentsPage
         </div>
 
         <div className="rounded-xl border border-[var(--at-border)] bg-[var(--at-surface)] flex flex-col overflow-hidden">
-          {selectedId && <button type="button" className="case-back at-btn at-btn-ghost" onClick={() => setSelectedId(null)}>← Back to cases</button>}
+          {selectedId && (
+            <div className="case-back-bar shrink-0 border-b border-[var(--at-border)] px-3 py-2">
+              <button
+                type="button"
+                className="case-back at-btn at-btn-ghost at-btn-sm"
+                onClick={() => setSelectedId(null)}
+              >
+                ← Back to cases
+              </button>
+            </div>
+          )}
           {!selectedId ? (
             <div className="flex-1 flex items-center justify-center text-sm text-neutral-500">
               Select a case to view its shared timeline.
@@ -484,7 +672,7 @@ export default function IncidentsPage({ onNavigate: _onNavigate }: IncidentsPage
                   )}
                 </div>
 
-                <div className="flex items-center gap-1 ml-auto">
+                <div className="flex items-center gap-1.5 flex-wrap sm:ml-auto">
                   {STATUSES.filter((s) => s !== detail.case.status).map((s) => (
                     <button
                       key={s}
@@ -526,6 +714,13 @@ export default function IncidentsPage({ onNavigate: _onNavigate }: IncidentsPage
                     </button>
                   </div>
                 </div>
+              )}
+
+              {detail.case.riskBreakdown && (
+                <RiskScoreBreakdownCard
+                  breakdown={detail.case.riskBreakdown}
+                  onOpenInfrastructure={onNavigate ? () => onNavigate('infrastructure') : undefined}
+                />
               )}
 
               {detail.linkedAlerts.length > 0 && (
@@ -614,6 +809,26 @@ export default function IncidentsPage({ onNavigate: _onNavigate }: IncidentsPage
                 </option>
               ))}
             </select>
+            {servers.length > 0 && (
+              <select
+                value={newServerId}
+                onChange={(e) => setNewServerId(e.target.value)}
+                className="w-full rounded-lg bg-black/20 border border-[var(--at-border)] px-3 py-2 text-sm text-[var(--at-text)]"
+              >
+                <option value="">Target server (optional for asset weighting)</option>
+                {servers.map((srv) => (
+                  <option key={srv.ServerId} value={srv.ServerId}>
+                    {srv.Hostname} — {srv.AssetImportance ? srv.AssetImportance.toUpperCase() : 'Unclassified'}
+                  </option>
+                ))}
+              </select>
+            )}
+            <input
+              value={newSourceIp}
+              onChange={(e) => setNewSourceIp(e.target.value)}
+              placeholder="Source IP (optional, e.g. 203.0.113.5)"
+              className="w-full rounded-lg bg-black/20 border border-[var(--at-border)] px-3 py-2 text-sm font-mono text-[var(--at-text)]"
+            />
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setShowCreate(false)} className="at-btn at-btn-secondary at-btn-sm">
                 Cancel

@@ -47,6 +47,7 @@ export const API_ENDPOINTS = {
     RBAC_AUDIT: '/AdminRoutes/rbac/audit',
 
     // Billing & Plan
+    BILLING_USAGE_ALERTS: '/AdminRoutes/billing/usage-alerts',
     BILLING_USAGE: '/AdminRoutes/billing/usage',
     BILLING_PLANS: '/AdminRoutes/billing/plans',
     BILLING_HISTORY: '/AdminRoutes/billing/history',

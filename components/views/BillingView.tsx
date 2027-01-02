@@ -1,3 +1,4 @@
+import UsageAlerts from './UsageAlerts';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
@@ -436,6 +437,10 @@ export const BillingView: React.FC<BillingViewProps> = ({ onNavigate }) => {
           </div>
         </div>
       </section>
+
+      {canManageBilling && usage?.customer?.CustomerID && !usage.platform && (
+        <UsageAlerts key={usage.customer.CustomerID} usage={usage.usage} />
+      )}
 
       {!usage?.platform && (
         <OnboardingProgressCard

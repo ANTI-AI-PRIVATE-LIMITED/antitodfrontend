@@ -204,7 +204,16 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   window.addEventListener('auth-changed', invalidateBillingUsageCache);
 }
 
+export type UsageThresholds = Record<'users' | 'honeypots' | 'eventsThisMonth', number | null>;
+
 export const billingService = {
+  async getUsageAlerts(): Promise<UsageThresholds> {
+    return (await api.get<UsageThresholds>(API_ENDPOINTS.BILLING_USAGE_ALERTS)).data;
+  },
+  async saveUsageAlerts(settings: UsageThresholds): Promise<UsageThresholds> {
+    return (await api.put<UsageThresholds>(API_ENDPOINTS.BILLING_USAGE_ALERTS, settings)).data;
+  },
+
   /**
    * Get current customer's plan, usage quotas, and expiration details.
    * Returns { platform: true } if called by platform staff.

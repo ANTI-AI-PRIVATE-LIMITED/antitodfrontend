@@ -47,6 +47,7 @@ export const API_ENDPOINTS = {
     RBAC_AUDIT: '/AdminRoutes/rbac/audit',
 
     // Billing & Plan
+    BILLING_USAGE_ALERTS: '/AdminRoutes/billing/usage-alerts',
     BILLING_USAGE: '/AdminRoutes/billing/usage',
     BILLING_PLANS: '/AdminRoutes/billing/plans',
     BILLING_HISTORY: '/AdminRoutes/billing/history',
@@ -198,6 +199,10 @@ export const API_ENDPOINTS = {
     INCIDENT_NOTES: '/AdminRoutes/incidents/:caseId/notes',
     INCIDENT_LINK_ALERT: '/AdminRoutes/incidents/:caseId/links',
     INCIDENT_UNLINK_ALERT: '/AdminRoutes/incidents/:caseId/links/:notificationId',
+
+    // Threat watchlists (#03)
+    WATCHLISTS: '/AdminRoutes/watchlists',
+    WATCHLIST_ITEM: '/AdminRoutes/watchlists/:itemId',
 
     // Investigation graph (#13)
     INVESTIGATION_CORRELATE: '/AdminRoutes/investigation/correlate',

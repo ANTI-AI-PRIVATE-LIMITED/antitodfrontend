@@ -42,6 +42,7 @@ const ROUTE_SLUGS: Record<string, string> = {
   settings: 'settings',
   incidents: 'incident-management',
   investigation: 'investigation-graph',
+  watchlists: 'watchlists',
 };
 
 const DEPRECATED_VIEW_PREFIX = 'deprecated:';

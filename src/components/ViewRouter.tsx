@@ -65,6 +65,7 @@ import StaffSupportQueuePage from '../pages/StaffSupportQueuePage';
 import NotificationCenterPage from '../pages/NotificationCenterPage';
 import IncidentsPage from '../pages/IncidentsPage';
 import InvestigationGraphPage from '../pages/InvestigationGraphPage';
+import WatchlistsPage from '../pages/WatchlistsPage';
 import PlaceholderPage from '../pages/PlaceholderPage';
 
 /* -------------------------------------------------------------------------- */
@@ -384,6 +385,10 @@ export default function ViewRouter({
 
     case 'incidents':
       renderedView = <IncidentsPage onNavigate={onNavigate} />;
+      break;
+
+    case 'watchlists':
+      renderedView = <WatchlistsPage />;
       break;
 
     case 'investigation':

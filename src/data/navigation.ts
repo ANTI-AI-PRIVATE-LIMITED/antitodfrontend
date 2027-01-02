@@ -1,4 +1,4 @@
-import {
+import { Eye,
   Activity,
   Bell,
   Bug,
@@ -142,6 +142,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: 'support_tickets', icon: LifeBuoy, label: 'Support Tickets', desc: 'Submit tracked security support tickets, attach redacted logs, and monitor replies.' },
       { id: 'incidents', icon: Siren, label: 'Incident Management', desc: 'Group alerts into a durable case with an owner, severity, shared timeline, and resolution notes.' },
       { id: 'investigation', icon: Share2, label: 'Investigation Graph', desc: 'Visualize how assets, indicators, actors and incidents connect, with evidence behind every edge.' },
+      { id: 'watchlists', icon: Eye, label: 'Threat Watchlists', desc: 'Watch domains, IPs, actors and CVEs and get notified when they change.' },
       { id: 'notifications', icon: Bell, label: 'Notification Center', desc: 'Durable inbox of threat, health, agent, watchlist, and ticket updates with cross-device read state.' },
       { id: 'help', icon: HelpCircle, label: 'System Guide', desc: 'Documentation, shortcuts, and help topics.' },
     ],
